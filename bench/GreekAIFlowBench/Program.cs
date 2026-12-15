@@ -1,6 +1,7 @@
 // Runs Greek AI Flow's C# engine on the test sets, typing each case into a simulated text box the same way the
 // GreekReFlow benchmark runner and gaf/evaluate.py do. Writes {"id", "got"} per case.
-// Usage: dotnet run -c Release -- MODEL.gafm [--spelling] [--margin 3] SET.jsonl... > results.jsonl
+// Usage: dotnet run -c Release -- MODEL.gafm [--spelling] [--margin 3] [--skip DONE.jsonl] SET.jsonl... > results.jsonl
+// --skip: cases whose id is already in DONE.jsonl are not run again (to continue an interrupted run with >>).
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -10,6 +11,7 @@ Console.OutputEncoding = new UTF8Encoding(false);
 CharModel model = CharModel.Load(args[0]);
 LayoutSettings settings = new LayoutSettings();
 List<string> files = new();
+HashSet<string> skip = new();
 for (int i = 1; i < args.Length; i++)
 {
     switch (args[i])
@@ -21,6 +23,12 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_accent_move": settings = settings with { SpellAccentMove = double.Parse(args[++i]) }; break;
         case "--spell_letters": settings = settings with { SpellLetters = double.Parse(args[++i]) }; break;
         case "--spell_name_extra": settings = settings with { SpellNameExtra = double.Parse(args[++i]) }; break;
+        case "--skip":
+            string done = args[++i];
+            if (File.Exists(done))
+                foreach (string l in File.ReadLines(done))
+                    try { skip.Add(JsonDocument.Parse(l).RootElement.GetProperty("id").GetString()!); } catch (JsonException) { }
+            break;
         default: files.Add(args[i]); break;
     }
 }
@@ -35,6 +43,7 @@ foreach (string path in files)
         using JsonDocument doc = JsonDocument.Parse(line);
         JsonElement c = doc.RootElement;
         if (c.TryGetProperty("input", out _)) continue;   // Greeklish: not in the C# engine yet
+        if (skip.Contains(c.GetProperty("id").GetString()!)) continue;
         string text = c.GetProperty("text").GetString()!;
         string typed = c.TryGetProperty("typed", out JsonElement t) ? t.GetString()! : text;
         Layout start = c.GetProperty("start").GetString() == "el" ? Layout.Greek : Layout.English;

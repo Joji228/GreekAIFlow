@@ -3,6 +3,38 @@
 This file records the project's state, its decisions and how to rebuild everything from a clean machine.
 Keep it current: update it whenever a result, setting or plan changes.
 
+## 0. Current work and what to do after a machine restart
+
+A machine restart kills running jobs, but files on disk survive: `data/`, `runs/` and the repository.
+
+**Long jobs** are listed in `runs/jobs.txt`, one per line as `NAME|PATTERN|COMMAND`. Each one can continue where it stopped:
+- `gaf.train --resume`
+- `gaf.evaluate --resume`
+- the C# bench with `--skip`
+
+**After a restart, run:**
+
+```bash
+tools/resume_jobs.sh
+```
+
+It restarts every unfinished job that is not running, marks finished ones with `runs/jobs/NAME.done`, and sets the commit author.
+
+**Then check:**
+- `uptime` (time since the restart)
+- `runs/jobs/*.log`
+- the line counts of the result files
+
+**In progress (2026-12-15):** checking the tuned spelling mode end to end.
+- Python on the dev spelling sets: done.
+- C# (`data/results/cs_tuned_spell.jsonl`, 6,000 cases): running.
+
+When it finishes:
+1. Compare Python and C# with `gaf.score`.
+2. Redraw `docs/images/results.png`. Pass `--ai_spell data/results/tuned_dev_spell_all.jsonl` to `gaf.compare`.
+3. Update the README tables and section 6 below.
+4. Commit and push.
+
 ## 1. Goal
 
 Greek AI Flow is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow). GreekReFlow is a Windows tray app built on dictionaries and rules, a GPLv3 fork of GreekFlow by Efstathios Tsasakos.
@@ -73,6 +105,9 @@ Greek AI Flow does the same jobs with a tiny language model that runs locally on
 | `gaf/spelling.py` | Spelling candidates and the corrupter used for the spelling test sets |
 | `gaf/evaluate.py` | Text-box simulator. Runs the engine on a split and writes `data/results/NAME.jsonl` and `.score.json`. |
 | `gaf/export.py` | Converts a `.pt` checkpoint to `.gafm` for C# and can write parity cases |
+| `gaf/compare.py` | Head-to-head table and chart against GreekReFlow (`docs/images/results.png`) |
+| `gaf/spelltune.py` | Offline tuning of spelling mode: record candidate scores once, then search the rules in seconds |
+| `tools/resume_jobs.sh`, `tools/clean_jsonl.py` | Restart unfinished long jobs after a machine restart (see section 0) |
 | `tools/extract_wiki.py`, `tools/extract_subs.py` | Corpus extraction |
 | `src/GreekAIFlow.Core/` | C# engine (net10.0, System.Numerics.Tensors): `CharModel`, `Keyboard`, `Spelling`, `LayoutEngine` |
 | `tests/` | Python tests (pytest) and C# tests (xunit), including Python/C# parity on a small model in `tests/GreekAIFlow.Tests/data/` |
@@ -257,6 +292,51 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 | spell_ok | 98.55% | 99.88% |
 
 GreekReFlow takes about 0.015–0.03 ms per word.
+
+### Spelling mode, tuned (dev split)
+
+**Tuning method.** I recorded every candidate's score once (`gaf/spelltune.py dump`, with 4 shards running in parallel), then searched the rules offline (`gaf/spelltune.py sweep --grid`).
+- Rules were chosen on even-numbered sentences, under the condition that at least 98% of correct sentences stay untouched.
+- They were then checked on odd-numbered sentences.
+
+**Chosen rule.** A fix must beat the word as typed by a margin that depends on the kind of fix:
+
+| Kind of fix | Margin (nats) |
+|---|---|
+| Add an accent | 3.5 |
+| Move the accent | 9 |
+| Respell a vowel sound | 8 |
+| A capitalised word in mid-sentence | +3 extra |
+| Add an accent to a one-syllable word | never |
+
+Results on the check half (sentences right):
+
+| Rule | spell_fix | spell_ok | el_ok |
+|---|---|---|---|
+| Old: 5 nats for every fix | 59.4% | 91.4% | 95.1% |
+| Tuned | 58.6% | 98.7% | 98.5% |
+| Tuned, deciding one word later (the next word as context) | 61.5% | 98.6% | 98.4% |
+
+**Full end-to-end run (Python, all 2,000 per set):**
+
+| Set | Sentences right | Words right |
+|---|---|---|
+| spell_fix | 57.25% | 96.41% |
+| spell_ok | 98.10% | 99.85% |
+| el_ok with spelling on | 98.35% | 99.73% |
+
+**Tried and dropped:**
+
+| Idea | Fixed on the check half (best rule) | Why dropped |
+|---|---|---|
+| Accent placement: unaccented polysyllables always get an accent once its place is clear | 47–53% | Fixes fewer mistakes than the plain margins |
+| Never "fix" to an unaccented polysyllable | 56.2% | Fixes fewer mistakes than the plain margins (58.6%), because για, μια, πιο and similar words have no accent |
+
+**Not yet in the engines:** deciding one word later would add 3 points.
+
+**Main remaining misses:** unaccented common words that the model is only mildly sure about (ανθρωπο, ηταν, Μετα), and τις/της, τον/των.
+- The likely cause is the 8% of Greek training text with accents removed.
+- Next steps: retrain with less of it, or none, and decide one word later.
 
 ### Final `gru384` model, full dev split (2,000 per set, Greeklish 2,500), same sentences for both
 

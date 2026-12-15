@@ -90,6 +90,7 @@ def main():
     ap.add_argument("--keep_margin", type=float, default=GreeklishSettings.keep_margin)
     ap.add_argument("--beam", type=int, default=GreeklishSettings.beam)
     ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--resume", action="store_true", help="keep the cases already in the output file and do the rest")
     ap.add_argument("--spelling", action="store_true", help="spelling and accent fixes on")
     for k in ("spell_accent_add", "spell_accent_move", "spell_letters", "spell_name_extra"):
         ap.add_argument("--" + k, type=float, default=getattr(LayoutSettings, k))
@@ -105,19 +106,34 @@ def main():
     out_path = ROOT / "data" / "results" / f"{name}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     words, t0 = 0, time.time()
-    with open(out_path, "w", encoding="utf-8") as out:
+    done = set()
+    if args.resume and out_path.exists():
+        # Keep the complete lines (an interrupted run can leave half a line at the end).
+        kept = []
+        for line in open(out_path, encoding="utf-8"):
+            try:
+                done.add(json.loads(line)["id"])
+                kept.append(line if line.endswith("\n") else line + "\n")
+            except (json.JSONDecodeError, KeyError):
+                pass
+        out_path.write_text("".join(kept), encoding="utf-8")
+        print(f"resuming: {len(done)} cases already done", flush=True)
+    with open(out_path, "a" if args.resume else "w", encoding="utf-8") as out:
         for set_name in args.sets.split(","):
             path = SETS / f"{args.split}_{set_name}.jsonl"
             for i, line in enumerate(open(path, encoding="utf-8")):
                 if args.limit and i >= args.limit:
                     break
                 case = json.loads(line)
+                if case["id"] in done:
+                    continue
                 if "input" in case:
                     got = type_greeklish(greeklish, case["input"])
                 else:
                     got = type_layout(layout, case.get("typed", case["text"]), case["start"])
                 words += len(case["text"].split(" "))
                 out.write(json.dumps({"id": case["id"], "got": got}, ensure_ascii=False) + "\n")
+                out.flush()
     print(f"{words} words, {1000 * (time.time() - t0) / max(1, words):.1f} ms per word")
     table = scoring.score(args.split, out_path)
     scoring.show(table, f"Greek AI Flow ({Path(args.model).parent.name}) on {args.split}")

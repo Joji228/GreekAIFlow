@@ -52,6 +52,8 @@ public sealed record LayoutSettings
     public double SpellLetters { get; init; } = 8.0;
     /// <summary>Extra for a capitalised word in mid-sentence: probably a name.</summary>
     public double SpellNameExtra { get; init; } = 3.0;
+    /// <summary>Speed: spelling candidates this many nats behind the best partway through the word are dropped.</summary>
+    public double SpellPrune { get; init; } = 12.0;
     /// <summary>Switch the window's keyboard after a fix, so the next words come out right.</summary>
     public bool SwitchKeyboard { get; init; } = true;
     /// <summary>Backspace twice right after a fix puts back what was typed, and remembers the word.</summary>
@@ -321,9 +323,8 @@ public sealed class LayoutEngine
         string core = text[start..end];
         List<string> cands = Spelling.Candidates(core);
         if (cands.Count < 2) return null;
-        var scores = new double[cands.Count];
-        for (int i = 0; i < cands.Count; i++)
-            scores[i] = _model.LogProb(context, text[..start] + cands[i] + text[end..] + tail);
+        // Spellings already far behind partway through the word cannot win by a margin at its end: stop reading them.
+        double[] scores = _model.LogProbMany(context, cands.Select(c => text[..start] + c + text[end..] + tail).ToList(), Settings.SpellPrune);
         string prev = "";
         if (_history.Count > 0)
         {

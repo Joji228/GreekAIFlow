@@ -172,18 +172,27 @@ public sealed class CharModel
             if (l == 0)
                 for (int b = 0; b < n; b++) Array.Copy(_inputTable, ids[b] * g, gx, b * g, g);
             else
-                for (int r = 0; r < g; r++)
-                {
-                    ReadOnlySpan<float> w = _wih[l].AsSpan(r * H, H);
-                    float bias = _bih[l][r];
-                    for (int b = 0; b < n; b++) gx[b * g + r] = TensorPrimitives.Dot(w, input[b]) + bias;
-                }
-            for (int r = 0; r < g; r++)
             {
-                ReadOnlySpan<float> w = _whh[l].AsSpan(r * H, H);
-                float bias = _bhh[l][r];
-                for (int b = 0; b < n; b++) gh[b * g + r] = TensorPrimitives.Dot(w, states[b].H[l]) + bias;
+                float[] wih = _wih[l], bih = _bih[l];
+                Rows(g, n, (r0, r1) =>
+                {
+                    for (int r = r0; r < r1; r++)
+                    {
+                        ReadOnlySpan<float> w = wih.AsSpan(r * H, H);
+                        for (int b = 0; b < n; b++) gx[b * g + r] = TensorPrimitives.Dot(w, input[b]) + bih[r];
+                    }
+                });
             }
+            float[] whh = _whh[l], bhh = _bhh[l];
+            int layer = l;
+            Rows(g, n, (r0, r1) =>
+            {
+                for (int r = r0; r < r1; r++)
+                {
+                    ReadOnlySpan<float> w = whh.AsSpan(r * H, H);
+                    for (int b = 0; b < n; b++) gh[b * g + r] = TensorPrimitives.Dot(w, states[b].H[layer]) + bhh[r];
+                }
+            });
             for (int b = 0; b < n; b++)
             {
                 float[] h = states[b].H[l];
@@ -204,11 +213,15 @@ public sealed class CharModel
     public void LogSoftmaxBatch(IReadOnlyList<State> states, float[] logp)
     {
         int n = states.Count, V = _vocabSize, H = _hidden;
-        for (int v = 0; v < V; v++)
+        int top = _layers - 1;
+        Rows(V, n, (v0, v1) =>
         {
-            ReadOnlySpan<float> w = _wout.AsSpan(v * H, H);
-            for (int b = 0; b < n; b++) logp[b * V + v] = TensorPrimitives.Dot(w, states[b].H[_layers - 1]) + _bout[v];
-        }
+            for (int v = v0; v < v1; v++)
+            {
+                ReadOnlySpan<float> w = _wout.AsSpan(v * H, H);
+                for (int b = 0; b < n; b++) logp[b * V + v] = TensorPrimitives.Dot(w, states[b].H[top]) + _bout[v];
+            }
+        });
         for (int b = 0; b < n; b++)
         {
             Span<float> row = logp.AsSpan(b * V, V);
@@ -218,6 +231,90 @@ public sealed class CharModel
             float lse = max + (float)Math.Log(sum);
             TensorPrimitives.Subtract(row, lse, row);
         }
+    }
+
+    /// <summary>
+    /// log P(text | state) in nats for many texts at once, all after the same state (the state is not changed).
+    /// The texts are read as a prefix tree, one depth at a time: a prefix they share is read once, and the
+    /// different continuations are stepped together with <see cref="AdvanceBatch"/>. Same numbers as calling
+    /// <see cref="LogProb"/> on each text, several times faster for the spelling candidates of a word.
+    /// </summary>
+    /// <param name="prune">If set, a prefix more than this many nats behind the best prefix of the same length is
+    /// dropped (its texts score -infinity), except the prefix of texts[0], which is always scored in full.</param>
+    public double[] LogProbMany(State context, IReadOnlyList<string> texts, double prune = double.PositiveInfinity)
+    {
+        var result = new double[texts.Count];
+        // A frontier node: a prefix shared by some texts, the state after reading it, and its log-probability so far.
+        var frontier = new List<(State State, double LogP, List<int> Texts)> { (context, 0.0, Enumerable.Range(0, texts.Count).ToList()) };
+        int V = _vocabSize;
+        for (int depth = 0; frontier.Count > 0; depth++)
+        {
+            // Texts that end here are done; the rest need the next character's probability.
+            var open = new List<(State State, double LogP, List<int> Texts)>();
+            foreach (var node in frontier)
+            {
+                var going = new List<int>();
+                foreach (int t in node.Texts)
+                    if (texts[t].Length == depth) result[t] = node.LogP; else going.Add(t);
+                if (going.Count > 0) open.Add((node.State, node.LogP, going));
+            }
+            if (open.Count == 0) break;
+            float[] logp = new float[open.Count * V];
+            LogSoftmaxBatch(open.Select(n => n.State).ToList(), logp);
+            // Children: one per distinct next character of each open node.
+            var childStates = new List<State>();
+            var childIds = new List<int>();
+            var next = new List<(State State, double LogP, List<int> Texts)>();
+            for (int k = 0; k < open.Count; k++)
+            {
+                foreach (var group in open[k].Texts.GroupBy(t => texts[t][depth]))
+                {
+                    int id = Id(group.Key);
+                    double lp = open[k].LogP + logp[k * V + id];
+                    var members = group.ToList();
+                    if (members.All(t => texts[t].Length == depth + 1))
+                    {
+                        foreach (int t in members) result[t] = lp;   // nothing more to read after this character
+                        continue;
+                    }
+                    State child = open[k].State.Clone();
+                    childStates.Add(child);
+                    childIds.Add(id);
+                    next.Add((child, lp, members));
+                }
+            }
+            if (!double.IsPositiveInfinity(prune) && next.Count > 1)
+            {
+                double best = next.Max(n => n.LogP);
+                var kept = new List<int>();
+                for (int k = 0; k < next.Count; k++)
+                {
+                    if (next[k].LogP >= best - prune || next[k].Texts.Contains(0)) kept.Add(k);
+                    else foreach (int t in next[k].Texts) result[t] = double.NegativeInfinity;
+                }
+                if (kept.Count < next.Count)
+                {
+                    childStates = kept.Select(k => childStates[k]).ToList();
+                    childIds = kept.Select(k => childIds[k]).ToList();
+                    next = kept.Select(k => next[k]).ToList();
+                }
+            }
+            AdvanceBatch(childStates, childIds);
+            frontier = next;
+        }
+        return result;
+    }
+
+    /// <summary>Use at most this many CPU cores for big batches (1 = never in parallel).</summary>
+    public int Threads { get; set; } = Math.Max(1, Math.Min(4, Environment.ProcessorCount / 2));
+
+    /// <summary>Runs body over [0, rows) in blocks, on several cores when the batch is big enough to pay for it.</summary>
+    private void Rows(int rows, int batch, Action<int, int> body)
+    {
+        if (Threads <= 1 || batch < 8) { body(0, rows); return; }
+        int blocks = Threads * 4, size = (rows + blocks - 1) / blocks;
+        Parallel.For(0, blocks, new ParallelOptions { MaxDegreeOfParallelism = Threads },
+            k => { int r0 = k * size, r1 = Math.Min(rows, r0 + size); if (r0 < r1) body(r0, r1); });
     }
 
     private static float Sigmoid(float x) => 1f / (1f + MathF.Exp(-x));

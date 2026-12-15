@@ -68,4 +68,19 @@ public class BatchTests(ITestOutputHelper output)
         for (int r = 0; r < 10; r++) Model.AdvanceBatch(many, ids);
         output.WriteLine($"48 states, one step: {sw.Elapsed.TotalMilliseconds / 10:F2} ms (hidden {Model.Hidden})");
     }
+
+    [Fact]
+    public void ManyTextsMatchOneAtATime()
+    {
+        var context = Model.Start();
+        Model.Read(context, "Αυτή είναι μια καλή ");
+        string[] texts = { "υπόθεση ", "υπόθαση ", "υποθεση ", "υποθέση ", "υ", "", "υπόθεση", "hello ", "υπόθεσ" };
+        double[] many = Model.LogProbMany(context, texts);
+        for (int i = 0; i < texts.Length; i++)
+            Assert.True(Math.Abs(many[i] - Model.LogProb(context, texts[i])) < 1e-3, texts[i]);
+        var after = Model.Start();
+        Model.Read(after, "Αυτή είναι μια καλή ");
+        for (int l = 0; l < Model.Layers; l++)
+            Assert.Equal(after.H[l], context.H[l]);   // the context state is left as it was
+    }
 }

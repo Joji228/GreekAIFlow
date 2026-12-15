@@ -60,14 +60,19 @@ It restarts every unfinished job that is not running, marks finished ones with `
    ```bash
    python3 -m gaf.score dev data/results/cs_tuned_spell.jsonl
    ```
-   - It takes about an hour, because C# spelling scores one candidate at a time; see the next steps.
+   - It takes about 20 minutes with the batched spelling scorer.
    - The numbers should match Python's: spell_fix 57.25%, spell_ok 98.10%, el_ok 98.35%. If the test sets came out different, run the Python side again too:
      ```bash
      python3 -m gaf.evaluate models/gru384.pt dev --sets spell_fix,spell_ok,el_ok --spelling --out tuned_dev_spell_all
      ```
 
 **Next steps,** in order:
-1. **Speed up C# spelling.** `LayoutEngine.Spell` scores each candidate with its own `LogProb`. Group the candidates by shared prefix, or step them together with `CharModel.AdvanceBatch`.
+1. **Done: speed up C# spelling.**
+   - `CharModel.LogProbMany` reads all candidates as a prefix tree, stepping them together with `AdvanceBatch`. Big batches run on up to 4 cores (`CharModel.Threads`).
+   - Candidates more than `SpellPrune` (12) nats behind the best partway through the word are dropped. The word as typed is never dropped.
+   - Decisions were identical on 300 spell_fix sentences.
+   - Speed went from about 88 to about 340 sentences per minute. Per word, it is now 10.2 ms on average and 101 ms at worst.
+   - Python does not prune. If the engines ever disagree, compare with `--spell_prune 1000`.
 2. **Decide spelling one word later.** Re-judge the previous word once the next word is typed. Offline this adds 3 points: spell_fix 61.5% against 58.6%, at the same safety. Do it in both engines and keep them in step.
 3. **Port Greeklish to C#.** The Python reference is `GreeklishEngine` in `gaf/engine.py`. Use `AdvanceBatch` for the beam, and aim for about 50 ms per word or less.
 4. **Retrain with less unaccented Greek, or none** (`gaf/prepare.py`, currently 8%). Missing accents are the main spelling miss.

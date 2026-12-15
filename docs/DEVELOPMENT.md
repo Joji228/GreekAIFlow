@@ -492,6 +492,7 @@ With spelling on, el_ok was 96.00%.
 - **Commits** are authored as `Joji228 <Joji228@users.noreply.github.com>`, with no trailers. Never use the owner's personal e-mail.
 - **No secrets in chat.** If a GPU service such as Kaggle is used later, keys go through the environment's secure credential form, never into chat or files.
 - **Progress updates.** For long jobs the owner likes updates every 10–15 minutes: progress, percentage done, time left, and a chart when there is one.
+  - **Times in Greek time** (Europe/Athens, EET in winter = UTC+2, EEST in summer = UTC+3), not UTC.
   - **Charts must be easy to read,** with no overlapping text. Put labels directly on the lines or bars instead of in legends, and use plain-language titles.
 - **Comparisons:** always against GreekReFlow, on the same sentences, with honest notes on where it is behind.
 - **Explanations:** plain and short; the owner asks "what are you doing now" often.

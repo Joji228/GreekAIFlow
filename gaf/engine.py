@@ -9,12 +9,16 @@ Both work word by word, when a word ends, and judge it in the context of the tex
 import math
 from dataclasses import dataclass, field
 import torch
-from .keyboard import type_keys, ENGLISH, GREEK, DEAD
+from .keyboard import type_keys, render, keys_for, ENGLISH, GREEK, DEAD
 from .model import Vocab
 from . import spelling
 
 def other(layout):
     return GREEK if layout == ENGLISH else ENGLISH
+
+def portable(sep):
+    """The separator types the same with the same keys on both layouts (space, comma, period...)."""
+    return bool(sep) and all(keys_for(c, ENGLISH) is not None and keys_for(c, ENGLISH) == keys_for(c, GREEK) for c in sep)
 
 class Scorer:
     """Log-probabilities of text after a context, from the character model."""
@@ -98,7 +102,7 @@ class LayoutEngine:
 
     def end_word(self, keys, typed_in, sep):
         """A word ended by `sep` (as the current layout types the ending key). Returns an Action or None."""
-        screen = type_keys(keys, typed_in)
+        screen, eats_space = render(keys, typed_in)
         if screen is None:
             self._push(Word(keys, typed_in, typed_in, "?", sep, True))
             return None
@@ -131,7 +135,7 @@ class LayoutEngine:
             if len(self.history) < k:
                 break
             w = self.history[-k]
-            if w.settled or w.layout != typed_in or w.sep != " ":
+            if (w.settled and any(c.isalpha() for c in w.screen)) or w.layout != typed_in or not portable(w.sep):
                 break
             cands.append(k)
         if cands:
@@ -171,6 +175,11 @@ class LayoutEngine:
                 new_text = new_text[:-len(alt)] + fixed
                 alt = fixed
         word.screen, word.layout, word.settled = alt, target, True
+        if eats_space:
+            # The Space after an accent key was used up showing the accent (Λοοκ¨); with the fix it is typed.
+            word.sep = " "
+            self._push(word)
+            return Action(backspaces=erase, text=new_text + " ", switch_to=target)
         self._push(word)
         return Action(backspaces=erase, text=new_text, switch_to=target)
 

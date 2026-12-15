@@ -134,7 +134,8 @@ public sealed class LayoutEngine
 
     private static bool AddressSeparator(string s) => s is "@" or "/" or "\\" or "_";
     private static bool Joiner(string s) => s is "." or ":";
-    private static readonly string Ordinary = " .,!?;:'\"()-";
+    /// <summary>Symbols that suggest a password or code rather than text, right after the first word in a box.</summary>
+    private const string PasswordSymbols = @"@#$%^&*_+=|\/<>{}[]~";
 
     private KeyAction EndWord(KeyEvent boundary)
     {
@@ -174,7 +175,7 @@ public sealed class LayoutEngine
         bool invalid = _wordInvalid;
         bool keepAsTyped = _keepWord || inAddress || AddressSeparator(sep)
             || (fresh && boundary.Kind is KeyKind.Enter or KeyKind.Tab)                       // perhaps a password
-            || (fresh && boundary.Kind == KeyKind.Key && !Ordinary.Contains(sep));           // "pass#word"
+            || (fresh && boundary.Kind == KeyKind.Key && sep.Length == 1 && PasswordSymbols.Contains(sep[0]));   // "pass#word"
         _keys.Clear();
         _keepWord = false;
         _undo = null;
@@ -238,7 +239,7 @@ public sealed class LayoutEngine
         bool replay = false;
         switch (boundary.Kind)
         {
-            case KeyKind.Space: boundaryText = eatsSpace ? "" : " "; break;
+            case KeyKind.Space: boundaryText = " "; break;   // typed again if an accent key had used it up
             case KeyKind.Tab: replay = true; break;
             case KeyKind.Key:
                 string? t = (target == Layout.Greek ? Keyboard.Greek(boundary.Key) : Keyboard.English(boundary.Key))?.ToString();
@@ -275,7 +276,7 @@ public sealed class LayoutEngine
         for (int k = 1; k <= Settings.MaxSpan && k <= _history.Count; k++)
         {
             Word w = _history[^k];
-            if (w.Settled || w.Layout != typedIn || w.Sep != " ") break;
+            if ((w.Settled && w.Screen.Any(char.IsLetter)) || w.Layout != typedIn || w.Sep.Length == 0 || !w.SepPortable) break;
             cands.Add(k);
         }
         if (cands.Count == 0) return 0;

@@ -12,6 +12,9 @@ CharModel model = CharModel.Load(args[0]);
 LayoutSettings settings = new LayoutSettings();
 List<string> files = new();
 HashSet<string> skip = new();
+bool greeklishOn = false;
+double glMs = 0;
+long glCount = 0;
 for (int i = 1; i < args.Length; i++)
 {
     switch (args[i])
@@ -22,6 +25,7 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_accent_add": settings = settings with { SpellAccentAdd = double.Parse(args[++i]) }; break;
         case "--spell_accent_move": settings = settings with { SpellAccentMove = double.Parse(args[++i]) }; break;
         case "--spell_letters": settings = settings with { SpellLetters = double.Parse(args[++i]) }; break;
+        case "--greeklish": greeklishOn = true; break;
         case "--spell_later": settings = settings with { SpellLater = true }; break;
         case "--spell_prune": settings = settings with { SpellPrune = double.Parse(args[++i]) }; break;
         case "--spell_name_extra": settings = settings with { SpellNameExtra = double.Parse(args[++i]) }; break;
@@ -34,6 +38,7 @@ for (int i = 1; i < args.Length; i++)
         default: files.Add(args[i]); break;
     }
 }
+GreeklishEngine greeklish = new GreeklishEngine(model);
 var json = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 long words = 0, wordEnds = 0;
 Stopwatch engineTime = new();
@@ -44,8 +49,17 @@ foreach (string path in files)
         if (string.IsNullOrWhiteSpace(line)) continue;
         using JsonDocument doc = JsonDocument.Parse(line);
         JsonElement c = doc.RootElement;
-        if (c.TryGetProperty("input", out _)) continue;   // Greeklish: not in the C# engine yet
         if (skip.Contains(c.GetProperty("id").GetString()!)) continue;
+        if (c.TryGetProperty("input", out JsonElement latin))
+        {
+            if (!greeklishOn) continue;
+            long g0 = Stopwatch.GetTimestamp();
+            string gotGl = TypeGreeklish(greeklish, latin.GetString()!, out int glWords);
+            glMs += Stopwatch.GetElapsedTime(g0).TotalMilliseconds;
+            glCount += glWords;
+            Console.WriteLine(JsonSerializer.Serialize(new { id = c.GetProperty("id").GetString(), got = gotGl }, json));
+            continue;
+        }
         string text = c.GetProperty("text").GetString()!;
         string typed = c.TryGetProperty("typed", out JsonElement t) ? t.GetString()! : text;
         Layout start = c.GetProperty("start").GetString() == "el" ? Layout.Greek : Layout.English;
@@ -59,7 +73,34 @@ foreach (string path in files)
         engineTime.Elapsed.Add(box.Time);
         Console.WriteLine(JsonSerializer.Serialize(new { id = c.GetProperty("id").GetString(), got = box.Text.TrimEnd(' ') }, json));
     }
+if (glCount > 0) Console.Error.WriteLine($"Greeklish: {glCount} words, {glMs / glCount:F1} ms per word");
 Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordEnds):F2} ms per word end on average, worst {worst:F1} ms");
+
+/// <summary>Types Greeklish word by word as gaf/evaluate.py's type_greeklish does: each Latin word is converted
+/// when it ends, in the context of the text so far; a "?" right after a Greek word becomes the Greek ";".</summary>
+static string TypeGreeklish(GreeklishEngine engine, string typed, out int count)
+{
+    var screen = new StringBuilder();
+    int pos = 0;
+    bool lastGreek = false;
+    count = 0;
+    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(typed, "[A-Za-z0-9]+"))
+    {
+        string between = typed[pos..m.Index];
+        if (lastGreek && between.StartsWith('?')) between = ";" + between[1..];
+        screen.Append(between);
+        int endAt = m.Index + m.Length;
+        string next = endAt < typed.Length ? typed[endAt].ToString() : " ";
+        string output = engine.Convert(screen.ToString(), m.Value, next == " " ? " " : next);
+        lastGreek = output != m.Value;
+        screen.Append(output);
+        pos = endAt;
+        count++;
+    }
+    string rest = typed[pos..];
+    if (lastGreek && rest.StartsWith('?')) rest = ";" + rest[1..];
+    return screen + rest;
+}
 
 /// <summary>A text box with Windows' keyboard behaviour; the engine's actions applied as the app applies them.</summary>
 sealed class Box(LayoutEngine engine, Layout active)

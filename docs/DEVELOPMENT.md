@@ -79,7 +79,13 @@ It restarts every unfinished job that is not running, marks finished ones with `
    - **Flush:** `flush()` / `Flush()` judges the waiting word when typing stops. The app must call it on a pause, Enter or focus loss. The test runners call it at the end of each sentence.
    - **Parity:** C# and Python gave identical output on the first 150 sentences each of spell_fix and spell_ok, 300 in all.
    - **Full Python run on the dev spelling sets:** jobs `later_*` in `runs/jobs.txt`, writing `data/results/later_dev_*.jsonl`. Offline this was +3 points (spell_fix 61.5% against 58.6%) at the same safety. If the full run confirms it, make it the default in both engines and update the README.
-3. **Port Greeklish to C#.** The Python reference is `GreeklishEngine` in `gaf/engine.py`. Use `AdvanceBatch` for the beam, and aim for about 50 ms per word or less.
+3. **Done: Greeklish in C#.**
+   - The port is `src/GreekAIFlow.Core/Greeklish.cs` (`GreeklishEngine.Convert(context, word, after)`). It uses the same tables, beam and tie-breaks as Python.
+   - It steps the beam with `CharModel.ReadMany`.
+   - Its output was identical to Python's on the first 200 dev Greeklish sentences.
+   - Speed is about 69 ms per word with the CPU fully loaded by other jobs; measure it again when the CPU is free.
+   - Run it with the test runner's `--greeklish` option.
+   - To do: an incremental context state, which would avoid re-reading 200 characters per word, and a keystroke-level Greeklish mode for the app.
 4. **Retrain with less unaccented Greek, or none** (`gaf/prepare.py`, currently 8%). Missing accents are the main spelling miss.
 5. **Windows tray app,** built by GitHub Actions. **Needs the owner's decision first:** reuse GreekReFlow's GPLv3 app shell, which makes this project GPLv3, or write a new one.
 

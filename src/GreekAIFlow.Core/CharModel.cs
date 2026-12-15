@@ -305,6 +305,36 @@ public sealed class CharModel
         return result;
     }
 
+    /// <summary>
+    /// For each (start state, text): log P(text | start) in nats, and the state after reading it. All are read
+    /// together, one character position at a time (texts may differ in length). The start states are not changed.
+    /// </summary>
+    public (double[] LogP, State[] After) ReadMany(IReadOnlyList<State> starts, IReadOnlyList<string> texts)
+    {
+        int n = texts.Count, V = _vocabSize;
+        var logp = new double[n];
+        var after = new State[n];
+        for (int i = 0; i < n; i++) after[i] = starts[i].Clone();
+        int longest = texts.Count == 0 ? 0 : texts.Max(t => t.Length);
+        for (int pos = 0; pos < longest; pos++)
+        {
+            var active = new List<int>();
+            for (int i = 0; i < n; i++) if (pos < texts[i].Length) active.Add(i);
+            var states = active.Select(i => after[i]).ToList();
+            float[] lp = new float[active.Count * V];
+            LogSoftmaxBatch(states, lp);
+            var ids = new List<int>(active.Count);
+            for (int k = 0; k < active.Count; k++)
+            {
+                int id = Id(texts[active[k]][pos]);
+                logp[active[k]] += lp[k * V + id];
+                ids.Add(id);
+            }
+            AdvanceBatch(states, ids);
+        }
+        return (logp, after);
+    }
+
     /// <summary>Use at most this many CPU cores for big batches (1 = never in parallel).</summary>
     public int Threads { get; set; } = Math.Max(1, Math.Min(4, Environment.ProcessorCount / 2));
 

@@ -107,9 +107,6 @@ internal static unsafe partial class Win32
         public uint biClrUsed, biClrImportant;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct RECT { public int left, top, right, bottom; }
-
     // user32: windows and messages
     [LibraryImport("user32.dll", EntryPoint = "RegisterClassExW", SetLastError = true)]
     public static partial ushort RegisterClassEx(WNDCLASSEXW* wc);
@@ -205,32 +202,13 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool DestroyIcon(nint icon);
-    [LibraryImport("user32.dll", EntryPoint = "DrawTextW", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial int DrawText(nint dc, string text, int count, RECT* rect, uint format);
-    [LibraryImport("gdi32.dll")]
-    public static partial nint CreateCompatibleDC(nint dc);
-    [LibraryImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool DeleteDC(nint dc);
     [LibraryImport("gdi32.dll")]
     public static partial nint CreateDIBSection(nint dc, BITMAPINFOHEADER* info, uint usage, void** bits, nint section, uint offset);
     [LibraryImport("gdi32.dll")]
     public static partial nint CreateBitmap(int w, int h, uint planes, uint bitCount, void* bits);
     [LibraryImport("gdi32.dll")]
-    public static partial nint SelectObject(nint dc, nint obj);
-    [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool DeleteObject(nint obj);
-    [LibraryImport("gdi32.dll", EntryPoint = "CreateFontW", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial nint CreateFont(int height, int width, int escapement, int orientation, int weight, uint italic, uint underline,
-        uint strikeOut, uint charSet, uint outPrecision, uint clipPrecision, uint quality, uint pitchAndFamily, string face);
-    [LibraryImport("gdi32.dll")]
-    public static partial uint SetTextColor(nint dc, uint color);
-    [LibraryImport("gdi32.dll")]
-    public static partial int SetBkMode(nint dc, int mode);
-    [LibraryImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool GdiFlush();
 
     // shell32
     [LibraryImport("shell32.dll", EntryPoint = "Shell_NotifyIconW")]

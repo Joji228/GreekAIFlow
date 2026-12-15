@@ -8,7 +8,7 @@ namespace GreekAIFlow.App;
 /// </summary>
 internal static unsafe class App
 {
-    public const string Version = "0.2.0";
+    public const string Version = "0.3.0";
 
     private const uint TrayMessage = Win32.WM_APP + 1;
     private const int HotkeyId = 1;
@@ -62,9 +62,9 @@ internal static unsafe class App
         _taskbarCreated = Win32.RegisterWindowMessage("TaskbarCreated");
 
         int size = Math.Max(16, Win32.GetSystemMetrics(Win32.SM_CXSMICON));
-        _iconOn = IconArt.Make(size, IconArt.Blue);
-        _iconOff = IconArt.Make(size, IconArt.Grey);
-        _iconOffHere = IconArt.Make(size, IconArt.Amber);
+        _iconOn = IconArt.Make(size, IconArt.On);
+        _iconOff = IconArt.Make(size, IconArt.Paused);
+        _iconOffHere = IconArt.Make(size, IconArt.OffHere);
         AddTrayIcon();
 
         _capsLock = (Win32.GetKeyState(InputPipeline.VkCapital) & 1) != 0;

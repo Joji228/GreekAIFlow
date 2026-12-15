@@ -91,7 +91,7 @@ internal static class Program
             string got = text.ToString();
             Check("engine", got == "θα σε πάρω τηλέφωνο αύριο το πρωί ", $"\"{got}\" in {sw.ElapsedMilliseconds} ms");
 
-            nint icon = IconArt.Make(32, IconArt.Blue);
+            nint icon = IconArt.Make(32, IconArt.On);
             Check("icon", icon != 0);
             if (icon != 0) Win32.DestroyIcon(icon);
 

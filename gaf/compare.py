@@ -16,8 +16,8 @@ import matplotlib.pyplot as plt
 from .score import score, ORDER
 
 plt.rcParams["font.family"] = ["Inter", "DejaVu Sans"]
-INK, INK2, GRID, SURFACE = "#191919", "#666666", "#e6e6e6", "#ffffff"
-AI, REF = "#257de0", "#f47230"   # categorical slots 1 and 2
+INK, INK2, GRID, SURFACE = "#1F1A17", "#6B6460", "#ECE5DC", "#ffffff"   # Greek AI Flow palette: black glaze, stone, warm grid
+AI, REF = "#D9652F", "#A8A09A"   # clay for Greek AI Flow, stone grey for the baseline
 
 NAMES = {
     "el_on_en": "Greek typed on the English keyboard",

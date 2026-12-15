@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a release with this tag, e.g. v0.3.0 (empty: just build)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -44,15 +49,20 @@ jobs:
           path: publish/GreekAIFlow.exe
 
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: Greek AI Flow ${{ inputs.release || github.ref_name }}
           files: GreekAIFlow-win-x64.zip
-          prerelease: true
+          make_latest: true
           body: |
-            **Preview.** Download `GreekAIFlow-win-x64.zip`, unzip it anywhere and run `GreekAIFlow.exe`. Nothing to install; works on Windows 10 and 11 (64-bit).
+            **Download `GreekAIFlow-win-x64.zip` below**, unzip it anywhere and run `GreekAIFlow.exe`. One file, nothing to install; Windows 10 and 11, 64-bit.
 
             - Needs the Greek and the US English keyboard in Windows.
             - Windows may say the publisher is unknown (the exe is not signed): **More info → Run anyway**.
-            - A blue **α** appears in the tray: click it to pause, right-click for options. Ctrl+Alt+G also pauses.
+            - The **ρ** appears in the tray: click it to pause, right-click for options. Ctrl+Alt+G also pauses.
             - Settings and the error log are in `%AppData%\GreekAIFlow`.
+
+            Preview: keyboard fixes and spelling; Greeklish is not in the app yet.

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 24" width="720" height="24">
+  <g fill="none" stroke="#E2703A" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M0 21 H720"/>
+    <path d="M19 21 V3 H5 V14 H13 V9"/>
+    <path d="M43 21 V3 H29 V14 H37 V9"/>
+    <path d="M67 21 V3 H53 V14 H61 V9"/>
+    <path d="M91 21 V3 H77 V14 H85 V9"/>
+    <path d="M115 21 V3 H101 V14 H109 V9"/>
+    <path d="M139 21 V3 H125 V14 H133 V9"/>
+    <path d="M163 21 V3 H149 V14 H157 V9"/>
+    <path d="M187 21 V3 H173 V14 H181 V9"/>
+    <path d="M211 21 V3 H197 V14 H205 V9"/>
+    <path d="M235 21 V3 H221 V14 H229 V9"/>
+    <path d="M259 21 V3 H245 V14 H253 V9"/>
+    <path d="M283 21 V3 H269 V14 H277 V9"/>
+    <path d="M307 21 V3 H293 V14 H301 V9"/>
+    <path d="M331 21 V3 H317 V14 H325 V9"/>
+    <path d="M355 21 V3 H341 V14 H349 V9"/>
+    <path d="M379 21 V3 H365 V14 H373 V9"/>
+    <path d="M403 21 V3 H389 V14 H397 V9"/>
+    <path d="M427 21 V3 H413 V14 H421 V9"/>
+    <path d="M451 21 V3 H437 V14 H445 V9"/>
+    <path d="M475 21 V3 H461 V14 H469 V9"/>
+    <path d="M499 21 V3 H485 V14 H493 V9"/>
+    <path d="M523 21 V3 H509 V14 H517 V9"/>
+    <path d="M547 21 V3 H533 V14 H541 V9"/>
+    <path d="M571 21 V3 H557 V14 H565 V9"/>
+    <path d="M595 21 V3 H581 V14 H589 V9"/>
+    <path d="M619 21 V3 H605 V14 H613 V9"/>
+    <path d="M643 21 V3 H629 V14 H637 V9"/>
+    <path d="M667 21 V3 H653 V14 H661 V9"/>
+    <path d="M691 21 V3 H677 V14 H685 V9"/>
+    <path d="M715 21 V3 H701 V14 H709 V9"/>
+  </g>
+</svg>

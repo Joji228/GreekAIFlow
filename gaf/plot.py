@@ -12,8 +12,8 @@ import matplotlib.pyplot as plt
 plt.rcParams["font.family"] = ["Inter", "DejaVu Sans"]
 
 ROOT = Path(__file__).resolve().parent.parent
-INK, INK2, GRID, SURFACE = "#191919", "#666666", "#e6e6e6", "#ffffff"
-SLOT1, SLOT2 = "#257de0", "#f47230"   # categorical slots 1 and 2, validated defaults
+INK, INK2, GRID, SURFACE = "#1F1A17", "#6B6460", "#ECE5DC", "#ffffff"   # Greek AI Flow palette: black glaze, stone, warm grid
+SLOT1, SLOT2 = "#D9652F", "#4A3F39"   # clay and dark glaze, from the Greek AI Flow palette
 
 def rows(path):
     if not path.exists():

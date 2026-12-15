@@ -1,12 +1,28 @@
-# Greek AI Flow
+<p align="center">
+  <img src="docs/images/logo.svg" width="104" alt="">
+</p>
 
-**Type in Greek or English without checking which keyboard is on.**
+<h1 align="center">Greek AI Flow</h1>
+
+<p align="center">
+  <b>Type in Greek or English. The keyboard catches up.</b><br>
+  <sub>A tiny AI model on your own PC · no internet · one 9 MB file · open source</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip"><img src="https://img.shields.io/badge/Download-Windows_10_%26_11-E2703A?style=for-the-badge&logo=windows&logoColor=white&labelColor=1F1A17" alt="Download Greek AI Flow for Windows"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/meander.svg" width="720" alt="">
+</p>
+
 Greek AI Flow fixes words typed on the wrong keyboard language, turns Greeklish into Greek and, if you want, fixes Greek accents and spelling, as you type.
-Instead of dictionaries it uses a tiny language model (1.9M parameters, about 8 MB). The model runs on your own CPU, with no internet and no cloud.
+Instead of dictionaries it uses a tiny language model (1.9M parameters). It runs on your own CPU, with no internet and no cloud.
 
 It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dictionary-based engine, and is measured against it on the same test sentences.
 
-> **Status: engine and model work; first Windows app preview.**
+> **Status: engine and model work; Windows app v0.3.0 preview.**
 > On the same test sentences it beats GreekReFlow on wrong-keyboard fixes, mixed Greek/English and Greeklish, and is level on leaving correct text alone.
 > The [Windows tray app](#windows-app-preview) is an early preview: one 9 MB exe; keyboard fixes and spelling work, Greeklish is not in it yet.
 
@@ -63,21 +79,17 @@ These rules are plain code, never left to the model.
 
 ## Windows app (preview)
 
-<img src="docs/images/icon.png" width="48" align="left" alt="">
-
 A small tray app that fixes text as you type, in any program. **One 9 MB file, nothing to install, no .NET needed:** the model is inside the exe. Windows 10 and 11, 64-bit.
 
-<br clear="left">
-
-1. Open the latest green run of [Actions › Windows app](https://github.com/Joji228/GreekAIFlow/actions/workflows/windows.yml) (signed in to GitHub) and download **GreekAIFlow-win-x64** under *Artifacts*.
+1. **[Download GreekAIFlow-win-x64.zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip)** (or pick a version from [Releases](https://github.com/Joji228/GreekAIFlow/releases)).
 2. Unzip it anywhere and run **`GreekAIFlow.exe`**. If Windows says the publisher is unknown (the exe is not signed): **More info → Run anyway**.
-3. A blue **α** appears in the tray. Just type.
+3. The **ρ** appears in the tray. Just type.
 
 | | |
 |---|---|
-| **Click the α** or press **Ctrl+Alt+G** | Pause and resume (the α turns grey) |
-| **Right-click the α** | The menu |
-| **Keep off in …** | Leaves the program you last typed in alone, such as a game or a password manager (the α turns amber there) |
+| **Click the ρ** or press **Ctrl+Alt+G** | Pause and resume (the ρ turns stone grey) |
+| **Right-click the ρ** | The menu |
+| **Keep off in …** | Leaves the program you last typed in alone, such as a game or a password manager (the ρ dims there) |
 | **Fix Greek spelling and accents** | Optional, off at first |
 | **Options** | Switch the keyboard after a fix · Shift twice swaps the last word's language · Ctrl+Alt+G · Start with Windows |
 | **Backspace twice** right after a fix | Puts back what you typed; that word is left alone from then on |
@@ -269,6 +281,16 @@ The downloaded text and training data are not in the repository; the steps above
 - [ ] Greeklish mode in the app; test the app on real Windows machines
 - [ ] Smaller model file (16-bit or 8-bit weights)
 - [ ] Final head-to-head on the held-out test split
+
+## Design
+
+<img src="docs/images/icon.png" width="64" align="right" alt="">
+
+The look comes from Greek **red-figure pottery**: figures left in the colour of fired clay on a black glaze.
+
+- **The mark** is a **ρ**, for **ροή** ("flow"), drawn from plain geometry: a ring and a stem whose tail sweeps left like a wave. It sits on a black-glaze disc with a clay rim. `tools/make_icon.py` draws it for the exe and the README, and the app draws the same shapes for the tray at the exact size Windows asks for.
+- **Colours:** black glaze `#1F1A17`, clay `#E2703A`, cream `#F4E9DA`, stone `#8A817C` for "paused".
+- **The tray ρ:** clay when on, stone grey when paused, dimmed in programs where you keep it off.
 
 ## Credits
 

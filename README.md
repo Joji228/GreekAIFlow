@@ -16,7 +16,7 @@
 Greek AI Flow fixes words typed on the wrong keyboard language, turns Greeklish into Greek and, if you want, fixes Greek accents and spelling, as you type.
 Instead of dictionaries it uses **Epsilon 1**, a tiny language model (1.9M parameters) made for it. It runs on your own CPU, with no internet and no cloud.
 
-It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dictionary-based engine, and is measured against it on the same test sentences.
+It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dictionary-based engine, and is measured against it on the same test sentences. GreekReFlow is based on [GreekFlow](https://github.com/Tsasa2002/GreekFlow), the original app by Efstathios Tsasakos.
 
 > **Status: engine and model work; the Windows app is a preview (see the latest release above).**
 > On the same test sentences it beats GreekReFlow on wrong-keyboard fixes, mixed Greek/English and Greeklish, and is level on leaving correct text alone.
@@ -300,5 +300,5 @@ The look comes from Greek **red-figure pottery**: figures left in the colour of 
 
 ## Credits
 
-- [GreekReFlow](https://github.com/Joji228/GreekReFlow), and GreekFlow by Efstathios Tsasakos on which it is based: the baseline and the inspiration.
+- [GreekReFlow](https://github.com/Joji228/GreekReFlow), and [GreekFlow](https://github.com/Tsasa2002/GreekFlow) by Efstathios Tsasakos on which it is based: the baseline and the inspiration.
 - Text from [Wikipedia](https://dumps.wikimedia.org/) (CC BY-SA) and from [OpenSubtitles](https://www.opensubtitles.org/) through [OPUS](https://opus.nlpl.eu/) (P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*).

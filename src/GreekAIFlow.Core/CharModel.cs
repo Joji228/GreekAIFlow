@@ -157,5 +157,68 @@ public sealed class CharModel
         }
     }
 
+    /// <summary>
+    /// One GRU step for many states at once (each with its own next character). Faster than one at a time:
+    /// each weight row is loaded once and used for every state.
+    /// </summary>
+    public void AdvanceBatch(IReadOnlyList<State> states, IReadOnlyList<int> ids)
+    {
+        int n = states.Count, H = _hidden, g = 3 * H;
+        if (n == 0) return;
+        float[] gx = new float[n * g], gh = new float[n * g];
+        float[][] input = new float[n][];
+        for (int l = 0; l < _layers; l++)
+        {
+            if (l == 0)
+                for (int b = 0; b < n; b++) Array.Copy(_inputTable, ids[b] * g, gx, b * g, g);
+            else
+                for (int r = 0; r < g; r++)
+                {
+                    ReadOnlySpan<float> w = _wih[l].AsSpan(r * H, H);
+                    float bias = _bih[l][r];
+                    for (int b = 0; b < n; b++) gx[b * g + r] = TensorPrimitives.Dot(w, input[b]) + bias;
+                }
+            for (int r = 0; r < g; r++)
+            {
+                ReadOnlySpan<float> w = _whh[l].AsSpan(r * H, H);
+                float bias = _bhh[l][r];
+                for (int b = 0; b < n; b++) gh[b * g + r] = TensorPrimitives.Dot(w, states[b].H[l]) + bias;
+            }
+            for (int b = 0; b < n; b++)
+            {
+                float[] h = states[b].H[l];
+                int o = b * g;
+                for (int i = 0; i < H; i++)
+                {
+                    float rg = Sigmoid(gx[o + i] + gh[o + i]);
+                    float zg = Sigmoid(gx[o + H + i] + gh[o + H + i]);
+                    float ng = MathF.Tanh(gx[o + 2 * H + i] + rg * gh[o + 2 * H + i]);
+                    h[i] = (1 - zg) * ng + zg * h[i];
+                }
+                input[b] = h;
+            }
+        }
+    }
+
+    /// <summary>log-softmax of the next character for many states at once, into rows of <paramref name="logp"/>.</summary>
+    public void LogSoftmaxBatch(IReadOnlyList<State> states, float[] logp)
+    {
+        int n = states.Count, V = _vocabSize, H = _hidden;
+        for (int v = 0; v < V; v++)
+        {
+            ReadOnlySpan<float> w = _wout.AsSpan(v * H, H);
+            for (int b = 0; b < n; b++) logp[b * V + v] = TensorPrimitives.Dot(w, states[b].H[_layers - 1]) + _bout[v];
+        }
+        for (int b = 0; b < n; b++)
+        {
+            Span<float> row = logp.AsSpan(b * V, V);
+            float max = TensorPrimitives.Max(row);
+            double sum = 0;
+            foreach (float x in row) sum += Math.Exp(x - max);
+            float lse = max + (float)Math.Log(sum);
+            TensorPrimitives.Subtract(row, lse, row);
+        }
+    }
+
     private static float Sigmoid(float x) => 1f / (1f + MathF.Exp(-x));
 }

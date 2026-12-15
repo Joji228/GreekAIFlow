@@ -39,3 +39,33 @@ public class CharModelTests(ITestOutputHelper output)
         Assert.True(ms < 50);
     }
 }
+
+public class BatchTests(ITestOutputHelper output)
+{
+    private static readonly CharModel Model = CharModel.Load(Path.Combine(AppContext.BaseDirectory, "data", "parity.gafm"));
+
+    [Fact]
+    public void BatchStepMatchesSingleSteps()
+    {
+        string[] texts = { "καλημέρα", "hello th", "Θα σε π", "kalhm;er" };
+        var single = texts.Select(t => { var s = Model.Start(); Model.Read(s, t); return s; }).ToList();
+        var batch = texts.Select(_ => Model.Start()).ToList();
+        int len = texts.Max(t => t.Length);
+        // Feed all texts in step, padding shorter ones by repeating their own text from the start (any ids will do).
+        var states = texts.Select((t, i) => (t, s: batch[i])).ToList();
+        for (int pos = 0; pos < len; pos++)
+        {
+            var active = states.Where(x => pos < x.t.Length).ToList();
+            Model.AdvanceBatch(active.Select(x => x.s).ToList(), active.Select(x => Model.Id(x.t[pos])).ToList());
+        }
+        for (int i = 0; i < texts.Length; i++)
+            for (int l = 0; l < Model.Layers; l++)
+                for (int k = 0; k < Model.Hidden; k++)
+                    Assert.True(Math.Abs(single[i].H[l][k] - batch[i].H[l][k]) < 1e-5);
+        var sw = Stopwatch.StartNew();
+        var many = Enumerable.Range(0, 48).Select(_ => single[0].Clone()).ToList();
+        var ids = Enumerable.Range(0, 48).Select(i => i % Model.VocabSize).ToList();
+        for (int r = 0; r < 10; r++) Model.AdvanceBatch(many, ids);
+        output.WriteLine($"48 states, one step: {sw.Elapsed.TotalMilliseconds / 10:F2} ms (hidden {Model.Hidden})");
+    }
+}

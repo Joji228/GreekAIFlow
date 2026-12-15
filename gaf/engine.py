@@ -135,7 +135,8 @@ class LayoutEngine:
             if len(self.history) < k:
                 break
             w = self.history[-k]
-            if (w.settled and any(c.isalpha() for c in w.screen)) or w.layout != typed_in or not portable(w.sep):
+            if (w.settled and any(c.isalpha() for c in w.screen)) or w.layout != typed_in or not portable(w.sep) \
+                    or retype(w.keys, target, w.sep) is None:   # some keys have no character on the other layout
                 break
             cands.append(k)
         if cands:

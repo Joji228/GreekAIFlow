@@ -276,7 +276,8 @@ public sealed class LayoutEngine
         for (int k = 1; k <= Settings.MaxSpan && k <= _history.Count; k++)
         {
             Word w = _history[^k];
-            if ((w.Settled && w.Screen.Any(char.IsLetter)) || w.Layout != typedIn || w.Sep.Length == 0 || !w.SepPortable) break;
+            if ((w.Settled && w.Screen.Any(char.IsLetter)) || w.Layout != typedIn || w.Sep.Length == 0 || !w.SepPortable
+                || Retype(w.Keys, target, w.Sep) == null) break;   // some keys have no character on the other layout
             cands.Add(k);
         }
         if (cands.Count == 0) return 0;

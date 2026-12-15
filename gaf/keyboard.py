@@ -122,3 +122,20 @@ def swap(text, typed_in):
     meant = GREEK if typed_in == ENGLISH else ENGLISH
     keys = keys_for(text, meant)
     return None if keys is None else type_keys(keys, typed_in)
+
+def is_word_key(key):
+    """Letters, digits and the accent key make up a word; any other key ends it."""
+    code, shift = key
+    return code in LATIN or (code.isdigit() and not shift) or code == ";"
+
+def render(keys, layout):
+    """What Windows shows for the keys, and whether a Space after them is used up.
+    An accent key left waiting before Space shows the accent alone (¨), and the Space types nothing."""
+    text = type_keys(keys, layout)
+    if text is not None:
+        return text, False
+    if layout == GREEK and keys and keys[-1] in DEAD:
+        head = type_greek(keys[:-1])
+        if head is not None:
+            return head + DEAD_ALONE[keys[-1]], True
+    return None, False

@@ -101,9 +101,9 @@ def main():
                "probes": {k: len(v) for k, v in task.items()}}, open(run / "config.json", "w"), indent=1)
     print(f"{params/1e6:.2f}M parameters, {steps} steps, probes {[(k, len(v)) for k, v in task.items()]}", flush=True)
 
-    log = csv.writer(open(run / "log.csv", "w", newline=""))
+    log = csv.writer(open(run / "log.csv", "w", newline="", buffering=1))
     log.writerow(["step", "chars", "train_bpc", "lr", "chars_per_s"])
-    ev = csv.writer(open(run / "eval.csv", "w", newline=""))
+    ev = csv.writer(open(run / "eval.csv", "w", newline="", buffering=1))
     ev.writerow(["step", "chars", "dev_bpc", "layout_acc", "accent_acc", "minutes"])
     rng = np.random.default_rng(1)
     best = float("inf")

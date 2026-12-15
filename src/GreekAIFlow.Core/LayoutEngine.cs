@@ -1,0 +1,459 @@
+using System.Text;
+
+namespace GreekAIFlow;
+
+public enum KeyKind
+{
+    /// <summary>A key that types something: letters, digits, the accent key, punctuation. Set <see cref="KeyEvent.Key"/>.</summary>
+    Key,
+    Space,
+    Enter,
+    Tab,
+    Backspace,
+    /// <summary>Shift, Ctrl, Alt, Caps Lock, Windows: changes nothing by itself.</summary>
+    Modifier,
+    /// <summary>Arrows, Home, Delete, a mouse click: the caret may have moved, so start over.</summary>
+    Other,
+    /// <summary>The user asked to swap the last word to the other language (Shift twice).</summary>
+    SwapLastWord,
+}
+
+/// <param name="Layout">The keyboard language on when the key was pressed.</param>
+/// <param name="WithShortcut">Ctrl, Alt or Windows held (Ctrl+V, Alt+Tab…).</param>
+public readonly record struct KeyEvent(KeyKind Kind, Layout Layout, Key Key = default, bool WithShortcut = false);
+
+/// <summary>
+/// What to do with a key. If <see cref="Swallow"/> is false it goes through unchanged. Otherwise: first send the
+/// same key if <see cref="SendKeyFirst"/> (it completes an accent key waiting in Windows), erase
+/// <see cref="Backspaces"/> characters, type <see cref="Text"/>, press Enter or the same key again if asked,
+/// and switch the window's keyboard to <see cref="SwitchTo"/> if set.
+/// </summary>
+public readonly record struct KeyAction(bool Swallow, int Backspaces = 0, string Text = "", bool PressEnter = false,
+    bool ReplayKey = false, Layout? SwitchTo = null, bool SendKeyFirst = false)
+{
+    public static readonly KeyAction PassThrough = new(false);
+}
+
+public sealed record LayoutSettings
+{
+    /// <summary>Nats the other layout's reading must win by for a word to be retyped.</summary>
+    public double Margin { get; init; } = 3.0;
+    /// <summary>Words just before it are retyped too if the whole stretch then reads this many nats better.</summary>
+    public double SpanMargin { get; init; } = 1.0;
+    public int MaxSpan { get; init; } = 4;
+    /// <summary>Also fix Greek spelling and accents.</summary>
+    public bool Spelling { get; init; }
+    public double SpellMargin { get; init; } = 5.0;
+    /// <summary>Switch the window's keyboard after a fix, so the next words come out right.</summary>
+    public bool SwitchKeyboard { get; init; } = true;
+    /// <summary>Backspace twice right after a fix puts back what was typed, and remembers the word.</summary>
+    public bool UndoAndKeepWords { get; init; } = true;
+}
+
+/// <summary>
+/// Fixes words typed with the wrong keyboard language, key by key, as a keyboard hook sees them. When a word ends,
+/// the model scores the keys as typed and as the other layout types them, in the context of the text before; the
+/// other reading must win by <see cref="LayoutSettings.Margin"/>. Same decisions as gaf/engine.py's LayoutEngine.
+/// </summary>
+public sealed class LayoutEngine
+{
+    private const int MaxHistory = 8, MaxWordLength = 48;
+
+    private sealed class Word
+    {
+        public required List<Key> Keys;
+        public required Layout TypedIn;
+        public Layout Layout;
+        public required string Screen;
+        public string Sep = "";
+        public bool SepPortable = true;
+        public bool Settled;
+        public required CharModel.State After;   // the model's state after Screen (not Sep)
+    }
+
+    private sealed record UndoInfo(string Original, string Converted, Layout SwitchBack, List<Key> WordKeys, string WordScreen)
+    {
+        public string Boundary { get; set; } = "";
+    }
+
+    private readonly CharModel _model;
+    private readonly HashSet<string> _kept = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<Word> _history = new();
+    private readonly List<Key> _keys = new();
+    private CharModel.State _base;          // state after the text before the words in history
+    private Layout _wordLayout;
+    private bool _wordInvalid, _keepWord, _inAddress, _freshField = true;
+    private UndoInfo? _undo;
+
+    public LayoutSettings Settings { get; set; }
+
+    /// <summary>Raised when the user undoes a fix or swaps a word back, with the word as typed.</summary>
+    public event Action<string>? WordKeptAsTyped;
+
+    public LayoutEngine(CharModel model, LayoutSettings? settings = null)
+    {
+        _model = model;
+        Settings = settings ?? new LayoutSettings();
+        _base = model.Start();
+    }
+
+    public void KeepAsTyped(string word) { if (!string.IsNullOrWhiteSpace(word)) _kept.Add(word.Trim()); }
+    public void ReplaceKeptWords(IEnumerable<string> words) { _kept.Clear(); foreach (string w in words) KeepAsTyped(w); }
+
+    /// <summary>Forget everything: the caret moved, the window changed, or the engine was switched off.</summary>
+    public void Reset()
+    {
+        _keys.Clear();
+        _history.Clear();
+        _base = _model.Start();
+        _wordInvalid = _keepWord = _inAddress = false;
+        _freshField = true;
+        _undo = null;
+    }
+
+    public KeyAction Process(KeyEvent e)
+    {
+        if (e.Kind == KeyKind.Modifier) return KeyAction.PassThrough;
+        if (e.WithShortcut || e.Kind == KeyKind.Other) { Reset(); return KeyAction.PassThrough; }
+        switch (e.Kind)
+        {
+            case KeyKind.Backspace: return Backspace();
+            case KeyKind.SwapLastWord: return SwapLastWord();
+            case KeyKind.Key when Keyboard.IsWordKey(e.Key):
+                if (_keys.Count == 0) { _wordLayout = e.Layout; _wordInvalid = false; }
+                else if (e.Layout != _wordLayout) _wordInvalid = true;
+                if (_keys.Count >= MaxWordLength) _wordInvalid = true; else _keys.Add(e.Key);
+                _undo = null;
+                return KeyAction.PassThrough;
+            default:
+                return EndWord(e);
+        }
+    }
+
+    // ------------------------------------------------------------------ ending a word
+
+    private static bool AddressSeparator(string s) => s is "@" or "/" or "\\" or "_";
+    private static bool Joiner(string s) => s is "." or ":";
+    private static readonly string Ordinary = " .,!?;:'\"()-";
+
+    private KeyAction EndWord(KeyEvent boundary)
+    {
+        string sep;
+        bool portable;
+        switch (boundary.Kind)
+        {
+            case KeyKind.Space: sep = " "; portable = true; break;
+            case KeyKind.Key:
+                string en = Keyboard.English(boundary.Key)?.ToString() ?? "", el = Keyboard.Greek(boundary.Key)?.ToString() ?? "";
+                sep = boundary.Layout == Layout.English ? en : el;
+                portable = en == el && sep.Length == 1;
+                break;
+            default: sep = ""; portable = false; break;   // Enter, Tab
+        }
+        bool lineEnds = boundary.Kind == KeyKind.Enter;
+
+        // A box just clicked or tabbed into is "fresh" until a Space: a password has none.
+        bool fresh = _freshField;
+        if (boundary.Kind == KeyKind.Tab) _freshField = true;
+        else if (boundary.Kind == KeyKind.Space) _freshField = false;
+        bool inAddress = _inAddress;
+        if (boundary.Kind != KeyKind.Key) _inAddress = false;
+        else if (AddressSeparator(sep) || (_keys.Count > 0 && Joiner(sep))) _inAddress = true;
+
+        if (_keys.Count == 0)
+        {
+            _undo = null;
+            if (lineEnds || sep.Length == 0) { ClearHistory(); return KeyAction.PassThrough; }
+            if (_history.Count > 0) { _history[^1].Sep += sep; _history[^1].SepPortable &= portable; }
+            else _model.Read(_base, sep);
+            return KeyAction.PassThrough;
+        }
+
+        List<Key> keys = new(_keys);
+        Layout typedIn = _wordLayout;
+        bool invalid = _wordInvalid;
+        bool keepAsTyped = _keepWord || inAddress || AddressSeparator(sep)
+            || (fresh && boundary.Kind is KeyKind.Enter or KeyKind.Tab)                       // perhaps a password
+            || (fresh && boundary.Kind == KeyKind.Key && !Ordinary.Contains(sep));           // "pass#word"
+        _keys.Clear();
+        _keepWord = false;
+        _undo = null;
+
+        var (screen, eatsSpace) = Keyboard.Render(keys, typedIn);
+        bool sendKeyFirst = false;
+        if (screen == null || invalid) { ClearHistory(); return KeyAction.PassThrough; }
+        if (eatsSpace)
+        {
+            // "Email:" on the Greek keyboard: the colon is an accent key there, and the Space shows it as ¨.
+            if (boundary.Kind == KeyKind.Space) sep = "";
+            sendKeyFirst = true;
+        }
+        string tail = sep == " " ? " " : "";
+
+        CharModel.State context = ContextState();
+        Word word = new Word { Keys = keys, TypedIn = typedIn, Layout = typedIn, Screen = screen, After = context };
+        Layout target = Keyboard.Other(typedIn);
+        string? alt = keepAsTyped || _kept.Contains(screen) ? null : Retype(keys, target, sep);
+
+        if (alt == null || alt == screen || !(screen + alt).Any(char.IsLetter))
+        {
+            word.Settled = !screen.Any(char.IsLetter) || alt == null;
+            return Keep(word, context, sep, portable, lineEnds, tail, typedIn);
+        }
+
+        double a = _model.LogProb(context, screen + tail), b = _model.LogProb(context, alt + tail);
+        if (b - a < Settings.Margin)
+        {
+            word.Settled = a - b > Settings.Margin;
+            return Keep(word, context, sep, portable, lineEnds, tail, typedIn);
+        }
+
+        // Retype it; and the unsettled words just before it, typed in the same layout, if the stretch reads better.
+        int span = ChooseSpan(typedIn, target, alt + tail);
+        StringBuilder original = new(), converted = new();
+        int first = _history.Count - span;
+        CharModel.State state = StateBefore(first);
+        for (int i = first; i < _history.Count; i++)
+        {
+            Word w = _history[i];
+            original.Append(w.Screen).Append(w.Sep);
+            w.Screen = Retype(w.Keys, target, w.Sep)!;
+            w.Layout = target;
+            w.Settled = true;
+            _model.Read(state, w.Screen);
+            w.After = state.Clone();
+            _model.Read(state, w.Sep);
+            converted.Append(w.Screen).Append(w.Sep);
+        }
+        if (target == Layout.Greek && Spell(state, alt, tail) is string better) alt = better;
+        original.Append(screen);
+        converted.Append(alt);
+        word.Screen = alt;
+        word.Layout = target;
+        word.Settled = true;
+        word.After = state.Clone();
+        _model.Read(word.After, alt);
+
+        string boundaryText = "";
+        bool replay = false;
+        switch (boundary.Kind)
+        {
+            case KeyKind.Space: boundaryText = eatsSpace ? "" : " "; break;
+            case KeyKind.Tab: replay = true; break;
+            case KeyKind.Key:
+                string? t = (target == Layout.Greek ? Keyboard.Greek(boundary.Key) : Keyboard.English(boundary.Key))?.ToString();
+                if (string.IsNullOrEmpty(t)) replay = true; else boundaryText = t;
+                break;
+        }
+        AddToHistory(word, boundaryText, portable, lineEnds);
+        if (!lineEnds && !replay)
+            _undo = new UndoInfo(original.ToString(), converted.ToString(), typedIn, keys, screen) { Boundary = boundaryText };
+        return new KeyAction(true, original.Length, converted + boundaryText, PressEnter: lineEnds, ReplayKey: replay,
+            SwitchTo: Settings.SwitchKeyboard ? target : null, SendKeyFirst: sendKeyFirst);
+    }
+
+    private KeyAction Keep(Word word, CharModel.State context, string sep, bool portable, bool lineEnds, string tail, Layout typedIn)
+    {
+        if (typedIn == Layout.Greek && Spell(context, word.Screen, tail) is string better)
+        {
+            string old = word.Screen;
+            word.Screen = better;
+            word.After = context.Clone();
+            _model.Read(word.After, better);
+            AddToHistory(word, sep, portable, lineEnds);
+            return new KeyAction(true, old.Length, better + sep, PressEnter: lineEnds);
+        }
+        word.After = context.Clone();
+        _model.Read(word.After, word.Screen);
+        AddToHistory(word, sep, portable, lineEnds);
+        return KeyAction.PassThrough;
+    }
+
+    private int ChooseSpan(Layout typedIn, Layout target, string altWithTail)
+    {
+        List<int> cands = new();
+        for (int k = 1; k <= Settings.MaxSpan && k <= _history.Count; k++)
+        {
+            Word w = _history[^k];
+            if (w.Settled || w.Layout != typedIn || w.Sep != " ") break;
+            cands.Add(k);
+        }
+        if (cands.Count == 0) return 0;
+        int kMax = cands[^1], start = _history.Count - kMax;
+        CharModel.State ctx = StateBefore(start);
+        double Score(int k)
+        {
+            StringBuilder sb = new();
+            for (int i = 0; i < kMax; i++)
+            {
+                Word w = _history[start + i];
+                sb.Append(i >= kMax - k ? Retype(w.Keys, target, w.Sep) : w.Screen).Append(w.Sep);
+            }
+            return _model.LogProb(ctx, sb + altWithTail);
+        }
+        double none = Score(0), bestGain = 0;
+        int span = 0;
+        foreach (int k in cands)
+        {
+            double gain = Score(k) - none;
+            if (gain > Settings.SpanMargin && gain > bestGain) { span = k; bestGain = gain; }
+        }
+        return span;
+    }
+
+    /// <summary>A better spelling of a Greek word (punctuation stuck to it kept), or null.</summary>
+    private string? Spell(CharModel.State context, string text, string tail)
+    {
+        if (!Settings.Spelling) return null;
+        int start = 0, end = text.Length;
+        while (start < end && !char.IsLetter(text[start])) start++;
+        while (end > start && !char.IsLetter(text[end - 1])) end--;
+        List<string> cands = Spelling.Candidates(text[start..end]);
+        if (cands.Count < 2) return null;
+        double typed = _model.LogProb(context, text + tail), best = double.NegativeInfinity;
+        string? bestText = null;
+        for (int i = 1; i < cands.Count; i++)
+        {
+            string t = text[..start] + cands[i] + text[end..];
+            double s = _model.LogProb(context, t + tail);
+            if (s > best) { best = s; bestText = t; }
+        }
+        return best - typed > Settings.SpellMargin ? bestText : null;
+    }
+
+    /// <summary>
+    /// The keys as the layout types them; in Greek a σ that ends the word is ς (no Greek word ends in σ),
+    /// unless a period follows (abbreviations: "δισ.").
+    /// </summary>
+    public static string? Retype(IReadOnlyList<Key> keys, Layout layout, string after = "")
+    {
+        string? text = Keyboard.Type(keys, layout);
+        if (layout != Layout.Greek || text == null) return text;
+        int last = text.Length - 1;
+        while (last >= 0 && !char.IsLetter(text[last])) last--;
+        if ((text[(last + 1)..] + after).StartsWith('.')) return text;
+        return last >= 1 && text[last] == 'σ' && char.IsLetter(text[last - 1]) ? text[..last] + "ς" + text[(last + 1)..] : text;
+    }
+
+    // ------------------------------------------------------------------ model state of the text on screen
+
+    /// <summary>The state after all the text so far (the words in history and their separators).</summary>
+    private CharModel.State ContextState() => StateBefore(_history.Count);
+
+    /// <summary>The state after the text before history[index].</summary>
+    private CharModel.State StateBefore(int index)
+    {
+        if (index == 0) return _base.Clone();
+        Word w = _history[index - 1];
+        CharModel.State s = w.After.Clone();
+        _model.Read(s, w.Sep);
+        return s;
+    }
+
+    private void AddToHistory(Word word, string sep, bool portable, bool lineEnds)
+    {
+        if (lineEnds) { ClearHistory(); return; }
+        word.Sep = sep;
+        word.SepPortable = portable;
+        _history.Add(word);
+        if (_history.Count > MaxHistory)
+        {
+            _base = StateBefore(1);
+            _history.RemoveAt(0);
+        }
+    }
+
+    private void ClearHistory()
+    {
+        _history.Clear();
+        _base = _model.Start();
+    }
+
+    // ------------------------------------------------------------------ Backspace, undo, swap
+
+    private KeyAction Backspace()
+    {
+        if (_keys.Count > 0)
+        {
+            RemoveLastKey();
+            _undo = null;
+            return KeyAction.PassThrough;
+        }
+        if (_undo != null && Settings.UndoAndKeepWords)
+        {
+            if (_undo.Boundary.Length > 0)
+            {
+                // An ordinary Backspace deletes the space; undo is one more Backspace away.
+                _undo.Boundary = "";
+                if (_history.Count > 0) _history[^1].Sep = "";
+                return KeyAction.PassThrough;
+            }
+            UndoInfo u = _undo;
+            Reset();
+            _keys.AddRange(u.WordKeys);
+            _wordLayout = u.SwitchBack;
+            _keepWord = true;
+            _freshField = false;
+            KeepAsTyped(u.WordScreen);
+            WordKeptAsTyped?.Invoke(u.WordScreen);
+            return new KeyAction(true, u.Converted.Length, u.Original, SwitchTo: Settings.SwitchKeyboard ? u.SwitchBack : null);
+        }
+        if (_history.Count > 0)
+        {
+            Word last = _history[^1];
+            if (last.Sep.Length > 0) { last.Sep = last.Sep[..^1]; return KeyAction.PassThrough; }
+            // Back into the previous word: keep following it.
+            _history.RemoveAt(_history.Count - 1);
+            _keys.AddRange(last.Keys);
+            _wordLayout = last.Layout;
+            _wordInvalid = last.Layout != last.TypedIn && Keyboard.Type(last.Keys, last.Layout) != last.Screen;
+            RemoveLastKey();
+        }
+        return KeyAction.PassThrough;
+    }
+
+    private void RemoveLastKey()
+    {
+        if (_keys.Count == 0) return;
+        if (_wordLayout == Layout.Greek)
+        {
+            if (Keyboard.IsDeadKey(_keys[^1])) { _wordInvalid = true; return; }
+            if (_keys.Count >= 2 && Keyboard.IsDeadKey(_keys[^2])) _keys.RemoveAt(_keys.Count - 1); // ά is one character
+        }
+        _keys.RemoveAt(_keys.Count - 1);
+    }
+
+    /// <summary>Shift twice: the word being typed, or the last one, in the other language.</summary>
+    private KeyAction SwapLastWord()
+    {
+        _undo = null;
+        if (_keys.Count > 0)
+        {
+            if (_wordInvalid) return KeyAction.PassThrough;
+            Layout other = Keyboard.Other(_wordLayout);
+            string? screen = Keyboard.Type(_keys, _wordLayout), swapped = Keyboard.Type(_keys, other);
+            if (screen == null || swapped == null) return KeyAction.PassThrough;
+            _wordLayout = other;
+            _keepWord = true;
+            return new KeyAction(true, screen.Length, swapped, SwitchTo: Settings.SwitchKeyboard ? other : null);
+        }
+        if (_history.Count > 0)
+        {
+            Word last = _history[^1];
+            Layout other = Keyboard.Other(last.Layout);
+            string? swapped = other == last.TypedIn ? Keyboard.Type(last.Keys, other) : Retype(last.Keys, other, last.Sep);
+            if (swapped == null || !last.SepPortable) return KeyAction.PassThrough;
+            if (other == last.TypedIn && Settings.UndoAndKeepWords) { KeepAsTyped(swapped); WordKeptAsTyped?.Invoke(swapped); }
+            KeyAction action = new KeyAction(true, last.Screen.Length + last.Sep.Length, swapped + last.Sep,
+                SwitchTo: Settings.SwitchKeyboard ? other : null);
+            CharModel.State s = StateBefore(_history.Count - 1);
+            _model.Read(s, swapped);
+            last.Screen = swapped;
+            last.Layout = other;
+            last.Settled = true;
+            last.After = s;
+            return action;
+        }
+        return KeyAction.PassThrough;
+    }
+}

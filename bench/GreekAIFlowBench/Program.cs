@@ -1,0 +1,117 @@
+// Runs Greek AI Flow's C# engine on the test sets, typing each case into a simulated text box the same way the
+// GreekReFlow benchmark runner and gaf/evaluate.py do. Writes {"id", "got"} per case.
+// Usage: dotnet run -c Release -- MODEL.gafm [--spelling] [--margin 3] SET.jsonl... > results.jsonl
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using GreekAIFlow;
+
+Console.OutputEncoding = new UTF8Encoding(false);
+CharModel model = CharModel.Load(args[0]);
+LayoutSettings settings = new LayoutSettings();
+List<string> files = new();
+for (int i = 1; i < args.Length; i++)
+{
+    switch (args[i])
+    {
+        case "--spelling": settings = settings with { Spelling = true }; break;
+        case "--margin": settings = settings with { Margin = double.Parse(args[++i]) }; break;
+        case "--span_margin": settings = settings with { SpanMargin = double.Parse(args[++i]) }; break;
+        case "--spell_margin": settings = settings with { SpellMargin = double.Parse(args[++i]) }; break;
+        default: files.Add(args[i]); break;
+    }
+}
+var json = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+long words = 0, wordEnds = 0;
+Stopwatch engineTime = new();
+double worst = 0;
+foreach (string path in files)
+    foreach (string line in File.ReadLines(path))
+    {
+        if (string.IsNullOrWhiteSpace(line)) continue;
+        using JsonDocument doc = JsonDocument.Parse(line);
+        JsonElement c = doc.RootElement;
+        if (c.TryGetProperty("input", out _)) continue;   // Greeklish: not in the C# engine yet
+        string text = c.GetProperty("text").GetString()!;
+        string typed = c.TryGetProperty("typed", out JsonElement t) ? t.GetString()! : text;
+        Layout start = c.GetProperty("start").GetString() == "el" ? Layout.Greek : Layout.English;
+        LayoutEngine engine = new LayoutEngine(model, settings);
+        Box box = new Box(engine, start);
+        box.TypeText(typed);
+        words += text.Split(' ').Length;
+        wordEnds += box.WordEnds;
+        worst = Math.Max(worst, box.Worst);
+        engineTime.Elapsed.Add(box.Time);
+        Console.WriteLine(JsonSerializer.Serialize(new { id = c.GetProperty("id").GetString(), got = box.Text.TrimEnd(' ') }, json));
+    }
+Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordEnds):F2} ms per word end on average, worst {worst:F1} ms");
+
+/// <summary>A text box with Windows' keyboard behaviour; the engine's actions applied as the app applies them.</summary>
+sealed class Box(LayoutEngine engine, Layout active)
+{
+    private readonly StringBuilder _text = new();
+    private Key? _dead;
+    public string Text => _text.ToString();
+    public static double TotalMs;
+    public double Worst;
+    public long WordEnds;
+    public TimeSpan Time;
+
+    public void TypeText(string text)
+    {
+        Press(new KeyEvent(KeyKind.Other, active));
+        Layout meant = text.Any(IsGreek) ? Layout.Greek : Layout.English;
+        foreach (string token in (text + " ").Split(' '))
+        {
+            if (token.Any(IsGreek)) meant = Layout.Greek;
+            else if (token.Any(char.IsAsciiLetter)) meant = Layout.English;
+            foreach (char ch in token)
+                foreach (Key k in Keyboard.KeysFor(ch.ToString(), meant) ?? Keyboard.KeysFor(ch.ToString(), Keyboard.Other(meant)) ?? throw new ArgumentException($"can't type {ch}"))
+                    Press(new KeyEvent(KeyKind.Key, active, k));
+            Press(new KeyEvent(KeyKind.Space, active));
+        }
+    }
+
+    private static bool IsGreek(char c) => c is >= 'Ͱ' and <= 'Ͽ';
+
+    private void Press(KeyEvent e)
+    {
+        e = e with { Layout = active };
+        bool ends = e.Kind != KeyKind.Key || !Keyboard.IsWordKey(e.Key);
+        long t0 = Stopwatch.GetTimestamp();
+        KeyAction a = engine.Process(e);
+        double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+        if (ends) { WordEnds++; TotalMs += ms; Worst = Math.Max(Worst, ms); }
+        if (!a.Swallow) { Apply(e); return; }
+        if (a.SendKeyFirst) Apply(e);
+        _dead = null;
+        _text.Length -= Math.Min(a.Backspaces, _text.Length);
+        _text.Append(a.Text);
+        if (a.PressEnter) _text.Append('\n');
+        if (a.ReplayKey) Apply(e);
+        if (a.SwitchTo is Layout to) active = to;
+    }
+
+    private void Apply(KeyEvent e)
+    {
+        if (_dead != null && e.Kind is KeyKind.Space or KeyKind.Enter or KeyKind.Tab)
+        {
+            _text.Append(Keyboard.Render(new[] { _dead.Value }, Layout.Greek).Text);
+            _dead = null;
+            if (e.Kind == KeyKind.Space) return;
+        }
+        switch (e.Kind)
+        {
+            case KeyKind.Space: _text.Append(' '); return;
+            case KeyKind.Enter: _text.Append('\n'); return;
+            case KeyKind.Backspace: if (_text.Length > 0) _text.Length--; return;
+            case KeyKind.Key: break;
+            default: return;
+        }
+        if (active == Layout.English) { _text.Append(Keyboard.English(e.Key)); return; }
+        if (Keyboard.IsDeadKey(e.Key) && _dead == null) { _dead = e.Key; return; }
+        Key[] keys = _dead != null ? new[] { _dead.Value, e.Key } : new[] { e.Key };
+        _dead = null;
+        _text.Append(Keyboard.Type(keys, Layout.Greek) ?? "?");
+    }
+}

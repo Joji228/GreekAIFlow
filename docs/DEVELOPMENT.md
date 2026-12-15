@@ -32,7 +32,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - the line counts of the result files
 
 **State (2026-12-15, 17:05 Greek time):** no jobs running.
-- **Windows app:** v0.4.0 (settings and welcome window) is the latest release; v0.5.0 (uninstall, versioned package and badge, Greek/English switch, custom pause shortcut, Epsilon 1 name) is committed locally until the owner says to push (step 5 below). Earlier: a native 9.4 MB exe (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds and self-tests it (`.github/workflows/windows.yml`) and publishes releases on `v*` tags. The owner tests it on Windows 10 next. Greeklish is not in the app yet.
+- **Windows app:** v0.5.0 is the latest release (15 Dec 2026): uninstall, versioned package and badge, Greek/English switch, custom pause shortcut, Epsilon 1 name (step 5 below). Before it: v0.4.0, the settings and welcome window. Push and release only when the owner says so. Earlier: a native 9.4 MB exe (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds and self-tests it (`.github/workflows/windows.yml`) and publishes releases on `v*` tags. The owner tests it on Windows 10 next. Greeklish is not in the app yet.
 - **Fine-tuned model is the default** (step 4 below).
 
 Earlier the same day:

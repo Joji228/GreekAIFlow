@@ -35,17 +35,43 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - Python on the dev spelling sets is done. `docs/images/results.png` and the README show those numbers.
 - The C# run was about 1,700 of 6,000 sentences in when this session hit its time limit, with matching numbers so far.
 
-**On a new machine:**
-1. Install the requirements (section 9).
-2. Export the model: `python3 -m gaf.export models/gru384.pt data/gru384.gafm`.
-3. Rebuild `data/` (section 4) and the GreekReFlow baseline (section 6).
-4. Run the C# bench with `--spelling` on `dev_spell_fix`, `dev_spell_ok` and `dev_el_ok`, and compare with the Python numbers in section 6.
+**On a new machine,** in order. Each step was checked on the old machine.
 
-**Then:**
-- Decide spelling one word later.
-- Batch the C# spelling scoring with `AdvanceBatch`, because it is slow now.
-- Port Greeklish to C#.
-- Build the Windows app. The app shell decision is still open: reuse GreekReFlow's GPLv3 code or write a new one.
+1. Install everything and check it:
+   ```bash
+   tools/setup.sh
+   ```
+   This installs .NET SDK 10, PyTorch and the other Python packages, sets the commit author, clones GreekReFlow into `../joji228/greekreflow` for the benchmark, and runs the tests.
+2. Rebuild the data:
+   ```bash
+   tools/rebuild_data.sh
+   ```
+   - It downloads about 2.2 GB, extracts the text and builds the test sets and training data, then exports the model to `data/gru384.gafm`.
+   - It takes 30–60 minutes and about 7 GB of disk. It is safe to run again if interrupted.
+   - The cloud environment already allows `dumps.wikimedia.org` and `object.pouta.csc.fi`.
+3. Run the GreekReFlow baseline again on the new test sets; the commands are in section 6. This takes about 2 minutes.
+4. Finish the open check, the C# engine with spelling mode on:
+   ```bash
+   dotnet build -c Release bench/GreekAIFlowBench
+   ```
+   ```bash
+   dotnet bench/GreekAIFlowBench/bin/Release/net10.0/GreekAIFlowBench.dll data/gru384.gafm --spelling data/sets/dev_spell_fix.jsonl data/sets/dev_spell_ok.jsonl data/sets/dev_el_ok.jsonl > data/results/cs_tuned_spell.jsonl
+   ```
+   ```bash
+   python3 -m gaf.score dev data/results/cs_tuned_spell.jsonl
+   ```
+   - It takes about an hour, because C# spelling scores one candidate at a time; see the next steps.
+   - The numbers should match Python's: spell_fix 57.25%, spell_ok 98.10%, el_ok 98.35%. If the test sets came out different, run the Python side again too:
+     ```bash
+     python3 -m gaf.evaluate models/gru384.pt dev --sets spell_fix,spell_ok,el_ok --spelling --out tuned_dev_spell_all
+     ```
+
+**Next steps,** in order:
+1. **Speed up C# spelling.** `LayoutEngine.Spell` scores each candidate with its own `LogProb`. Group the candidates by shared prefix, or step them together with `CharModel.AdvanceBatch`.
+2. **Decide spelling one word later.** Re-judge the previous word once the next word is typed. Offline this adds 3 points: spell_fix 61.5% against 58.6%, at the same safety. Do it in both engines and keep them in step.
+3. **Port Greeklish to C#.** The Python reference is `GreeklishEngine` in `gaf/engine.py`. Use `AdvanceBatch` for the beam, and aim for about 50 ms per word or less.
+4. **Retrain with less unaccented Greek, or none** (`gaf/prepare.py`, currently 8%). Missing accents are the main spelling miss.
+5. **Windows tray app,** built by GitHub Actions. **Needs the owner's decision first:** reuse GreekReFlow's GPLv3 app shell, which makes this project GPLv3, or write a new one.
 
 ## 1. Goal
 
@@ -90,7 +116,8 @@ Greek AI Flow does the same jobs with a tiny language model that runs locally on
   - {ι, η, υ, ει, οι}
   - {ο, ω}
   - {ε, αι}
-- A fix needs a margin of 5 nats.
+- The margin a fix needs depends on its kind; the values are in section 6, "Spelling mode, tuned".
+- The decision is `choose` in `gaf/spelling.py` and `Spelling.Choose` in C#, and the two must stay identical.
 
 **Windows Greek layout facts**
 - Letters map from `abcdefghijklmnopqrstuvwxyz` to `αβψδεφγηιξκλμνοπ;ρστθωςχυζ`. Upper case is `ΑΒΨΔΕΦΓΗΙΞΚΛΜΝΟΠ:ΡΣΤΘΩ_ΧΥΖ`; on the `w` key, `_` means no character, because Shift+W is a dead key.
@@ -438,7 +465,20 @@ With spelling on, el_ok was 96.00%.
   - Two panels, one measure each, never a dual axis.
   - Series colours: `#257de0` and `#f47230`.
   - Text: `#191919` and `#666666`. Grid: `#e6e6e6`.
-- **Machine setup:**
-  - .NET SDK 10.
-  - Python 3 with `torch` (the CPU build from PyPI works), `numpy`, `matplotlib`, `mwparserfromhell` and `pytest`.
+- **Machine setup:** `tools/setup.sh`. That is .NET SDK 10 from apt, plus Python 3 with `torch`, `numpy`, `matplotlib`, `mwparserfromhell` and `pytest`.
+  - Install PyTorch from PyPI. The CPU index at download.pytorch.org redirects to a host the cloud machine cannot reach.
+- **Cloud sessions have a time limit.** Push often, and keep this file current, so a new session can continue from it alone.
 - **Long jobs:** run them with `setsid nohup … &` so they outlive the shell. A machine restart still kills them, so check `runs/NAME/stdout.txt` and resume with `--resume`.
+
+## 10. Working with the owner
+
+- **No AI mentions in the repository.** Do not name the assistant or any AI tool as author or co-author, and do not mention them in files, commit messages or the README. Product wording such as "AI model" is fine.
+- **Commits** are authored as `Joji228 <Joji228@users.noreply.github.com>`, with no trailers. Never use the owner's personal e-mail.
+- **No secrets in chat.** If a GPU service such as Kaggle is used later, keys go through the environment's secure credential form, never into chat or files.
+- **Progress updates.** For long jobs the owner likes updates every 10–15 minutes: progress, percentage done, time left, and a chart when there is one.
+  - **Charts must be easy to read,** with no overlapping text. Put labels directly on the lines or bars instead of in legends, and use plain-language titles.
+- **Comparisons:** always against GreekReFlow, on the same sentences, with honest notes on where it is behind.
+- **Explanations:** plain and short; the owner asks "what are you doing now" often.
+- **Repositories:**
+  - The owner's repos are `Joji228/GreekAIFlow` (this one) and `Joji228/GreekReFlow` (the baseline).
+  - GitHub access works through the GitHub App installed on the account.

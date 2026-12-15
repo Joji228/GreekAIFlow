@@ -499,6 +499,7 @@ With spelling on, el_ok was 96.00%.
 
 - **No AI mentions in the repository.** Do not name the assistant or any AI tool as author or co-author, and do not mention them in files, commit messages or the README. Product wording such as "AI model" is fine.
 - **Commits** are authored as `Joji228 <Joji228@users.noreply.github.com>`, with no trailers. Never use the owner's personal e-mail.
+- **Pushing:** do not push after every small change. Push at a milestone (a finished result, a new default, a feature) or at most every 15 minutes or so. Commit locally in between.
 - **No secrets in chat.** If a GPU service such as Kaggle is used later, keys go through the environment's secure credential form, never into chat or files.
 - **Progress updates.** For long jobs the owner likes updates every 10–15 minutes: progress, percentage done, time left, and a chart when there is one.
   - **Times in Greek time** (Europe/Athens, EET in winter = UTC+2, EEST in summer = UTC+3), not UTC.

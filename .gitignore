@@ -9,3 +9,5 @@ data/sets/
 data/results/
 runs/
 data/*.bin
+*.gafm
+!tests/GreekAIFlow.Tests/data/parity.gafm

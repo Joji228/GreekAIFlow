@@ -1,40 +1,82 @@
-using System.Text.Json;
 using Microsoft.Win32;
 
 namespace GreekAIFlow.App;
 
-/// <summary>The user's choices, kept in %AppData%\GreekAIFlow\settings.json.</summary>
+/// <summary>The user's choices, in %AppData%\GreekAIFlow\settings.ini as plain "name=value" lines.</summary>
 internal sealed class Settings
 {
-    public bool On { get; set; } = true;
-    public bool Spelling { get; set; }
-    public bool SwitchKeyboard { get; set; } = true;
-    public bool SwapOnDoubleShift { get; set; } = true;
+    public bool On = true;
+    public bool Spelling;
+    public bool SwitchKeyboard = true;
+    public bool SwapOnDoubleShift = true;
+    public bool Hotkey = true;
+    public bool Welcomed;
+    /// <summary>Programs where the app stays off, by file name ("keepass.exe").</summary>
+    public SortedSet<string> OffIn = new(StringComparer.OrdinalIgnoreCase);
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GreekAIFlow");
-    private static string File => Path.Combine(Folder, "settings.json");
+    private static string File => Path.Combine(Folder, "settings.ini");
     /// <summary>Words never to change, one per line. Undoing a fix adds the word here.</summary>
     public static string KeptWordsFile => Path.Combine(Folder, "words-left-alone.txt");
+    public static string ErrorLog => Path.Combine(Folder, "errors.log");
 
     public static Settings Load()
     {
-        try { return JsonSerializer.Deserialize<Settings>(System.IO.File.ReadAllText(File)) ?? new Settings(); }
-        catch { return new Settings(); }
+        var s = new Settings();
+        try
+        {
+            if (!System.IO.File.Exists(File)) return s;
+            foreach (string line in System.IO.File.ReadAllLines(File))
+            {
+                int eq = line.IndexOf('=');
+                if (eq <= 0) continue;
+                string key = line[..eq].Trim(), value = line[(eq + 1)..].Trim();
+                bool flag = value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase);
+                switch (key)
+                {
+                    case "on": s.On = flag; break;
+                    case "spelling": s.Spelling = flag; break;
+                    case "switch_keyboard": s.SwitchKeyboard = flag; break;
+                    case "swap_on_double_shift": s.SwapOnDoubleShift = flag; break;
+                    case "hotkey": s.Hotkey = flag; break;
+                    case "welcomed": s.Welcomed = flag; break;
+                    case "off_in":
+                        foreach (string app in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) s.OffIn.Add(app);
+                        break;
+                }
+            }
+        }
+        catch (Exception e) { App.Log(e); }
+        return s;
     }
 
     public void Save()
     {
-        Directory.CreateDirectory(Folder);
-        System.IO.File.WriteAllText(File, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            static string B(bool b) => b ? "1" : "0";
+            System.IO.File.WriteAllText(File,
+                $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
+                $"hotkey={B(Hotkey)}\nwelcomed={B(Welcomed)}\noff_in={string.Join(",", OffIn)}\n");
+        }
+        catch (Exception e) { App.Log(e); }
     }
 
-    public static IEnumerable<string> LoadKeptWords() =>
-        System.IO.File.Exists(KeptWordsFile) ? System.IO.File.ReadAllLines(KeptWordsFile).Where(l => l.Trim().Length > 0) : [];
+    public static IEnumerable<string> LoadKeptWords()
+    {
+        try { return System.IO.File.Exists(KeptWordsFile) ? System.IO.File.ReadAllLines(KeptWordsFile).Where(l => l.Trim().Length > 0).ToArray() : []; }
+        catch (Exception e) { App.Log(e); return []; }
+    }
 
     public static void AddKeptWord(string word)
     {
-        Directory.CreateDirectory(Folder);
-        System.IO.File.AppendAllLines(KeptWordsFile, [word.Trim()]);
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            System.IO.File.AppendAllLines(KeptWordsFile, [word.Trim()]);
+        }
+        catch (Exception e) { App.Log(e); }
     }
 
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -43,8 +85,12 @@ internal sealed class Settings
     {
         get
         {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKey);
-            return key?.GetValue("GreekAIFlow") is string;
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKey);
+                return key?.GetValue("GreekAIFlow") is string path && path.Trim('"').Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
         }
         set
         {

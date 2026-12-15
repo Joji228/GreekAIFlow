@@ -47,7 +47,13 @@ public sealed class CharModel
 
     public static CharModel Load(string path)
     {
-        using BinaryReader r = new BinaryReader(File.OpenRead(path));
+        using Stream stream = File.OpenRead(path);
+        return Load(stream);
+    }
+
+    public static CharModel Load(Stream stream)
+    {
+        using BinaryReader r = new BinaryReader(stream);
         if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "GAFM") throw new InvalidDataException("not a Greek AI Flow model");
         int version = r.ReadInt32();
         if (version != 1) throw new InvalidDataException($"model format {version} not supported");

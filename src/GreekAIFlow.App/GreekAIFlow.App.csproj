@@ -2,18 +2,26 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>GreekAIFlow.App</RootNamespace>
     <AssemblyName>GreekAIFlow</AssemblyName>
     <Product>Greek AI Flow</Product>
-    <Version>0.1.0</Version>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Description>Fixes text typed in the wrong keyboard language, with a small model that runs on your computer</Description>
+    <Version>0.2.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- One small native exe, no .NET needed on the PC -->
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <StackTraceSupport>true</StackTraceSupport>
+    <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../GreekAIFlow.Core/GreekAIFlow.Core.csproj" />
-    <None Include="../../models/gru384.gafm" Link="gru384.gafm" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../models/gru384.gafm')" />
+    <EmbeddedResource Include="../../models/gru384.gafm" LogicalName="gru384.gafm" />
   </ItemGroup>
 </Project>

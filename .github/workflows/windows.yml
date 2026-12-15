@@ -23,20 +23,25 @@ jobs:
       - name: Test
         run: dotnet test tests/GreekAIFlow.Tests -c Release
 
-      - name: Build the app
-        run: >
-          dotnet publish src/GreekAIFlow.App -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+      - name: Build the app (one native exe, model inside)
+        run: dotnet publish src/GreekAIFlow.App -c Release -r win-x64 -o publish
+
+      - name: Self-test the exe on Windows
+        shell: pwsh
+        run: |
+          $p = Start-Process publish/GreekAIFlow.exe -ArgumentList '--selftest', "$PWD/selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt
+          "exe size: {0:N1} MB" -f ((Get-Item publish/GreekAIFlow.exe).Length / 1MB)
+          if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
 
       - name: Zip
         shell: pwsh
-        run: Compress-Archive -Path publish/GreekAIFlow.exe, publish/gru384.gafm -DestinationPath GreekAIFlow-win-x64.zip
+        run: Compress-Archive -Path publish/GreekAIFlow.exe -DestinationPath GreekAIFlow-win-x64.zip
 
       - uses: actions/upload-artifact@v4
         with:
           name: GreekAIFlow-win-x64
-          path: GreekAIFlow-win-x64.zip
+          path: publish/GreekAIFlow.exe
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -44,3 +49,10 @@ jobs:
         with:
           files: GreekAIFlow-win-x64.zip
           prerelease: true
+          body: |
+            **Preview.** Download `GreekAIFlow-win-x64.zip`, unzip it anywhere and run `GreekAIFlow.exe`. Nothing to install; works on Windows 10 and 11 (64-bit).
+
+            - Needs the Greek and the US English keyboard in Windows.
+            - Windows may say the publisher is unknown (the exe is not signed): **More info → Run anyway**.
+            - A blue **α** appears in the tray: click it to pause, right-click for options. Ctrl+Alt+G also pauses.
+            - Settings and the error log are in `%AppData%\GreekAIFlow`.

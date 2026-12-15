@@ -125,7 +125,7 @@ Earlier the same day:
      - Menu: Pause/Turn on (bold, Ctrl+Alt+G), Keep off in <last app typed in> (icon turns amber there), spelling, Options submenu (switch keyboard, Shift twice, hotkey, start with Windows), words left alone, About, Exit. Dark menus via the undocumented uxtheme ordinals 135/136, guarded.
      - `tools/make_icon.py` draws `app.ico` and `docs/images/icon.png`.
      - The GitHub build runs `GreekAIFlow.exe --selftest` on Windows: model, engine sentence, icon, keyboard hook and struct sizes. All passed on the first run (model load 27 ms).
-     - A tag `v*` publishes a GitHub release with `GreekAIFlow-win-x64.zip`.
+     - A tag `v*` publishes a GitHub release with `GreekAIFlow-win-x64.zip`. This session could not push tags (the git proxy answers 403) or download artifacts (blob storage host not allowed), so for now the owner downloads the exe from the Actions run's artifacts; the owner can make a release by pushing a `v*` tag from their own machine.
    - **Design:** a low-level keyboard hook on the UI thread runs every key through `InputPipeline` → `LayoutEngine`.
      - Fixes are sent with `SendInput` (text as Unicode characters), marked with `dwExtraInfo` so the hook skips the app's own input.
      - Keys pressed while sent input is still on its way are swallowed and sent again after it, so a fast typist's next letters do not land inside a fix. If Windows drops sent input (for example, to an elevated window), this gives up after 300 ms.

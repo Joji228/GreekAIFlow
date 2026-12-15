@@ -69,7 +69,7 @@ A small tray app that fixes text as you type, in any program. **One 9 MB file, n
 
 <br clear="left">
 
-1. Download **`GreekAIFlow-win-x64.zip`** from [Releases](https://github.com/Joji228/GreekAIFlow/releases).
+1. Open the latest green run of [Actions › Windows app](https://github.com/Joji228/GreekAIFlow/actions/workflows/windows.yml) (signed in to GitHub) and download **GreekAIFlow-win-x64** under *Artifacts*.
 2. Unzip it anywhere and run **`GreekAIFlow.exe`**. If Windows says the publisher is unknown (the exe is not signed): **More info → Run anyway**.
 3. A blue **α** appears in the tray. Just type.
 

@@ -240,49 +240,66 @@ internal static partial class Ui
     private static void DrawExceptions(Canvas c)
     {
         float y = Header(c, Texts.ExTitle, Texts.ExSub);
-        float inner = CW - 36;
+        const float pad = 22;
+        float inner = CW - 2 * pad, left = X0 + pad;
 
         // Apps where it stays off: chips that remove on click, and a picker of the apps open now.
         var apps = S.OffIn.ToList();
-        float addW = ButtonWidth(c, Texts.AddApp);
         float descH = c.Measure(Texts.AppsDesc, Font.Small, inner).H;
-        float chipsY = y + 46 + descH + 12;
-        float chipsH = apps.Count == 0 ? 0 : ChipsHeight(c, apps.Select(App.Display), inner, 2) + 12;
-        var card = new RectF(X0, y, CW, chipsY - y + chipsH + 4);
+        float chipsY = y + 62 + descH + 16;
+        float chipsH = apps.Count == 0 ? 0 : ChipsHeight(c, apps.Select(App.Display), inner, 2) + 16;
+        var card = new RectF(X0, y, CW, chipsY - y + chipsH + (apps.Count == 0 ? 6 : 6));
         Card(c, card);
-        c.Text(Texts.AppsCount(apps.Count), X0 + 18, y + 18, inner - addW - 12, Font.BodyBold, Pal.Cream);
-        c.Text(Texts.AppsDesc, X0 + 18, y + 46, inner, Font.Small, Pal.Stone);
-        var addApp = new RectF(X0 + CW - 14 - addW, y + 12, addW, 34);
-        Button(c, "ex:addapp", addApp, Texts.AddApp, false, () =>
+        var addApp = QuietButton(c, "ex:addapp", X0 + CW - pad, y + 18, Texts.AddApp, () =>
         {
             if (!_appPicker) _pickerApps = PickerApps();
             _appPicker = !_appPicker;
-        });
+        }, _appPicker);
+        c.Line(Texts.AppsCount(apps.Count), new RectF(left, y + 18, addApp.X - left - 16, 32), Font.BodyBold, Pal.Cream);
+        c.Text(Texts.AppsDesc, left, y + 62, inner, Font.Small, Pal.Stone);
         if (apps.Count > 0)
-            Chips(c, "offapp:", apps, App.Display, X0 + 18, chipsY, inner, 2, app => App.Change(s => s.OffIn.Remove(app)));
-        y = card.Bottom + 18;
+            Chips(c, "offapp:", apps, App.Display, left, chipsY, inner, 2, app => App.Change(s => s.OffIn.Remove(app)));
+        y = card.Bottom + 20;
 
         // Words left alone: a box to add one, and chips (newest first) that remove on click.
         var words = App.KeptWords;
         string wordsDesc = Texts.WordsDesc(S.RememberUndone);
-        float textW = ButtonWidth(c, Texts.EditAsText);
         descH = c.Measure(wordsDesc, Font.Small, inner).H;
-        float fieldY = y + 46 + descH + 14;
-        chipsY = fieldY + 38 + 14;
+        float fieldY = y + 62 + descH + 16;
+        chipsY = fieldY + 40 + 16;
         var newest = words.Reverse().ToList();
-        chipsH = newest.Count == 0 ? 0 : ChipsHeight(c, newest, inner, 3) + 12;
-        card = new RectF(X0, y, CW, chipsY - y + chipsH + 4);
+        chipsH = newest.Count == 0 ? 0 : ChipsHeight(c, newest, inner, 3) + 16;
+        card = new RectF(X0, y, CW, chipsY - y + chipsH + 6);
         Card(c, card);
-        c.Text(Texts.WordCount(words.Count), X0 + 18, y + 18, inner - textW - 12, Font.BodyBold, Pal.Cream);
-        Button(c, "words:edit", new RectF(X0 + CW - 14 - textW, y + 12, textW, 34), Texts.EditAsText, false, App.OpenKeptWords);
-        c.Text(wordsDesc, X0 + 18, y + 46, inner, Font.Small, Pal.Stone);
-        float addW2 = ButtonWidth(c, Texts.AddWord);
-        TryBox(c, new RectF(X0 + 18, fieldY, inner - addW2 - 10, 38), EditUse.Word);
-        Button(c, "words:add", new RectF(X0 + 18 + inner - addW2, fieldY + 1, addW2, 36), Texts.AddWord, true, AddTypedWord);
+        var asText = QuietButton(c, "words:edit", X0 + CW - pad, y + 18, Texts.EditAsText, App.OpenKeptWords);
+        c.Line(Texts.WordCount(words.Count), new RectF(left, y + 18, asText.X - left - 16, 32), Font.BodyBold, Pal.Cream);
+        c.Text(wordsDesc, left, y + 62, inner, Font.Small, Pal.Stone);
+        float addW = ButtonWidth(c, Texts.AddWord) + 8;
+        TryBox(c, new RectF(left, fieldY, inner - addW - 10, 40), EditUse.Word);
+        Button(c, "words:add", new RectF(left + inner - addW, fieldY, addW, 40), Texts.AddWord, true, AddTypedWord);
         if (newest.Count > 0)
-            Chips(c, "word:", newest, w => w, X0 + 18, chipsY, inner, 3, App.RemoveKeptWord);
+            Chips(c, "word:", newest, w => w, left, chipsY, inner, 3, App.RemoveKeptWord);
 
-        if (_appPicker) DrawAppPicker(c, addApp);
+        if (_appPicker)
+        {
+            _editAt = null;   // the word box is a real window: hide it under the menu's dimmed page
+            DrawAppPicker(c, addApp);
+        }
+    }
+
+    /// <summary>A light button for a card's corner: clay text on a soft pill. Drawn from its right edge; returns its box.</summary>
+    private static RectF QuietButton(Canvas c, string id, float right, float y, string text, Action click, bool active = false)
+    {
+        float w = c.Measure(text, Font.SmallBold).W + 30;
+        var r = new RectF(right - w, y, w, 32);
+        float hover = MathF.Max(HoverOf(id), active ? 1 : 0);
+        bool down = Pressed(id);
+        c.Fill(r, down ? Pal.Line : Pal.Mix(Pal.Field, 0xFF3A2A21, hover), 16);
+        c.Stroke(r, Pal.Mix(Pal.Line, Pal.ClayLow, hover), 16);
+        c.Centered(text, r, Font.SmallBold, Pal.Mix(Pal.ClayHi, 0xFFF6A47A, hover));
+        Hotspot(id, r, click);
+        FocusRing(c, id, r.Inflate(2), 18);
+        return r;
     }
 
     // Chips: rounded labels with an ×; a click removes the item. They wrap over at most maxRows rows.
@@ -355,32 +372,49 @@ internal static partial class Ui
 
     private static void DrawAppPicker(Canvas c, RectF anchor)
     {
-        Hotspot("picker:out", new RectF(0, 0, W, H), () => _appPicker = false, focusable: false);   // a click outside closes it
-        const float rowH = 34, w = 280;
-        int headers = (_pickerApps.Any(p => p.Open) ? 1 : 0) + (_pickerApps.Any(p => !p.Open) ? 1 : 0);
-        float h = _pickerApps.Count == 0 ? 64 : 10 + headers * 26 + _pickerApps.Count * rowH;
-        var box = new RectF(anchor.Right - w, anchor.Bottom + 6, w, h);
-        c.Fill(box.Inflate(1), 0x55000000, 12);
-        c.Fill(box, Pal.CardHover, 11);
-        c.Stroke(box, Pal.Line, 11);
+        // Dim the page, so the menu reads as on top; a click anywhere outside closes it.
+        c.Fill(new RectF(Side, 0, W - Side, H), 0x59000000);
+        Hotspot("picker:out", new RectF(0, 0, W, H), () => _appPicker = false, focusable: false);
+
+        const float w = 300, rowH = 42, headH = 32;
+        int sections = (_pickerApps.Any(p => p.Open) ? 1 : 0) + (_pickerApps.Any(p => !p.Open) ? 1 : 0);
+        float h = _pickerApps.Count == 0 ? 76 : 8 + sections * headH + _pickerApps.Count * rowH + (sections - 1) * 9 + 8;
+        var box = new RectF(anchor.Right - w, anchor.Bottom + 8, w, h);
+        for (int i = 4; i >= 1; i--)   // a soft shadow
+            c.Fill(new RectF(box.X - i, box.Y - i + 4, box.W + 2 * i, box.H + 2 * i), (uint)(0x12 - i * 2) << 24, 14 + i);
+        c.Fill(box, Pal.Card, 14);
+        c.Stroke(box, 0xFF463A33, 14);
         Hotspot("picker:box", box, () => { }, focusable: false);
-        if (_pickerApps.Count == 0) { c.Text(Texts.PickerEmpty, box.X + 14, box.Y + 12, w - 28, Font.Small, Pal.Stone); return; }
-        float y = box.Y + 5;
+        if (_pickerApps.Count == 0)
+        {
+            c.Text(Texts.PickerEmpty, box.X + 18, box.Y + 16, w - 36, Font.Small, Pal.Text2);
+            return;
+        }
+        float y = box.Y + 8;
         bool? section = null;
         foreach (var (app, open) in _pickerApps)
         {
             if (section != open)
             {
+                if (section != null) { c.Line(box.X + 14, y + 4, box.Right - 14, y + 4, Pal.Line); y += 9; }
                 section = open;
-                c.Line(Caps(open ? Texts.PickerOpen : Texts.PickerRecent), new RectF(box.X + 14, y + 4, w - 28, 20), Font.Label, Pal.Stone);
-                y += 26;
+                c.Line(Caps(open ? Texts.PickerOpen : Texts.PickerRecent), new RectF(box.X + 18, y + 6, w - 36, headH - 8), Font.Label, Pal.Stone);
+                y += headH;
             }
-            string id = "pick:" + app;
-            var row = new RectF(box.X + 5, y, w - 10, rowH);
+            string id = "pick:" + app, name = App.Display(app);
+            var row = new RectF(box.X + 6, y, w - 12, rowH);
             float hover = HoverOf(id);
-            if (hover > 0) c.Fill(row, Pal.Mix(0x00322A25, Pal.Card, hover), 7);
-            c.Line(App.Display(app), new RectF(row.X + 10, y, w - 70, rowH), Font.Body, Pal.Cream);
-            c.Centered("+", new RectF(row.Right - 34, y, 24, rowH), Font.BodyBold, Pal.Mix(Pal.Stone, Pal.ClayHi, hover));
+            if (hover > 0) c.Fill(row, Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
+            // A letter badge for the app, in the clay of the mark.
+            float cx = row.X + 12 + 14, cy = y + rowH / 2;
+            c.Circle(cx, cy, 14, Pal.Mix(0xFF3A2A21, Pal.ClayLow, hover));
+            c.Centered(name.Length > 0 ? name[..1].ToUpperInvariant() : "?", new RectF(cx - 14, cy - 14, 28, 28), Font.SmallBold, Pal.ClayHi);
+            c.Line(name, new RectF(row.X + 52, y, w - 130, rowH), Font.Body, Pal.Cream);
+            if (hover > 0.05f)
+            {
+                float aw = c.Measure(Texts.AddWord, Font.SmallBold).W + 4;
+                c.Line(Texts.AddWord, new RectF(row.Right - 14 - aw, y, aw, rowH), Font.SmallBold, Pal.Mix(0x00EE8653, Pal.ClayHi, hover));
+            }
             string chosen = app;
             Hotspot(id, row, () => { _appPicker = false; App.Change(s => s.OffIn.Add(chosen)); });
             y += rowH;

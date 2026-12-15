@@ -61,8 +61,8 @@ internal static class Texts
         "Λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου διορθώνονται μόλις τελειώσουν.");
     public static string MainOn => T("Fixing as you type", "Διορθώνει καθώς γράφετε");
     public static string MainPaused => T("Paused: nothing is changed", "Σε παύση: δεν αλλάζει τίποτα");
-    public static string MainHint => T($"{Key}, or a click on the ρ by the clock, pauses it.", $"Το {Key}, ή ένα κλικ στο ρ δίπλα στο ρολόι, το σταματά.");
-    public static string MainHintNoKey => T("A click on the ρ by the clock pauses it.", "Ένα κλικ στο ρ δίπλα στο ρολόι το σταματά.");
+    public static string MainHint => T($"{Key} pauses it, or Pause in the menu of the ρ by the clock.", $"Το {Key} το σταματά, ή η Παύση στο μενού του ρ δίπλα στο ρολόι.");
+    public static string MainHintNoKey => T("Pause it from the menu of the ρ by the clock (right-click).", "Σταματά από το μενού του ρ δίπλα στο ρολόι (δεξί κλικ).");
     public static string KeptOffIn(string app) => T($"Kept off in {app}, the app you are typing in.", $"Κλειστό στο {app}, όπου γράφετε τώρα.");
     public static string TileFixed => T("Words fixed", "Διορθώσεις");
     public static string TileFixedSub(long n) => T($"{n.ToString("#,0", Culture)} this session", $"{n.ToString("#,0", Culture)} σε αυτή τη συνεδρία");
@@ -79,8 +79,8 @@ internal static class Texts
         "Με το αγγλικό πληκτρολόγιο, γράψτε «ua se p;arv thl;efvno» και γίνεται ελληνικά. Με το ελληνικό, το «hello» μένει αγγλικό.");
     public static string TryCue => T("Type here…", "Γράψτε εδώ…");
     public static string TrayTips => T(
-        "In the tray: click the ρ to pause · double-click for this window · right-click for the menu.",
-        "Στη γραμμή εργασιών: κλικ στο ρ για παύση · διπλό κλικ για αυτό το παράθυρο · δεξί κλικ για το μενού.");
+        "In the tray: double-click the ρ for this window · right-click it for the menu.",
+        "Στη γραμμή εργασιών: διπλό κλικ στο ρ για αυτό το παράθυρο · δεξί κλικ για το μενού.");
 
     // ------------------------------------------------------------------ βʹ typing
 
@@ -115,9 +115,10 @@ internal static class Texts
             "The default, tuned on tests: 99.6% of mistyped sentences are fixed and 99.8% of correct ones stay as they are.",
             "Fixes more short words and text that mixes Greek with English, but changes correct English a little more often.",
         ];
-    public static string UndoTip => T(
-        "Changed your mind? Press Backspace twice right after a fix: your typing comes back, and that word is left alone from then on.",
-        "Δεν το θέλατε; Πατήστε Backspace δύο φορές αμέσως μετά τη διόρθωση: επιστρέφει αυτό που γράψατε, και η λέξη δεν θα αλλάξει ξανά.");
+    public static string RememberUndone => T("Remember words you undo", "Απομνημόνευση λέξεων που αναιρείτε");
+    public static string RememberUndoneDesc => T(
+        "Backspace twice right after a fix brings back what you typed. With this on, that word is also added to Exceptions and never fixed again.",
+        "Δύο φορές Backspace αμέσως μετά από διόρθωση φέρνει πίσω ό,τι γράψατε. Με αυτό ανοιχτό, η λέξη μπαίνει και στις Εξαιρέσεις και δεν αλλάζει ξανά.");
 
     // ------------------------------------------------------------------ γʹ spelling
 
@@ -159,25 +160,34 @@ internal static class Texts
 
     public static string ExTitle => T("Exceptions", "Εξαιρέσεις");
     public static string ExSub => T("Where it stays off, and words it never changes.", "Πού μένει κλειστό, και λέξεις που δεν αλλάζει ποτέ.");
-    public static string AppsOff => T("Apps where it stays off", "Εφαρμογές όπου μένει κλειστό");
-    public static string NoAppsOff => T(
-        "None yet. To add one, right-click the ρ while typing in it and choose “Keep off in …”, or pick one below.",
-        "Καμία ακόμη. Για να προσθέσετε μία, κάντε δεξί κλικ στο ρ ενώ γράφετε σε αυτήν και επιλέξτε «Κλειστό στο …», ή διαλέξτε παρακάτω.");
-    public static string TurnBackOn => T("Turn back on", "Ενεργοποίηση");
-    public static string RecentApps => T("Recently used:", "Πρόσφατες:");
+    public static string AppsCount(int n) => n switch
+    {
+        0 => T("Works in every app", "Λειτουργεί σε όλες τις εφαρμογές"),
+        1 => T("Off in 1 app", "Κλειστό σε 1 εφαρμογή"),
+        _ => T($"Off in {n} apps", $"Κλειστό σε {n} εφαρμογές"),
+    };
+    public static string AppsDesc => T(
+        "It stays off while you type in these: a password manager, a game, a code editor. Right-click the ρ in any app for the same.",
+        "Μένει κλειστό όσο γράφετε σε αυτές: διαχείριση κωδικών, παιχνίδια, επεξεργαστές κώδικα. Το ίδιο κάνει το δεξί κλικ στο ρ μέσα σε κάθε εφαρμογή.");
+    public static string AddApp => T("+  Add app", "+  Προσθήκη");
+    public static string PickerOpen => T("Open now", "Ανοιχτές τώρα");
+    public static string PickerRecent => T("Typed in lately", "Γράψατε πρόσφατα");
+    public static string PickerEmpty => T("No other apps are open. Open the app, then try again.", "Δεν είναι ανοιχτή άλλη εφαρμογή. Ανοίξτε την και ξαναδοκιμάστε.");
     public static string AndMore(int n) => T($"and {n} more", $"και {n} ακόμη");
-    public static string KeptWordsTitle => T("Words left alone", "Λέξεις που δεν αλλάζουν");
     public static string WordCount(int n) => n switch
     {
-        0 => T("No words yet", "Καμία λέξη ακόμη"),
-        1 => T("1 word", "1 λέξη"),
-        _ => T($"{n} words", $"{n} λέξεις"),
+        0 => T("No words left alone yet", "Καμία λέξη ακόμη"),
+        1 => T("1 word left alone", "1 λέξη που δεν αλλάζει"),
+        _ => T($"{n} words left alone", $"{n} λέξεις που δεν αλλάζουν"),
     };
-    public static string KeptWordsDesc => T(
-        "Undoing a fix (Backspace twice) adds the word here. You can also add words yourself, one per line.",
-        "Όταν αναιρείτε μια διόρθωση (δύο φορές Backspace), η λέξη μπαίνει εδώ. Μπορείτε να προσθέσετε και δικές σας, μία ανά γραμμή.");
-    public static string EditList => T("Edit the list", "Επεξεργασία λίστας");
-    public static string OpenFolder => T("Open folder", "Άνοιγμα φακέλου");
+    public static string WordsDesc(bool remember) => remember
+        ? T("Never changed, in any app: names, slang, Greeklish you mean. Words you undo are added too.",
+            "Δεν αλλάζουν ποτέ, σε καμία εφαρμογή: ονόματα, αργκό, greeklish που τα θέλετε έτσι. Μπαίνουν και όσες αναιρείτε.")
+        : T("Never changed, in any app: names, slang, Greeklish you mean. To add the words you undo too, turn that on in Typing.",
+            "Δεν αλλάζουν ποτέ, σε καμία εφαρμογή: ονόματα, αργκό, greeklish που τα θέλετε έτσι. Για να μπαίνουν και όσες αναιρείτε, ενεργοποιήστε το στην Πληκτρολόγηση.");
+    public static string WordCue => T("Type a word to leave alone…", "Γράψτε μια λέξη που δεν θα αλλάζει…");
+    public static string AddWord => T("Add", "Προσθήκη");
+    public static string EditAsText => T("Edit as text…", "Ως κείμενο…");
 
     // ------------------------------------------------------------------ εʹ model
 
@@ -286,7 +296,6 @@ internal static class Texts
     public static string FindItTitle => T("Where to find it", "Πού θα το βρείτε");
     public static (string What, string Does)[] TrayActions =>
     [
-        (T("Click the ρ", "Κλικ στο ρ"), T("pause or resume", "παύση ή συνέχεια")),
         (T("Double-click", "Διπλό κλικ"), T("this window", "αυτό το παράθυρο")),
         (T("Right-click", "Δεξί κλικ"), T("the menu", "το μενού")),
         .. App.Settings.Hotkey ? [(Key, T("pause or resume, from anywhere", "παύση ή συνέχεια, από παντού"))] : Array.Empty<(string, string)>(),

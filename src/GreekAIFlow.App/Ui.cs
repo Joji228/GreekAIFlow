@@ -77,7 +77,60 @@ internal static unsafe partial class Ui
         if (Handle != 0) Win32.InvalidateRect(Handle, null, false);
     }
 
-    public static bool TypingHere => Handle != 0 && Edit != 0 && Win32.GetFocus() == Edit;
+    /// <summary>True while the user types in the Try it box, where fixes happen like in any other app (not in the
+    /// Exceptions page's word box, where a word is typed exactly as meant).</summary>
+    public static bool TypingHere => Handle != 0 && Edit != 0 && _editUse == EditUse.Try && Win32.GetFocus() == Edit;
+
+    /// <summary>The one edit control serves two boxes, one per page: Try it on Home, a new word on Exceptions.</summary>
+    private enum EditUse { Try, Word }
+    private static EditUse _editUse;
+    private static nint _editProc;
+
+    /// <summary>Puts the edit control to a use: a different box starts empty, with its own hint.</summary>
+    private static void UseEdit(EditUse use)
+    {
+        if (use == _editUse) return;
+        _editUse = use;
+        fixed (char* empty = "") Win32.SendMessage(Edit, Win32.WM_SETTEXT, 0, (nint)empty);
+        SetCue();
+    }
+
+    private static string EditText()
+    {
+        int n = Win32.GetWindowTextLength(Edit);
+        if (n <= 0) return "";
+        char* buffer = stackalloc char[n + 1];
+        Win32.SendMessage(Edit, Win32.WM_GETTEXT, n + 1, (nint)buffer);
+        return new string(buffer, 0, n);
+    }
+
+    /// <summary>Adds the word typed in the Exceptions page's box.</summary>
+    internal static void AddTypedWord()
+    {
+        string word = EditText().Trim();
+        if (word.Length == 0) return;
+        App.AddKeptWord(word);
+        fixed (char* empty = "") Win32.SendMessage(Edit, Win32.WM_SETTEXT, 0, (nint)empty);
+        Refresh();
+    }
+
+    /// <summary>The edit control's own messages first: Enter adds the word, and Enter or Esc never beep.</summary>
+    [UnmanagedCallersOnly]
+    private static nint EditProc(nint hwnd, uint msg, nint wParam, nint lParam)
+    {
+        try
+        {
+            if (msg == (uint)Win32.WM_KEYDOWN && wParam == Win32.VK_RETURN)
+            {
+                if (_editUse == EditUse.Word) AddTypedWord();
+                return 0;
+            }
+            if (msg == (uint)Win32.WM_KEYDOWN && wParam == Win32.VK_ESCAPE) { Win32.SetFocus(Handle); Refresh(); return 0; }
+            if (msg == Win32.WM_CHAR && wParam is 13 or 0x1B) return 0;
+        }
+        catch (Exception e) { App.Log(e); }
+        return Win32.CallWindowProc(_editProc, hwnd, msg, wParam, lParam);
+    }
 
     private static void Create()
     {
@@ -120,6 +173,8 @@ internal static unsafe partial class Ui
         SetIcons();
 
         Edit = Win32.CreateWindowEx(0, "EDIT", "", Win32.WS_CHILD | Win32.WS_TABSTOP | Win32.ES_AUTOHSCROLL, 0, 0, 10, 10, Handle, EditId, instance, 0);
+        _editUse = EditUse.Try;
+        _editProc = Win32.SetWindowLongPtr(Edit, Win32.GWLP_WNDPROC, (nint)(delegate* unmanaged<nint, uint, nint, nint, nint>)&EditProc);
         _editBrush = Win32.CreateSolidBrush(Pal.Ref(Pal.Field));
         SetEditFont();
         SetCue();
@@ -130,7 +185,7 @@ internal static unsafe partial class Ui
 
     private static void SetCue()
     {
-        fixed (char* cue = Texts.TryCue) Win32.SendMessage(Edit, Win32.EM_SETCUEBANNER, 1, (nint)cue);
+        fixed (char* cue = _editUse == EditUse.Word ? Texts.WordCue : Texts.TryCue) Win32.SendMessage(Edit, Win32.EM_SETCUEBANNER, 1, (nint)cue);
     }
 
     public static void LanguageChanged()
@@ -327,7 +382,8 @@ internal static unsafe partial class Ui
         switch (vk)
         {
             case Win32.VK_ESCAPE:
-                if (_dialog == Dialog.ConfirmUninstall) { _dialog = Dialog.None; Refresh(); } else Close();
+                if (_appPicker) { _appPicker = false; Refresh(); }
+                else if (_dialog == Dialog.ConfirmUninstall) { _dialog = Dialog.None; Refresh(); } else Close();
                 return true;
             case Win32.VK_TAB:
             {
@@ -403,6 +459,7 @@ internal static unsafe partial class Ui
     {
         StopRecording();
         HotkeyError = null;
+        _appPicker = false;
         _page = page;
         Refresh();
     }
@@ -631,8 +688,9 @@ internal static unsafe partial class Ui
     }
 
     /// <summary>A text box to try the app in: a real Windows edit control placed over the drawn frame.</summary>
-    private static void TryBox(Canvas c, RectF r)
+    private static void TryBox(Canvas c, RectF r, EditUse use = EditUse.Try)
     {
+        UseEdit(use);
         bool focused = Win32.GetFocus() == Edit;
         c.Fill(r, Pal.Field, 9);
         c.Stroke(r, focused ? Pal.Clay : Pal.Line, 9, focused ? 1.5f : 1);

@@ -240,7 +240,7 @@ internal static unsafe partial class Win32
     public const uint WM_ACTIVATE = 0x0006, WM_PAINT = 0x000F, WM_ERASEBKGND = 0x0014, WM_SETCURSOR = 0x0020, WM_SETFONT = 0x0030,
         WM_SETICON = 0x0080, WM_NCHITTEST = 0x0084, WM_CHAR = 0x0102, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDBLCLK = 0x0203,
         WM_CTLCOLOREDIT = 0x0133, WM_MOUSELEAVE = 0x02A3, WM_DPICHANGED = 0x02E0, WM_KILLFOCUS = 0x0008, WM_SETFOCUS = 0x0007, WM_SYSCHAR = 0x0106,
-        EM_SETCUEBANNER = 0x1501, EM_SETSEL = 0x00B1;
+        EM_SETCUEBANNER = 0x1501, EM_SETSEL = 0x00B1, WM_SETTEXT = 0x000C, WM_GETTEXT = 0x000D;
     public const uint WS_POPUP = 0x80000000, WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000,
         WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_TABSTOP = 0x00010000, WS_EX_APPWINDOW = 0x00040000,
         ES_AUTOHSCROLL = 0x80, CS_DROPSHADOW = 0x00020000;
@@ -286,6 +286,33 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)] public static partial nint FindWindow(string? className, string? title);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool AllowSetForegroundWindow(int processId);
     [LibraryImport("user32.dll", EntryPoint = "GetWindowTextLengthW")] public static partial int GetWindowTextLength(nint hwnd);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsWindowVisible(nint hwnd);
+    [LibraryImport("user32.dll")] public static partial nint GetWindow(nint hwnd, uint cmd);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumWindows(delegate* unmanaged<nint, nint, int> callback, nint param);
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static partial nint SetWindowLongPtr(nint hwnd, int index, nint value);
+    [LibraryImport("user32.dll", EntryPoint = "CallWindowProcW")] public static partial nint CallWindowProc(nint previous, nint hwnd, uint msg, nint wParam, nint lParam);
+    public const int GWLP_WNDPROC = -4;
+    public const uint GW_OWNER = 4;
+
+    private static List<nint>? _found;
+
+    [UnmanagedCallersOnly]
+    private static int CollectWindow(nint hwnd, nint param)
+    {
+        if (IsWindowVisible(hwnd) && GetWindow(hwnd, GW_OWNER) == 0 && GetWindowTextLength(hwnd) > 0) _found!.Add(hwnd);
+        return 1;
+    }
+
+    /// <summary>The programs with a visible main window right now, by exe file name.</summary>
+    public static List<string> OpenApps()
+    {
+        _found = [];
+        EnumWindows(&CollectWindow, 0);
+        var names = _found.Select(ProcessName).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _found = null;
+        return names;
+    }
     [LibraryImport("user32.dll", EntryPoint = "SetWindowTextW", StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetWindowText(nint hwnd, string text);
     [LibraryImport("gdi32.dll")] public static partial nint CreateCompatibleDC(nint dc);
     [LibraryImport("gdi32.dll")] public static partial nint CreateCompatibleBitmap(nint dc, int w, int h);

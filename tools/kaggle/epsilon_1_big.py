@@ -21,7 +21,8 @@ MINUTES = 680          # stop and save after this long (Kaggle allows 12 hours)
 
 inputs = Path("/kaggle/input")
 data = next(p.parent for p in inputs.rglob("train_big.bin"))
-code = next(p.parent for p in inputs.rglob("gaf/train.py")).parent
+codes = [p.parent.parent for p in inputs.rglob("gaf/train.py")]
+code = next((c for c in codes if "greek-ai-flow-code" in str(c)), codes[0])   # the code dataset is newer than the copy beside the text
 earlier = [p.parent for p in inputs.rglob("runs/*/state.pt")]
 src = Path("/kaggle/working/src")
 if src.exists():
@@ -30,7 +31,7 @@ shutil.copytree(code, src)
 runs = Path("/kaggle/working/runs")
 runs.mkdir(parents=True, exist_ok=True)
 print(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout, flush=True)
-print("data:", data, "earlier runs:", [str(p) for p in earlier], flush=True)
+print("data:", data, "code:", code, "earlier runs:", [str(p) for p in earlier], flush=True)
 
 procs = []
 for gpu, (name, (hidden, layers, chars)) in enumerate(SETTINGS.items()):

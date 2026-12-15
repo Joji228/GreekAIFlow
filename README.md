@@ -86,7 +86,7 @@ A small tray app that fixes text as you type, in any program. **One 9 MB file, n
 | | |
 |---|---|
 | **Double-click the ρ** | The window: settings, the model, exceptions, a box to try it |
-| **Click the ρ** or press **Ctrl+Alt+G** | Pause and resume (the ρ turns stone grey). Pick other keys for the shortcut, or turn it off, in Typing |
+| **Ctrl+Alt+G**, or **Pause** in the menu | Pause and resume (the ρ turns stone grey). Pick other keys for the shortcut, or turn it off, in Typing. A single click on the ρ does nothing, so it never pauses by accident |
 | **Right-click the ρ** | The menu |
 | **How sure before fixing** | Careful, Balanced (the tested default) or Eager |
 | **Fix Greek spelling and accents** | Optional, off at first: accents only, or accents and spelling |

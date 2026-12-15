@@ -119,7 +119,8 @@ def main():
     vocab = Vocab()
     suffix = f"_{args.data}" if args.data else ""
     data_dir = Path(args.data_dir) if args.data_dir else ROOT / "data"
-    train = np.memmap(data_dir / f"train{suffix}.bin", dtype=np.uint16, mode="r")
+    # On a GPU, random reads from disk are the bottleneck (Kaggle's input drive is slow): load it all into memory.
+    train = (np.fromfile if gpu else lambda f, dtype: np.memmap(f, dtype=dtype, mode="r"))(data_dir / f"train{suffix}.bin", dtype=np.uint16)
     dev = np.fromfile(data_dir / f"dev{suffix}.bin", dtype=np.uint16)
     model = CharLM(len(vocab), args.hidden, args.layers)
     if args.init and not resume:

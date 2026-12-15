@@ -16,7 +16,7 @@ internal static unsafe class App
     public const uint OpenMessage = Win32.WM_APP + 2;
     public const string TrayClass = "GreekAIFlow.Tray";
     private const int HotkeyId = 1;
-    private const nuint FlushTimer = 1, ClickTimer = 2;
+    private const nuint FlushTimer = 1;
     private const int PauseBeforeFlushMs = 1200;
     /// <summary>Marks the app's own input, so the hook can tell it from the user's.</summary>
     private const nuint Mark = 0x47414631;
@@ -37,7 +37,6 @@ internal static unsafe class App
     private static readonly List<Output> Send = new();
     private static Win32.INPUT[] _inputs = new Win32.INPUT[64];
     private static int _inputCount;
-    private static long _ignoreSelectUntil;
     private static long _keyTicks, _keyCount;
     private static readonly List<string> Recent = new();
     private static List<string> _keptWords = new();
@@ -221,7 +220,6 @@ internal static unsafe class App
         _keyHook = _mouseHook = 0;
         Win32.UnregisterHotKey(_window, HotkeyId);
         Win32.KillTimer(_window, FlushTimer);
-        Win32.KillTimer(_window, ClickTimer);
         var data = TrayData();
         Win32.Shell_NotifyIcon(Win32.NIM_DELETE, &data);
     }
@@ -239,14 +237,7 @@ internal static unsafe class App
                     uint ev = (uint)(lParam & 0xFFFF);
                     if (ev == Win32.WM_CONTEXTMENU) ShowMenu();
                     else if (ev == Win32.NIN_KEYSELECT) Ui.Open(Page.Home);
-                    else if (ev == Win32.NIN_SELECT && Environment.TickCount64 >= _ignoreSelectUntil)
-                        Win32.SetTimer(_window, ClickTimer, Win32.GetDoubleClickTime(), 0);   // a click pauses, unless a second one follows
-                    else if (ev == Win32.WM_LBUTTONDBLCLK)
-                    {
-                        Win32.KillTimer(_window, ClickTimer);
-                        _ignoreSelectUntil = Environment.TickCount64 + Win32.GetDoubleClickTime();
-                        Ui.Open(Page.Home);
-                    }
+                    else if (ev == Win32.WM_LBUTTONDBLCLK) Ui.Open(Page.Home);   // a single click does nothing, so it never pauses by accident
                     return 0;
                 case OpenMessage:
                     Ui.Open(Page.Home);
@@ -256,7 +247,6 @@ internal static unsafe class App
                     return 0;
                 case Win32.WM_TIMER:
                     if (wParam == (nint)FlushTimer) FlushWhenPaused();
-                    else if (wParam == (nint)ClickTimer) { Win32.KillTimer(_window, ClickTimer); Toggle(); }
                     return 0;
                 case Win32.WM_CLOSE:
                     Win32.DestroyWindow(hwnd);
@@ -378,6 +368,7 @@ internal static unsafe class App
         {
             Spelling = _settings.Spelling,
             SwitchKeyboard = _settings.SwitchKeyboard,
+            RememberUndoneWords = _settings.RememberUndone,
             Margin = _settings.Sureness switch { 0 => 4.5, 2 => 2.0, _ => Tested.Margin },   // the margins tested for each choice
             SpellLetters = _settings.AccentsOnly ? double.PositiveInfinity : Tested.SpellLetters,
         };
@@ -423,6 +414,26 @@ internal static unsafe class App
     }
 
     public static string Display(string exe) => exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exe[..^4] : exe;
+
+    /// <summary>Adds a word to the words left alone, from the Exceptions page. False if it was there already.</summary>
+    public static bool AddKeptWord(string word)
+    {
+        word = word.Trim();
+        if (word.Length == 0 || word.Contains(' ') || _keptWords.Contains(word, StringComparer.OrdinalIgnoreCase)) return false;
+        _keptWords.Add(word);
+        Settings.AddKeptWord(word);
+        _engine.KeepAsTyped(word);
+        Ui.Refresh();
+        return true;
+    }
+
+    public static void RemoveKeptWord(string word)
+    {
+        if (_keptWords.RemoveAll(w => w.Equals(word, StringComparison.OrdinalIgnoreCase)) == 0) return;
+        Settings.SaveKeptWords(_keptWords);
+        _engine.ReplaceKeptWords(_keptWords);
+        Ui.Refresh();
+    }
 
     public static void OpenKeptWords()
     {

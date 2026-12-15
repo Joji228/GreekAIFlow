@@ -59,8 +59,11 @@ public sealed record LayoutSettings
     public bool SpellLater { get; init; } = true;
     /// <summary>Switch the window's keyboard after a fix, so the next words come out right.</summary>
     public bool SwitchKeyboard { get; init; } = true;
-    /// <summary>Backspace twice right after a fix puts back what was typed, and remembers the word.</summary>
+    /// <summary>Backspace twice right after a fix puts back what was typed.</summary>
     public bool UndoAndKeepWords { get; init; } = true;
+    /// <summary>A word put back by an undo (or swapped back by Shift twice) is never fixed again: it joins the
+    /// words left alone, through <see cref="LayoutEngine.WordKeptAsTyped"/>. Off: only that one word stays as typed.</summary>
+    public bool RememberUndoneWords { get; init; } = true;
 }
 
 /// <summary>
@@ -522,8 +525,7 @@ public sealed class LayoutEngine
             _wordLayout = u.SwitchBack;
             _keepWord = true;
             _freshField = false;
-            KeepAsTyped(u.WordScreen);
-            WordKeptAsTyped?.Invoke(u.WordScreen);
+            if (Settings.RememberUndoneWords) { KeepAsTyped(u.WordScreen); WordKeptAsTyped?.Invoke(u.WordScreen); }
             return new KeyAction(true, u.Converted.Length, u.Original, SwitchTo: Settings.SwitchKeyboard ? u.SwitchBack : null);
         }
         if (_history.Count > 0)
@@ -572,7 +574,7 @@ public sealed class LayoutEngine
             Layout other = Keyboard.Other(last.Layout);
             string? swapped = other == last.TypedIn ? Keyboard.Type(last.Keys, other) : Retype(last.Keys, other, last.Sep);
             if (swapped == null || !last.SepPortable) return KeyAction.PassThrough;
-            if (other == last.TypedIn && Settings.UndoAndKeepWords) { KeepAsTyped(swapped); WordKeptAsTyped?.Invoke(swapped); }
+            if (other == last.TypedIn && Settings.UndoAndKeepWords && Settings.RememberUndoneWords) { KeepAsTyped(swapped); WordKeptAsTyped?.Invoke(swapped); }
             KeyAction action = new KeyAction(true, last.Screen.Length + last.Sep.Length, swapped + last.Sep,
                 SwitchTo: Settings.SwitchKeyboard ? other : null);
             CharModel.State s = StateBefore(_history.Count - 1);

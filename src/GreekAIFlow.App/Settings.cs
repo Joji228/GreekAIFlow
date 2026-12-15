@@ -17,6 +17,8 @@ internal sealed class Settings
     public int Sureness = 1;
     /// <summary>With spelling on: only accents, never letters.</summary>
     public bool AccentsOnly;
+    /// <summary>Undoing a fix adds the word to the words left alone (off: only that one word stays as typed).</summary>
+    public bool RememberUndone;
     public long FixesTotal;
     /// <summary>"el", "en", or empty to follow the Windows language.</summary>
     public string Language = "";
@@ -59,6 +61,7 @@ internal sealed class Settings
                     case "welcomed": s.Welcomed = flag; break;
                     case "sureness": if (int.TryParse(value, out int sure)) s.Sureness = Math.Clamp(sure, 0, 2); break;
                     case "accents_only": s.AccentsOnly = flag; break;
+                    case "remember_undone": s.RememberUndone = flag; break;
                     case "language": s.Language = value is "el" or "en" ? value : ""; break;
                     case "fixes_total": if (long.TryParse(value, out long fixes)) s.FixesTotal = Math.Max(0, fixes); break;
                     case "off_in":
@@ -80,7 +83,7 @@ internal sealed class Settings
             static string B(bool b) => b ? "1" : "0";
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
-                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nfixes_total={FixesTotal}\nlanguage={Language}\n" +
+                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\n" +
                 $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }
@@ -90,6 +93,17 @@ internal sealed class Settings
     {
         try { return System.IO.File.Exists(KeptWordsFile) ? System.IO.File.ReadAllLines(KeptWordsFile).Where(l => l.Trim().Length > 0).ToArray() : []; }
         catch (Exception e) { App.Log(e); return []; }
+    }
+
+    public static void SaveKeptWords(IEnumerable<string> words)
+    {
+        if (App.Uninstalled) return;
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            System.IO.File.WriteAllLines(KeptWordsFile, words);
+        }
+        catch (Exception e) { App.Log(e); }
     }
 
     public static void AddKeptWord(string word)

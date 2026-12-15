@@ -13,9 +13,9 @@ START
 
 THE ρ IN THE TRAY
   Double-click    settings, the model, exceptions, a box to try it
-  Click           pause or resume (Ctrl+Alt+G does the same; change
-                  the keys or turn them off in the window, under Typing)
-  Right-click     the menu
+  Right-click     the menu, with Pause
+  Ctrl+Alt+G      pause or resume (change the keys or turn them off in
+                  the window, under Typing)
 
   Undo a fix: press Backspace twice right after it.
   Greek or English: the switch at the bottom of the window's side bar.
@@ -51,9 +51,9 @@ Greek AI Flow {VERSION}
 
 ΤΟ ρ ΣΤΗ ΓΡΑΜΜΗ ΕΡΓΑΣΙΩΝ
   Διπλό κλικ      ρυθμίσεις, το μοντέλο, εξαιρέσεις, χώρος για δοκιμή
-  Κλικ            παύση ή συνέχεια (το ίδιο κάνει το Ctrl+Alt+G· αλλάξτε
-                  τα πλήκτρα ή κλείστε το στο παράθυρο, στην Πληκτρολόγηση)
-  Δεξί κλικ       το μενού
+  Δεξί κλικ       το μενού, με την Παύση
+  Ctrl+Alt+G      παύση ή συνέχεια (αλλάξτε τα πλήκτρα ή κλείστε το στο
+                  παράθυρο, στην Πληκτρολόγηση)
 
   Αναίρεση διόρθωσης: Backspace δύο φορές αμέσως μετά.
   Ελληνικά ή αγγλικά: ο διακόπτης κάτω αριστερά στο παράθυρο.

@@ -131,6 +131,7 @@ internal static partial class Ui
         [
             ("t:switch", Texts.SwitchKeyboard, Texts.SwitchKeyboardDesc, S.SwitchKeyboard, () => App.Change(s => s.SwitchKeyboard = !s.SwitchKeyboard)),
             ("t:shift", Texts.DoubleShift, Texts.DoubleShiftDesc, S.SwapOnDoubleShift, () => App.Change(s => s.SwapOnDoubleShift = !s.SwapOnDoubleShift)),
+            ("t:remember", Texts.RememberUndone, Texts.RememberUndoneDesc, S.RememberUndone, () => App.Change(s => s.RememberUndone = !s.RememberUndone)),
             ("t:hotkey", Texts.Hotkey, HotkeyDesc(), S.Hotkey, () => { Ui.StopRecording(); App.Change(s => s.Hotkey = !s.Hotkey); }),
             ("t:startup", Texts.Startup, Texts.StartupDesc, App.StartsWithWindows, App.FlipStartup),
         ];
@@ -142,9 +143,7 @@ internal static partial class Ui
         y = Label(c, Texts.Sureness, X0, y);
         Segmented(c, "sure", X0, y, CW, Texts.SurenessOptions, S.Sureness, k => App.Change(s => s.Sureness = k));
         y += 38 + 10;
-        y += c.Text(Texts.SurenessDesc[S.Sureness], X0 + 2, y, CW, Font.Small, Pal.Text2) + 22;
-
-        y = Tip(c, y, Texts.UndoTip);
+        c.Text(Texts.SurenessDesc[S.Sureness], X0 + 2, y, CW, Font.Small, Pal.Text2);
     }
 
     /// <summary>A card of switches; <paramref name="keysRoom"/> keeps space beside the shortcut row for its keys.</summary>
@@ -241,70 +240,151 @@ internal static partial class Ui
     private static void DrawExceptions(Canvas c)
     {
         float y = Header(c, Texts.ExTitle, Texts.ExSub);
+        float inner = CW - 36;
 
-        y = Label(c, Texts.AppsOff, X0, y);
+        // Apps where it stays off: chips that remove on click, and a picker of the apps open now.
         var apps = S.OffIn.ToList();
-        const int shown = 3;
-        float listH = apps.Count == 0 ? 58 : Math.Min(apps.Count, shown) * 50 + (apps.Count > shown ? 30 : 0);
-        Card(c, new RectF(X0, y, CW, listH));
-        if (apps.Count == 0) c.Text(Texts.NoAppsOff, X0 + 18, y + 12, CW - 36, Font.Small, Pal.Stone);
-        for (int i = 0; i < Math.Min(apps.Count, shown); i++)
-        {
-            string app = apps[i];
-            float ry = y + i * 50;
-            if (i > 0) c.Line(X0 + 18, ry, X0 + CW - 18, ry, Pal.Line);
-            c.Circle(X0 + 24, ry + 25, 4, Pal.Stone);
-            c.Line(App.Display(app), new RectF(X0 + 38, ry, CW - 200, 50), Font.BodyBold, Pal.Cream);
-            float bw = ButtonWidth(c, Texts.TurnBackOn);
-            Button(c, "offapp:" + app, new RectF(X0 + CW - 14 - bw, ry + 8, bw, 34), Texts.TurnBackOn, false, () => App.Change(s => s.OffIn.Remove(app)));
-        }
-        if (apps.Count > shown) c.Text(Texts.AndMore(apps.Count - shown), X0 + 38, y + shown * 50 + 4, CW - 60, Font.Small, Pal.Stone);
-        y += listH + 12;
-
-        var recent = App.RecentApps.Where(a => !S.OffIn.Contains(a)).Take(3).ToList();
-        if (recent.Count > 0)
-        {
-            c.Line(Texts.RecentApps, new RectF(X0, y, 150, 34), Font.Small, Pal.Stone);
-            float x = X0 + 150;
-            foreach (string app in recent)
-            {
-                string label = "+  " + App.Display(app);
-                float bw = Math.Min(ButtonWidth(c, label), 150);
-                Button(c, "addapp:" + app, new RectF(x, y, bw, 34), label, false, () => App.Change(s => s.OffIn.Add(app)));
-                x += bw + 8;
-            }
-            y += 34;
-        }
-        y += 26;
-
-        y = Label(c, Texts.KeptWordsTitle, X0, y);
-        var words = App.KeptWords;
-        float descH = c.Measure(Texts.KeptWordsDesc, Font.Small, CW - 36).H;
-        float chipsY = y + 16 + 22 + descH + 12;
-        var card = new RectF(X0, y, CW, chipsY - y + (words.Count > 0 ? 34 + 12 : 0) + 36 + 16);
+        float addW = ButtonWidth(c, Texts.AddApp);
+        float descH = c.Measure(Texts.AppsDesc, Font.Small, inner).H;
+        float chipsY = y + 46 + descH + 12;
+        float chipsH = apps.Count == 0 ? 0 : ChipsHeight(c, apps.Select(App.Display), inner, 2) + 12;
+        var card = new RectF(X0, y, CW, chipsY - y + chipsH + 4);
         Card(c, card);
-        c.Text(Texts.WordCount(words.Count), X0 + 18, y + 16, CW - 36, Font.BodyBold, Pal.Cream);
-        c.Text(Texts.KeptWordsDesc, X0 + 18, y + 38, CW - 36, Font.Small, Pal.Stone);
-        if (words.Count > 0)
+        c.Text(Texts.AppsCount(apps.Count), X0 + 18, y + 18, inner - addW - 12, Font.BodyBold, Pal.Cream);
+        c.Text(Texts.AppsDesc, X0 + 18, y + 46, inner, Font.Small, Pal.Stone);
+        var addApp = new RectF(X0 + CW - 14 - addW, y + 12, addW, 34);
+        Button(c, "ex:addapp", addApp, Texts.AddApp, false, () =>
         {
-            float x = X0 + 18;
-            int drawn = 0;
-            foreach (string word in words.TakeLast(12).Reverse())
-            {
-                float w = c.Measure(word, Font.Small).W + 22;
-                if (x + w > X0 + CW - 90) break;
-                var chip = new RectF(x, chipsY, w, 28);
-                c.Fill(chip, Pal.Field, 14);
-                c.Stroke(chip, Pal.Line, 14);
-                c.Centered(word, chip, Font.Small, Pal.Text2);
-                x += w + 6;
-                drawn++;
-            }
-            if (words.Count > drawn) c.Line(Texts.AndMore(words.Count - drawn), new RectF(x + 4, chipsY, 90, 28), Font.Small, Pal.Stone);
-            chipsY += 34 + 12;
+            if (!_appPicker) _pickerApps = PickerApps();
+            _appPicker = !_appPicker;
+        });
+        if (apps.Count > 0)
+            Chips(c, "offapp:", apps, App.Display, X0 + 18, chipsY, inner, 2, app => App.Change(s => s.OffIn.Remove(app)));
+        y = card.Bottom + 18;
+
+        // Words left alone: a box to add one, and chips (newest first) that remove on click.
+        var words = App.KeptWords;
+        string wordsDesc = Texts.WordsDesc(S.RememberUndone);
+        float textW = ButtonWidth(c, Texts.EditAsText);
+        descH = c.Measure(wordsDesc, Font.Small, inner).H;
+        float fieldY = y + 46 + descH + 14;
+        chipsY = fieldY + 38 + 14;
+        var newest = words.Reverse().ToList();
+        chipsH = newest.Count == 0 ? 0 : ChipsHeight(c, newest, inner, 3) + 12;
+        card = new RectF(X0, y, CW, chipsY - y + chipsH + 4);
+        Card(c, card);
+        c.Text(Texts.WordCount(words.Count), X0 + 18, y + 18, inner - textW - 12, Font.BodyBold, Pal.Cream);
+        Button(c, "words:edit", new RectF(X0 + CW - 14 - textW, y + 12, textW, 34), Texts.EditAsText, false, App.OpenKeptWords);
+        c.Text(wordsDesc, X0 + 18, y + 46, inner, Font.Small, Pal.Stone);
+        float addW2 = ButtonWidth(c, Texts.AddWord);
+        TryBox(c, new RectF(X0 + 18, fieldY, inner - addW2 - 10, 38), EditUse.Word);
+        Button(c, "words:add", new RectF(X0 + 18 + inner - addW2, fieldY + 1, addW2, 36), Texts.AddWord, true, AddTypedWord);
+        if (newest.Count > 0)
+            Chips(c, "word:", newest, w => w, X0 + 18, chipsY, inner, 3, App.RemoveKeptWord);
+
+        if (_appPicker) DrawAppPicker(c, addApp);
+    }
+
+    // Chips: rounded labels with an ×; a click removes the item. They wrap over at most maxRows rows.
+    private const float ChipH = 30, ChipGap = 6;
+
+    private static float ChipWidth(Canvas c, string text) => MathF.Min(c.Measure(text, Font.Small).W + 40, 220);
+
+    private static float ChipsHeight(Canvas c, IEnumerable<string> items, float w, int maxRows)
+    {
+        float x = 0;
+        int rows = 1;
+        foreach (string item in items)
+        {
+            float cw = ChipWidth(c, item);
+            if (x > 0 && x + cw > w) { if (++rows > maxRows) { rows = maxRows; break; } x = 0; }
+            x += cw + ChipGap;
         }
-        float bx = ButtonAt(c, "words:edit", X0 + 18, chipsY, Texts.EditList, false, App.OpenKeptWords);
-        ButtonAt(c, "words:folder", bx, chipsY, Texts.OpenFolder, false, () => App.Open(Settings.Folder));
+        return rows * ChipH + (rows - 1) * ChipGap;
+    }
+
+    private static void Chips(Canvas c, string idPrefix, IReadOnlyList<string> items, Func<string, string> label,
+        float x0, float y0, float w, int maxRows, Action<string> remove)
+    {
+        float x = x0, y = y0;
+        int row = 1;
+        for (int i = 0; i < items.Count; i++)
+        {
+            string item = items[i], text = label(item);
+            float cw = ChipWidth(c, text);
+            bool last = row == maxRows;
+            float room = last ? w - c.Measure(Texts.AndMore(99), Font.Small).W - 12 : w;
+            if (x > x0 && x - x0 + cw > room)
+            {
+                if (last)
+                {
+                    c.Line(Texts.AndMore(items.Count - i), new RectF(x + 4, y, x0 + w - x, ChipH), Font.Small, Pal.Stone);
+                    return;
+                }
+                row++;
+                x = x0;
+                y += ChipH + ChipGap;
+            }
+            string id = idPrefix + item;
+            float hover = HoverOf(id);
+            var chip = new RectF(x, y, cw, ChipH);
+            c.Fill(chip, Pal.Mix(Pal.Field, Pal.Bg, hover), ChipH / 2);
+            c.Stroke(chip, Pal.Mix(Pal.Line, Pal.Clay, hover), ChipH / 2);
+            c.Line(text, new RectF(x + 13, y, cw - 38, ChipH), Font.Small, Pal.Text2);
+            float cx = chip.Right - 15, cy = y + ChipH / 2;      // the ×
+            uint xColor = Pal.Mix(Pal.Stone, Pal.ClayHi, hover);
+            c.Line(cx - 3.5f, cy - 3.5f, cx + 3.5f, cy + 3.5f, xColor, 1.5f);
+            c.Line(cx - 3.5f, cy + 3.5f, cx + 3.5f, cy - 3.5f, xColor, 1.5f);
+            Hotspot(id, chip, () => remove(item));
+            FocusRing(c, id, chip.Inflate(2), ChipH / 2 + 2);
+            x += cw + ChipGap;
+        }
+    }
+
+    // The app picker: a list under "+ Add app" of the apps open now, then those typed in lately.
+    private static bool _appPicker;
+    private static List<(string App, bool Open)> _pickerApps = [];
+
+    private static List<(string App, bool Open)> PickerApps()
+    {
+        var skip = new HashSet<string>(S.OffIn, StringComparer.OrdinalIgnoreCase) { App.ExeName, "explorer.exe", "ApplicationFrameHost.exe", "TextInputHost.exe", "SystemSettings.exe" };
+        var open = Win32.OpenApps().Where(a => !skip.Contains(a)).OrderBy(a => App.Display(a), StringComparer.OrdinalIgnoreCase).ToList();
+        var recent = App.RecentApps.Where(a => !skip.Contains(a) && !open.Contains(a, StringComparer.OrdinalIgnoreCase));
+        return open.Select(a => (a, true)).Concat(recent.Select(a => (a, false))).Take(8).ToList();
+    }
+
+    private static void DrawAppPicker(Canvas c, RectF anchor)
+    {
+        Hotspot("picker:out", new RectF(0, 0, W, H), () => _appPicker = false, focusable: false);   // a click outside closes it
+        const float rowH = 34, w = 280;
+        int headers = (_pickerApps.Any(p => p.Open) ? 1 : 0) + (_pickerApps.Any(p => !p.Open) ? 1 : 0);
+        float h = _pickerApps.Count == 0 ? 64 : 10 + headers * 26 + _pickerApps.Count * rowH;
+        var box = new RectF(anchor.Right - w, anchor.Bottom + 6, w, h);
+        c.Fill(box.Inflate(1), 0x55000000, 12);
+        c.Fill(box, Pal.CardHover, 11);
+        c.Stroke(box, Pal.Line, 11);
+        Hotspot("picker:box", box, () => { }, focusable: false);
+        if (_pickerApps.Count == 0) { c.Text(Texts.PickerEmpty, box.X + 14, box.Y + 12, w - 28, Font.Small, Pal.Stone); return; }
+        float y = box.Y + 5;
+        bool? section = null;
+        foreach (var (app, open) in _pickerApps)
+        {
+            if (section != open)
+            {
+                section = open;
+                c.Line(Caps(open ? Texts.PickerOpen : Texts.PickerRecent), new RectF(box.X + 14, y + 4, w - 28, 20), Font.Label, Pal.Stone);
+                y += 26;
+            }
+            string id = "pick:" + app;
+            var row = new RectF(box.X + 5, y, w - 10, rowH);
+            float hover = HoverOf(id);
+            if (hover > 0) c.Fill(row, Pal.Mix(0x00322A25, Pal.Card, hover), 7);
+            c.Line(App.Display(app), new RectF(row.X + 10, y, w - 70, rowH), Font.Body, Pal.Cream);
+            c.Centered("+", new RectF(row.Right - 34, y, 24, rowH), Font.BodyBold, Pal.Mix(Pal.Stone, Pal.ClayHi, hover));
+            string chosen = app;
+            Hotspot(id, row, () => { _appPicker = false; App.Change(s => s.OffIn.Add(chosen)); });
+            y += rowH;
+        }
     }
 
     // ------------------------------------------------------------------ εʹ model

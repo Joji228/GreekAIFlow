@@ -12,6 +12,12 @@ A machine restart kills running jobs, but files on disk survive: `data/`, `runs/
 - `gaf.evaluate --resume`
 - the C# bench with `--skip`
 
+**Fresh machine.** If the session moves to a new cloud machine, only what is on GitHub comes back.
+- The trained model is in the repo at `models/gru384.pt`; it is the best checkpoint, with weights only.
+  - Export it with `python3 -m gaf.export models/gru384.pt data/gru384.gafm`.
+- To rebuild `data/`, follow section 4. The test sets come out the same if the Wikipedia dumps have not changed, but `latest` dumps do change over time.
+- Results tables are kept in this file.
+
 **After a restart, run:**
 
 ```bash

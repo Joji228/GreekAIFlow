@@ -13,10 +13,6 @@
   <a href="https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip"><img src="https://img.shields.io/badge/Download-Windows_10_%26_11-E2703A?style=for-the-badge&logo=windows&logoColor=white&labelColor=1F1A17" alt="Download Greek AI Flow for Windows"></a>
 </p>
 
-<p align="center">
-  <img src="docs/images/meander.svg" width="720" alt="">
-</p>
-
 Greek AI Flow fixes words typed on the wrong keyboard language, turns Greeklish into Greek and, if you want, fixes Greek accents and spelling, as you type.
 Instead of dictionaries it uses a tiny language model (1.9M parameters). It runs on your own CPU, with no internet and no cloud.
 

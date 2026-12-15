@@ -1,0 +1,7 @@
+# Corpora and generated text: downloaded and rebuilt by the tools, too large for git
+data/raw/
+data/text/
+__pycache__/
+bin/
+obj/
+*.pyc

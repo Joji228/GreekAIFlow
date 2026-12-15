@@ -13,10 +13,12 @@ import os, shutil, subprocess, sys, time
 from pathlib import Path
 
 SETTINGS = {
-    # name: (hidden size, layers, million characters to train on)
-    "eps1big-1024x3": (1024, 3, CHARS_1024),
-    "eps1big-768x3": (768, 3, CHARS_768),
+    # name: (hidden size, layers, million characters to train on, learning rate)
+    # Version 3 used 2e-3 for both: dev bpc rose after about 3,000 steps, so the rates are lower now.
+    "eps1big-1024x3": (1024, 3, CHARS_1024, 6e-4),
+    "eps1big-768x3": (768, 3, CHARS_768, 8e-4),
 }
+WARMUP = 2000          # steps to ramp the learning rate up
 MINUTES = 680          # stop and save after this long (Kaggle allows 12 hours)
 
 inputs = Path("/kaggle/input")
@@ -34,7 +36,7 @@ print(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdou
 print("data:", data, "code:", code, "earlier runs:", [str(p) for p in earlier], flush=True)
 
 procs = []
-for gpu, (name, (hidden, layers, chars)) in enumerate(SETTINGS.items()):
+for gpu, (name, (hidden, layers, chars, lr)) in enumerate(SETTINGS.items()):
     before = [p for p in earlier if p.name == name]
     cmd = [sys.executable, "-u", "-m", "gaf.train", name, "--runs", str(runs), "--data_dir", str(data),
            "--minutes", str(MINUTES)]
@@ -42,7 +44,7 @@ for gpu, (name, (hidden, layers, chars)) in enumerate(SETTINGS.items()):
         cmd += ["--resume", "--resume_from", str(before[0])]
     else:
         cmd += ["--hidden", str(hidden), "--layers", str(layers), "--chars", str(chars), "--data", "big",
-                "--batch", "128", "--seq", "256", "--lr", "2e-3", "--eval_every", "1000"]
+                "--batch", "128", "--seq", "256", "--lr", str(lr), "--warmup", str(WARMUP), "--eval_every", "1000"]
     env = {**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu), "PYTHONPATH": str(src)}
     log = open(runs / f"{name}.out", "a")
     procs.append((name, subprocess.Popen(cmd, cwd=src, env=env, stdout=log, stderr=subprocess.STDOUT), log))

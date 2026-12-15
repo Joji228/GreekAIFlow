@@ -88,6 +88,7 @@ def main():
     ap.add_argument("--seq", type=int, default=256)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--eval_every", type=int, default=250)
+    ap.add_argument("--warmup", type=int, default=0, help="steps to ramp the learning rate up (0: min(300, steps/20))")
     ap.add_argument("--resume", action="store_true", help="continue runs/NAME from its last saved state")
     ap.add_argument("--init", default="", help="start from this checkpoint's weights (fine-tuning)")
     ap.add_argument("--data", default="", help="train on data/train_DATA.bin and score on data/dev_DATA.bin")
@@ -111,8 +112,8 @@ def main():
     resume = None
     if args.resume:
         saved = json.load(open(run / "config.json"))
-        for k in ("hidden", "layers", "chars", "batch", "seq", "lr", "eval_every", "init", "data"):
-            setattr(args, k, saved.get(k, ""))
+        for k in ("hidden", "layers", "chars", "batch", "seq", "lr", "eval_every", "init", "data", "warmup"):
+            setattr(args, k, saved.get(k, 0 if k == "warmup" else ""))
         state_path = run / "state.pt" if (run / "state.pt").exists() else run / "model.pt"
         resume = torch.load(state_path, map_location="cpu", weights_only=False)
         print(f"resuming from step {resume['step']} ({state_path.name})", flush=True)
@@ -133,7 +134,7 @@ def main():
     params = sum(p.numel() for p in model.parameters())
     steps = int(args.chars * 1e6 / (args.batch * args.seq))
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
-    warmup = min(300, steps // 20)
+    warmup = args.warmup or min(300, steps // 20)
     start_step, rewarm = 0, None
     if resume:
         model.load_state_dict(resume["model"])

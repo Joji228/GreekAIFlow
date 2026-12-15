@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 import torch
 from .keyboard import type_keys, ENGLISH, GREEK, DEAD
 from .model import Vocab
+from . import spelling
 
 def other(layout):
     return GREEK if layout == ENGLISH else ENGLISH
@@ -78,6 +79,8 @@ class LayoutSettings:
     span_margin: float = 1.0    # extra words before it are retyped too if that scores this much better
     max_span: int = 4
     context_chars: int = 200
+    spelling: bool = False      # also fix Greek spelling and accents
+    spell_margin: float = 5.0   # nats a fix must win by
 
 class LayoutEngine:
     """Judges each finished word: is it the language of the layout it was typed in, or the other one?"""
@@ -112,6 +115,11 @@ class LayoutEngine:
         a, b = self.s.score(context, [screen + tail, alt + tail])
         if b - a < self.cfg.margin:
             word.settled = a - b > self.cfg.margin
+            fixed = self.spell(context, screen, tail) if typed_in == GREEK else None
+            if fixed:
+                word.screen = fixed
+                self._push(word)
+                return Action(backspaces=len(screen), text=fixed)
             self._push(word)
             return None
 
@@ -156,9 +164,35 @@ class LayoutEngine:
                 new += w.screen + w.sep
             erase += len(old)
             new_text = new + alt
+        if target == GREEK:
+            ctx = context if not span else self.screen_text()[:len(self.screen_text()) - len("".join(w.screen + w.sep for w in self.history[-span:]))] + new_text[:-len(alt)]
+            fixed = self.spell(ctx, alt, tail)
+            if fixed:
+                new_text = new_text[:-len(alt)] + fixed
+                alt = fixed
         word.screen, word.layout, word.settled = alt, target, True
         self._push(word)
         return Action(backspaces=erase, text=new_text, switch_to=target)
+
+    def spell(self, context, text, tail):
+        """A better spelling of a Greek word (keeping any punctuation stuck to it), or None."""
+        if not self.cfg.spelling:
+            return None
+        start, end = 0, len(text)
+        while start < end and not text[start].isalpha():
+            start += 1
+        while end > start and not text[end - 1].isalpha():
+            end -= 1
+        core = text[start:end]
+        cands = spelling.candidates(core)
+        if len(cands) < 2:
+            return None
+        texts = [text[:start] + c + text[end:] + tail for c in cands]
+        scores = self.s.score(context, texts)
+        best = max(range(len(cands)), key=lambda i: scores[i])
+        if best != 0 and scores[best] - scores[0] > self.cfg.spell_margin:
+            return text[:start] + cands[best] + text[end:]
+        return None
 
     def _push(self, word):
         self.history.append(word)

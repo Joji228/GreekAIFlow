@@ -142,3 +142,30 @@ if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 2000
     for split in ("dev", "test"):
         build(split, n)
+
+def build_spelling(split, n):
+    """spell_fix: clean Wikipedia sentences with 1-2 misspelled words, typed on the Greek keyboard;
+    the fix should restore them. spell_ok: clean sentences that must be left alone."""
+    from .spelling import corrupt_sentence
+    rng = random.Random(f"spelling-{split}")
+    el = collect(split, "el", n * 2, rng)
+    wiki = [s for (src, k), v in el.items() if src == "wiki_el" and k == "pure" for s in v]
+    rng.shuffle(wiki)
+    fix, ok = [], []
+    for s in wiki:
+        if len(fix) < n:
+            bad = corrupt_sentence(s, rng)
+            if bad and keys_for(bad.replace(" ", ""), GREEK) is not None:
+                fix.append((s, bad))
+                continue
+        if len(ok) < n:
+            ok.append(s)
+        if len(fix) >= n and len(ok) >= n:
+            break
+    with open(SETS / f"{split}_spell_fix.jsonl", "w", encoding="utf-8") as out:
+        for i, (s, bad) in enumerate(fix):
+            out.write(json.dumps({"id": f"{split}-spell_fix-{i}", "set": "spell_fix", "source": "wiki", "text": s, "typed": bad, "start": GREEK}, ensure_ascii=False) + "\n")
+    with open(SETS / f"{split}_spell_ok.jsonl", "w", encoding="utf-8") as out:
+        for i, s in enumerate(ok):
+            out.write(json.dumps({"id": f"{split}-spell_ok-{i}", "set": "spell_ok", "source": "wiki", "text": s, "start": GREEK}, ensure_ascii=False) + "\n")
+    print(f"{split}_spell_fix: {len(fix)}, {split}_spell_ok: {len(ok)}")

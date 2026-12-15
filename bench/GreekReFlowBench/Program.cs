@@ -32,7 +32,7 @@ foreach (string path in args)
         if (c.TryGetProperty("input", out JsonElement input))
             got = Greeklish.Run(converter.Value, input.GetString()!, engineTime);
         else
-            got = Layout.Run(lexicon, text, c.GetProperty("start").GetString() == "el" ? KeyboardLanguage.Greek : KeyboardLanguage.English, engineTime);
+            got = Layout.Run(lexicon, c.TryGetProperty("typed", out JsonElement typed) ? typed.GetString()! : text, c.GetProperty("start").GetString() == "el" ? KeyboardLanguage.Greek : KeyboardLanguage.English, engineTime);
         words += text.Split(' ').Length;
         Console.WriteLine(JsonSerializer.Serialize(new { id, got }, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
     }

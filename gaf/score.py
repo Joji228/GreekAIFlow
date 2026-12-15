@@ -11,7 +11,7 @@ from pathlib import Path
 from .greeklish import strip_accents
 from .data import SETS
 
-ORDER = ["el_on_en", "en_on_el", "mixed", "el_ok", "en_ok", "greeklish"]
+ORDER = ["el_on_en", "en_on_el", "mixed", "el_ok", "en_ok", "greeklish", "spell_fix", "spell_ok"]
 
 def score(split, results_path):
     got = {}

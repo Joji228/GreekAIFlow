@@ -90,12 +90,14 @@ def main():
     ap.add_argument("--keep_margin", type=float, default=GreeklishSettings.keep_margin)
     ap.add_argument("--beam", type=int, default=GreeklishSettings.beam)
     ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--spelling", action="store_true", help="spelling and accent fixes on")
+    ap.add_argument("--spell_margin", type=float, default=LayoutSettings.spell_margin)
     args = ap.parse_args()
     torch.set_num_threads(args.threads)
 
     model, vocab = load(args.model)
     scorer = Scorer(model, vocab)
-    layout = LayoutEngine(scorer, LayoutSettings(margin=args.margin, span_margin=args.span_margin))
+    layout = LayoutEngine(scorer, LayoutSettings(margin=args.margin, span_margin=args.span_margin, spelling=args.spelling, spell_margin=args.spell_margin))
     greeklish = GreeklishEngine(scorer, GreeklishSettings(beam=args.beam, keep_margin=args.keep_margin))
     name = args.out or f"gaf_{args.split}"
     out_path = ROOT / "data" / "results" / f"{name}.jsonl"
@@ -111,7 +113,7 @@ def main():
                 if "input" in case:
                     got = type_greeklish(greeklish, case["input"])
                 else:
-                    got = type_layout(layout, case["text"], case["start"])
+                    got = type_layout(layout, case.get("typed", case["text"]), case["start"])
                 words += len(case["text"].split(" "))
                 out.write(json.dumps({"id": case["id"], "got": got}, ensure_ascii=False) + "\n")
     print(f"{words} words, {1000 * (time.time() - t0) / max(1, words):.1f} ms per word")

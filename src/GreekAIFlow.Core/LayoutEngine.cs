@@ -49,14 +49,14 @@ public sealed record LayoutSettings
     /// <summary>The accent moved to another vowel.</summary>
     public double SpellAccentMove { get; init; } = 9.0;
     /// <summary>A vowel sound spelled another way (ι/η/υ/ει/οι, ο/ω, ε/αι).</summary>
-    public double SpellLetters { get; init; } = 8.0;
+    public double SpellLetters { get; init; } = 9.0;
     /// <summary>Extra for a capitalised word in mid-sentence: probably a name.</summary>
     public double SpellNameExtra { get; init; } = 3.0;
     /// <summary>Speed: spelling candidates this many nats behind the best partway through the word are dropped.</summary>
     public double SpellPrune { get; init; } = 12.0;
     /// <summary>Judge a word's spelling when the next word ends, with that word as context (call <see
     /// cref="LayoutEngine.Flush"/> when typing stops, so the last word is judged too).</summary>
-    public bool SpellLater { get; init; }
+    public bool SpellLater { get; init; } = true;
     /// <summary>Switch the window's keyboard after a fix, so the next words come out right.</summary>
     public bool SwitchKeyboard { get; init; } = true;
     /// <summary>Backspace twice right after a fix puts back what was typed, and remembers the word.</summary>

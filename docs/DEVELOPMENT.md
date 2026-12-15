@@ -31,9 +31,10 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**In progress (2026-12-15):** checking the tuned spelling mode in the C# engine.
-- Python on the dev spelling sets is done. `docs/images/results.png` and the README show those numbers.
-- The C# run was about 1,700 of 6,000 sentences in when this session hit its time limit, with matching numbers so far.
+**In progress (2026-12-15):** checking the tuned decide-now spelling mode in the C# engine (job `cs_spell`).
+- It runs the older build copied to `runs/bench_cs/`, whose default is still decide-now with `spell_letters` 8, so a resume stays consistent.
+- At 4,982 of 6,000 sentences, spell_fix matched Python exactly (57.25%).
+- **Done:** "spelling one word later" is now the default in both engines (`spell_later` / `SpellLater` on, `spell_letters` 9). `docs/images/results.png` and the README show its numbers. Use `--spell_now` in `gaf.evaluate` or the C# test runner for the old behaviour.
 
 **On a new machine,** in order. Each step was checked on the old machine.
 
@@ -55,7 +56,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
    dotnet build -c Release bench/GreekAIFlowBench
    ```
    ```bash
-   dotnet bench/GreekAIFlowBench/bin/Release/net10.0/GreekAIFlowBench.dll data/gru384.gafm --spelling data/sets/dev_spell_fix.jsonl data/sets/dev_spell_ok.jsonl data/sets/dev_el_ok.jsonl > data/results/cs_tuned_spell.jsonl
+   dotnet bench/GreekAIFlowBench/bin/Release/net10.0/GreekAIFlowBench.dll data/gru384.gafm --spelling --spell_now --spell_letters 8 data/sets/dev_spell_fix.jsonl data/sets/dev_spell_ok.jsonl data/sets/dev_el_ok.jsonl > data/results/cs_tuned_spell.jsonl
    ```
    ```bash
    python3 -m gaf.score dev data/results/cs_tuned_spell.jsonl
@@ -63,7 +64,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
    - It takes about 20 minutes with the batched spelling scorer.
    - The numbers should match Python's: spell_fix 57.25%, spell_ok 98.10%, el_ok 98.35%. If the test sets came out different, run the Python side again too:
      ```bash
-     python3 -m gaf.evaluate models/gru384.pt dev --sets spell_fix,spell_ok,el_ok --spelling --out tuned_dev_spell_all
+     python3 -m gaf.evaluate models/gru384.pt dev --sets spell_fix,spell_ok,el_ok --spelling --spell_now --spell_letters 8 --out tuned_dev_spell_all
      ```
 
 **Next steps,** in order:
@@ -73,12 +74,20 @@ It restarts every unfinished job that is not running, marks finished ones with `
    - Decisions were identical on 300 spell_fix sentences.
    - Speed went from about 88 to about 340 sentences per minute. Per word, it is now 10.2 ms on average and 101 ms at worst.
    - Python does not prune. If the engines ever disagree, compare with `--spell_prune 1000`.
-2. **Built in both engines, being measured: decide spelling one word later.**
-   - **Settings:** `spell_later` in Python and `SpellLater` in C#. Use them with `spell_letters` 9, the value tuned for this mode.
+2. **Done, now the default: decide spelling one word later.**
+   - **Settings:** `spell_later` in Python and `SpellLater` in C#, on by default, with `spell_letters` 9, the value tuned for this mode. `--spell_now` turns it off in the test runners.
    - **How it works:** a Greek word kept as typed waits. When the next word ends, it is judged with that word as context. If it changes, both words are erased and typed again in one action.
    - **Flush:** `flush()` / `Flush()` judges the waiting word when typing stops. The app must call it on a pause, Enter or focus loss. The test runners call it at the end of each sentence.
    - **Parity:** C# and Python gave identical output on the first 150 sentences each of spell_fix and spell_ok, 300 in all.
-   - **Full Python run on the dev spelling sets:** jobs `later_*` in `runs/jobs.txt`, writing `data/results/later_dev_*.jsonl`. Offline this was +3 points (spell_fix 61.5% against 58.6%) at the same safety. If the full run confirms it, make it the default in both engines and update the README.
+   - **Full Python run on the dev spelling sets** (`data/results/later_dev_*.jsonl`, 2,000 each), against decide-now:
+
+     | Set | Later | Now |
+     |---|---|---|
+     | spell_fix | **60.35%** | 57.25% |
+     | spell_ok | **98.15%** | 98.10% |
+     | el_ok | 98.20% | **98.35%** |
+
+   - Of the el_ok sentences that differ, most "errors" are modern spellings of old or unaccented text (Ολα → Όλα, Πιό → Πιο, στή → στη). Real new mistakes are few, such as γένν. → γενν. and τις → της.
 3. **Done: Greeklish in C#.**
    - The port is `src/GreekAIFlow.Core/Greeklish.cs` (`GreeklishEngine.Convert(context, word, after)`). It uses the same tables, beam and tie-breaks as Python.
    - It steps the beam with `CharModel.ReadMany`.
@@ -418,7 +427,7 @@ Findings from checking examples by hand:
 - Greeklish drops accents on some words (θα σε δω αυριο στο γραφειο).
 
 Charts: `python3 -m gaf.compare dev --ai data/results/final_dev_a.jsonl data/results/final_dev_b.jsonl data/results/final_dev_gl.jsonl
---ai_spell data/results/final_dev_spell.jsonl --ref data/results/greekreflow_dev.jsonl --out docs/images/results.png` and
+--ai_spell data/results/later_dev_spell_all.jsonl --ref data/results/greekreflow_dev.jsonl --out docs/images/results.png` and
 `python3 -m gaf.plot gru384 docs/images/training.png`.
 
 ### Greek AI Flow so far: first 300 dev sentences per set

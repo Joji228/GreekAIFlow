@@ -97,14 +97,14 @@ def main():
     ap.add_argument("--spelling", action="store_true", help="spelling and accent fixes on")
     for k in ("spell_accent_add", "spell_accent_move", "spell_letters", "spell_name_extra"):
         ap.add_argument("--" + k, type=float, default=getattr(LayoutSettings, k))
-    ap.add_argument("--spell_later", action="store_true", help="judge spelling when the next word ends")
+    ap.add_argument("--spell_now", action="store_true", help="judge spelling as soon as a word ends (default: when the next word ends)")
     args = ap.parse_args()
     torch.set_num_threads(args.threads)
 
     model, vocab = load(args.model)
     scorer = Scorer(model, vocab)
     layout = LayoutEngine(scorer, LayoutSettings(margin=args.margin, span_margin=args.span_margin, spelling=args.spelling,
-                                                 spell_later=args.spell_later,
+                                                 spell_later=not args.spell_now,
                                                  **{k: getattr(args, k) for k in ("spell_accent_add", "spell_accent_move", "spell_letters", "spell_name_extra")}))
     greeklish = GreeklishEngine(scorer, GreeklishSettings(beam=args.beam, keep_margin=args.keep_margin))
     name = args.out or f"gaf_{args.split}"

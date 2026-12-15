@@ -87,9 +87,9 @@ class LayoutSettings:
     # Nats a spelling fix must win by, by kind of fix (tuned on the dev split with gaf/spelltune.py):
     spell_accent_add: float = 3.5    # an accent on a word typed without one
     spell_accent_move: float = 9.0   # the accent moved to another vowel
-    spell_letters: float = 8.0       # a vowel sound spelled another way (ι/η/υ/ει/οι, ο/ω, ε/αι)
+    spell_letters: float = 9.0       # a vowel sound spelled another way (ι/η/υ/ει/οι, ο/ω, ε/αι)
     spell_name_extra: float = 3.0    # more for a capitalised word in mid-sentence: probably a name
-    spell_later: bool = False        # judge a word's spelling when the next word ends, with that word as context
+    spell_later: bool = True         # judge a word's spelling when the next word ends, with that word as context
 
 class LayoutEngine:
     """Judges each finished word: is it the language of the layout it was typed in, or the other one?"""

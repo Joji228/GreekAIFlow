@@ -50,7 +50,7 @@ English words in the middle of Greeklish are left alone.
 
 ### 3. Greek spelling and accent fixes (optional)
 
-Missing accents and common vowel mix-ups (ι/η/υ/ει/οι, ο/ω, ε/αι) are corrected, but only when the model is confident. This mode is off by default.
+Missing accents and common vowel mix-ups (ι/η/υ/ει/οι, ο/ω, ε/αι) are corrected, but only when the model is confident. A word is checked when you finish the next one, so the fix can use what comes after it (της ομάδας, τις ομάδες). This mode is off by default.
 
 ### Never touched
 
@@ -74,8 +74,8 @@ A sentence counts as right only if every character matches; one wrong word makes
 | Greek typed correctly: must stay as typed | **99.9%** | 99.4% |
 | English typed correctly: must stay as typed | 99.6% | **99.7%** |
 | Greeklish to Greek | **53.5%** | 43.5% |
-| Greek with one spelling mistake (spelling fixes on) | **57.3%** | 0.0% |
-| Correct Greek: must stay (spelling fixes on) | 98.1% | **98.6%** |
+| Greek with one spelling mistake (spelling fixes on) | **60.4%** | 0.0% |
+| Correct Greek: must stay (spelling fixes on) | 98.2% | **98.6%** |
 
 <sub>Sentences exactly right, dev split.
 
@@ -90,7 +90,7 @@ A sentence counts as right only if every character matches; one wrong word makes
 - **Wrong keyboard fixes are at least as good as GreekReFlow's,** with fewer false fixes in Greek.
 - **English typed correctly is the one place it is behind:** 99.6% against 99.7%. The misses are mostly unusual names at the start of a sentence.
 - **Greeklish is clearly better, but accents are still the weak point.** Ignoring accents, 95.2% of Greeklish words are right, against 92.0% for GreekReFlow.
-- **Spelling fixes are new; GreekReFlow has none.** They catch 57% of the mistakes and leave 98.1% of correct sentences untouched, close to GreekReFlow's 98.6%. Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, and capitalised words in mid-sentence (probably names) get extra care. Spelling fixes are still off by default.
+- **Spelling fixes are new; GreekReFlow has none.** They catch 60% of the mistakes and leave 98.2% of correct sentences untouched, close to GreekReFlow's 98.6%. Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, capitalised words in mid-sentence (probably names) get extra care, and each word is judged once the next word is typed, so pairs like της/τις and τον/των are read in context. Spelling fixes are still off by default.
 
 ### Speed and size
 
@@ -124,6 +124,7 @@ Rules decide **what a word could be**; the model decides **which reading fits th
 - **Spelling.**
   - The candidates are every accent position plus one vowel-sound swap.
   - A candidate replaces the word only if it beats it by a wide margin.
+  - The choice waits for the next word, which settles cases like της/τις; the last word is checked when you stop typing.
 - **Guardrails.** Addresses, passwords, undo and your own list of words to leave alone are plain code.
 
 The model never generates text freely. It only compares a few readings of what you actually typed, so it cannot invent words.
@@ -216,7 +217,7 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 
 | Path | What is there |
 |---|---|
-| `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, spelling, guardrails |
+| `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, Greeklish, spelling, guardrails |
 | `gaf/` | Python: data, training, the reference engine, evaluation, charts |
 | `tools/` | Text extraction from Wikipedia and OpenSubtitles |
 | `bench/` | Runners that put Greek AI Flow and GreekReFlow through the same tests |
@@ -230,9 +231,10 @@ The downloaded text, training data and trained models are not in the repository;
 - [x] Test sets and the GreekReFlow baseline
 - [x] Train the model; beat GreekReFlow on keyboard fixes and Greeklish
 - [x] C# engine: keyboard fix, auto-switch, undo, swap, spelling, guardrails
-- [ ] Greeklish in the C# engine (Python only so far)
+- [x] Greeklish in the C# engine
 - [x] Tune spelling fixes: a margin per kind of fix, extra care with names
-- [ ] Tune the remaining thresholds; spelling fixes that wait for the next word
+- [x] Spelling fixes that wait for the next word
+- [ ] Tune the remaining thresholds; retrain with fewer unaccented sentences
 - [ ] Windows tray app, built automatically on GitHub
 - [ ] Smaller model file (16-bit or 8-bit weights)
 - [ ] Final head-to-head on the held-out test split

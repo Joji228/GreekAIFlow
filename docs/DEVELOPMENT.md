@@ -31,10 +31,10 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**In progress (2026-12-15):** checking the tuned decide-now spelling mode in the C# engine (job `cs_spell`).
-- It runs the older build copied to `runs/bench_cs/`, whose default is still decide-now with `spell_letters` 8, so a resume stays consistent.
-- At 4,982 of 6,000 sentences, spell_fix matched Python exactly (57.25%).
-- **Done:** "spelling one word later" is now the default in both engines (`spell_later` / `SpellLater` on, `spell_letters` 9). `docs/images/results.png` and the README show its numbers. Use `--spell_now` in `gaf.evaluate` or the C# test runner for the old behaviour.
+**State (2026-12-15, 15:50 Greek time):** no jobs running. Last finished:
+- **C# check of decide-now spelling:** identical to Python on all 6,000 dev spelling sentences (spell_fix 57.25%, spell_ok 98.10%, el_ok 98.35%). That run used an older, unpruned build under full CPU load: 41 ms per word end, so ignore its speed.
+- **"Spelling one word later" is the default** in both engines (`spell_later` / `SpellLater` on, `spell_letters` 9). `docs/images/results.png` and the README show its numbers. Use `--spell_now` in `gaf.evaluate` or the C# test runner for the old behaviour.
+- **C# with the new default:** identical to Python on the first 100 spell_fix and 100 spell_ok sentences. 17 ms per word end on average, 165 ms at worst, with the CPU free. The 4 C# tests pass.
 
 **On a new machine,** in order. Each step was checked on the old machine.
 
@@ -51,7 +51,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
    - It takes 30–60 minutes and about 7 GB of disk. It is safe to run again if interrupted.
    - The cloud environment already allows `dumps.wikimedia.org` and `object.pouta.csc.fi`.
 3. Run the GreekReFlow baseline again on the new test sets; the commands are in section 6. This takes about 2 minutes.
-4. Finish the open check, the C# engine with spelling mode on:
+4. Optional: check the C# engine against Python with decide-now spelling (done on the old machine, identical on 6,000 sentences):
    ```bash
    dotnet build -c Release bench/GreekAIFlowBench
    ```

@@ -89,23 +89,62 @@ class LayoutSettings:
     spell_accent_move: float = 9.0   # the accent moved to another vowel
     spell_letters: float = 8.0       # a vowel sound spelled another way (ι/η/υ/ει/οι, ο/ω, ε/αι)
     spell_name_extra: float = 3.0    # more for a capitalised word in mid-sentence: probably a name
+    spell_later: bool = False        # judge a word's spelling when the next word ends, with that word as context
 
 class LayoutEngine:
     """Judges each finished word: is it the language of the layout it was typed in, or the other one?"""
     def __init__(self, scorer: Scorer, settings: LayoutSettings = None):
         self.s = scorer
         self.cfg = settings or LayoutSettings()
-        self.history: list[Word] = []
-        self.before = ""   # screen text before the words in history
+        self.reset()
 
     def reset(self, screen=""):
         self.history, self.before = [], screen
+        self.pending = None      # with spell_later: the word whose spelling is judged when the next word ends
+        self._new_pending = None
 
     def screen_text(self):
         return self.before + "".join(w.screen + w.sep for w in self.history)
 
     def end_word(self, keys, typed_in, sep):
-        """A word ended by `sep` (as the current layout types the ending key). Returns an Action or None."""
+        """A word ended by `sep` (as the current layout types the ending key). Returns an Action or None.
+        With spell_later, the word before it may be respelled too, now that the model can see this word."""
+        prev, self.pending, self._new_pending = self.pending, None, None
+        shown, _ = render(keys, typed_in)
+        action = self._end_word(keys, typed_in, sep)
+        cur = self.history[-1] if self.history else None
+        if (prev is not None and cur is not None and len(self.history) >= 2 and self.history[-2] is prev
+                and prev.layout == GREEK and shown is not None and (action is None or action.backspaces == len(shown))):
+            context = self.text_before(len(self.history) - 2)
+            fixed = self.spell(context, prev.screen, prev.sep + cur.screen + (" " if sep == " " else ""))
+            if fixed:
+                now = action.text if action else shown
+                erase = len(prev.screen) + len(prev.sep) + len(shown)
+                text = fixed + prev.sep + now
+                prev.screen = fixed
+                action = Action(backspaces=erase, text=text, switch_to=action.switch_to if action else None)
+        self.pending = self._new_pending
+        return action
+
+    def flush(self):
+        """With spell_later: judge the waiting word now, with nothing after it (the text ended: Enter, focus lost,
+        a pause). Returns an Action or None."""
+        p, self.pending = self.pending, None
+        if p is None or not self.history or self.history[-1] is not p:
+            return None
+        fixed = self.spell(self.text_before(len(self.history) - 1), p.screen, "")
+        if not fixed:
+            return None
+        erase = len(p.screen) + len(p.sep)
+        text = fixed + p.sep
+        p.screen = fixed
+        return Action(backspaces=erase, text=text)
+
+    def text_before(self, i):
+        """The screen text before the i-th word of history."""
+        return self.before + "".join(w.screen + w.sep for w in self.history[:i])
+
+    def _end_word(self, keys, typed_in, sep):
         screen, eats_space = render(keys, typed_in)
         if screen is None:
             self._push(Word(keys, typed_in, typed_in, "?", sep, True))
@@ -123,6 +162,10 @@ class LayoutEngine:
         a, b = self.s.score(context, [screen + tail, alt + tail])
         if b - a < self.cfg.margin:
             word.settled = a - b > self.cfg.margin
+            if typed_in == GREEK and self.cfg.spelling and self.cfg.spell_later:
+                self._push(word)
+                self._new_pending = word   # judged when the next word ends (or at flush)
+                return None
             fixed = self.spell(context, screen, tail) if typed_in == GREEK else None
             if fixed:
                 word.screen = fixed

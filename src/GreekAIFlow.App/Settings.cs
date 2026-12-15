@@ -11,6 +11,11 @@ internal sealed class Settings
     public bool SwapOnDoubleShift = true;
     public bool Hotkey = true;
     public bool Welcomed;
+    /// <summary>How sure the model must be before retyping a word: 0 careful, 1 balanced (tested default), 2 eager.</summary>
+    public int Sureness = 1;
+    /// <summary>With spelling on: only accents, never letters.</summary>
+    public bool AccentsOnly;
+    public long FixesTotal;
     /// <summary>Programs where the app stays off, by file name ("keepass.exe").</summary>
     public SortedSet<string> OffIn = new(StringComparer.OrdinalIgnoreCase);
 
@@ -40,6 +45,9 @@ internal sealed class Settings
                     case "swap_on_double_shift": s.SwapOnDoubleShift = flag; break;
                     case "hotkey": s.Hotkey = flag; break;
                     case "welcomed": s.Welcomed = flag; break;
+                    case "sureness": if (int.TryParse(value, out int sure)) s.Sureness = Math.Clamp(sure, 0, 2); break;
+                    case "accents_only": s.AccentsOnly = flag; break;
+                    case "fixes_total": if (long.TryParse(value, out long fixes)) s.FixesTotal = Math.Max(0, fixes); break;
                     case "off_in":
                         foreach (string app in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) s.OffIn.Add(app);
                         break;
@@ -58,7 +66,8 @@ internal sealed class Settings
             static string B(bool b) => b ? "1" : "0";
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
-                $"hotkey={B(Hotkey)}\nwelcomed={B(Welcomed)}\noff_in={string.Join(",", OffIn)}\n");
+                $"hotkey={B(Hotkey)}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nfixes_total={FixesTotal}\n" +
+                $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }
     }

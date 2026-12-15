@@ -1,44 +1,270 @@
+using System.Globalization;
+
 namespace GreekAIFlow.App;
 
-/// <summary>Menu and message texts, in Greek when Windows is in Greek, otherwise in English.</summary>
+/// <summary>Everything the app says, in Greek when Windows is in Greek, otherwise in English.</summary>
 internal static class Texts
 {
     public static readonly bool Greek = (Win32.GetUserDefaultUILanguage() & 0x3FF) == 0x08;
+    public static readonly CultureInfo Culture = CultureInfo.GetCultureInfo(Greek ? "el-GR" : "en-US");
+
+    private static string T(string en, string el) => Greek ? el : en;
 
     public static string Name => "Greek AI Flow";
-    public static string TipOn => Greek ? "Greek AI Flow: ενεργό" : "Greek AI Flow: on";
-    public static string TipOff => Greek ? "Greek AI Flow: σε παύση" : "Greek AI Flow: paused";
-    public static string TipOffHere(string app) => Greek ? $"Greek AI Flow: κλειστό στο {app}" : $"Greek AI Flow: off in {app}";
-    public static string TurnOff => Greek ? "Παύση" : "Pause";
-    public static string TurnOn => Greek ? "Ενεργοποίηση" : "Turn on";
+
+    // ------------------------------------------------------------------ tray
+
+    public static string TipOn => T("Greek AI Flow: on", "Greek AI Flow: ενεργό");
+    public static string TipOff => T("Greek AI Flow: paused", "Greek AI Flow: σε παύση");
+    public static string TipOffHere(string app) => T($"Greek AI Flow: off in {app}", $"Greek AI Flow: κλειστό στο {app}");
+    public static string OpenWindow => T("Open Greek AI Flow", "Άνοιγμα του Greek AI Flow");
+    public static string TurnOff => T("Pause", "Παύση");
+    public static string TurnOn => T("Turn on", "Ενεργοποίηση");
     public static string WithHotkey(string text) => text + "\tCtrl+Alt+G";
-    public static string OffIn(string app) => Greek ? $"Κλειστό στο {app}" : $"Keep off in {app}";
-    public static string Spelling => Greek ? "Διόρθωση ορθογραφίας και τόνων" : "Fix Greek spelling and accents";
-    public static string SwitchKeyboard => Greek ? "Αλλαγή πληκτρολογίου μετά τη διόρθωση" : "Switch the keyboard after a fix";
-    public static string DoubleShift => Greek ? "Δύο φορές Shift: αλλάζει τη γλώσσα της λέξης" : "Shift twice: swap the last word's language";
-    public static string Hotkey => Greek ? "Συντόμευση Ctrl+Alt+G για παύση" : "Ctrl+Alt+G pauses and resumes";
-    public static string Startup => Greek ? "Εκκίνηση με τα Windows" : "Start with Windows";
-    public static string Options => Greek ? "Επιλογές" : "Options";
-    public static string KeptWords => Greek ? "Λέξεις που δεν αλλάζουν…" : "Words left alone…";
-    public static string About => Greek ? "Σχετικά…" : "About…";
-    public static string Exit => Greek ? "Έξοδος" : "Exit";
+    public static string OffIn(string app) => T($"Keep off in {app}", $"Κλειστό στο {app}");
+    public static string Options => T("Options", "Επιλογές");
+    public static string KeptWords => T("Words left alone…", "Λέξεις που δεν αλλάζουν…");
+    public static string Exit => T("Exit", "Έξοδος");
 
-    public static string WelcomeTitle => Greek ? "Το Greek AI Flow τρέχει" : "Greek AI Flow is running";
-    public static string Welcome => Greek
-        ? "Γράψτε κανονικά: λέξεις στη λάθος γλώσσα διορθώνονται μόλις τελειώσουν. Κλικ στο α για παύση, δεξί κλικ για επιλογές."
-        : "Just type: words in the wrong keyboard language are fixed as soon as they end. Click the α to pause, right-click for options.";
-    public static string NoGreekTitle => Greek ? "Δεν βρέθηκε ελληνικό πληκτρολόγιο" : "No Greek keyboard found";
-    public static string NoGreek => Greek
-        ? "Προσθέστε τα Ελληνικά στις Ρυθμίσεις › Ώρα και γλώσσα › Γλώσσα, για να αλλάζει μόνο του το πληκτρολόγιο."
-        : "Add Greek in Settings › Time & language › Language, so the keyboard can switch by itself.";
-    public static string Paused => Greek ? "Σε παύση. Ctrl+Alt+G ή κλικ στο α για συνέχεια." : "Paused. Ctrl+Alt+G or click the α to resume.";
-    public static string Resumed => Greek ? "Ενεργό ξανά." : "On again.";
+    public static string NoGreekTitle => T("No Greek keyboard found", "Δεν βρέθηκε ελληνικό πληκτρολόγιο");
+    public static string NoGreek => T(
+        "Add Greek in Settings › Time & language › Language, so the keyboard can switch by itself.",
+        "Προσθέστε τα Ελληνικά στις Ρυθμίσεις › Ώρα και γλώσσα › Γλώσσα, για να αλλάζει μόνο του το πληκτρολόγιο.");
+    public static string ModelError(string reason) => T($"Could not load the model.\n\n{reason}", $"Δεν φορτώθηκε το μοντέλο.\n\n{reason}");
+    public static string HookError => T(
+        "Windows did not let Greek AI Flow watch the keyboard.",
+        "Τα Windows δεν επέτρεψαν στο Greek AI Flow να βλέπει το πληκτρολόγιο.");
 
-    public static string AboutText(string version) => Greek
-        ? $"Greek AI Flow {version}\n\nΔιορθώνει ό,τι γράφετε στη λάθος γλώσσα πληκτρολογίου, και προαιρετικά την ορθογραφία, με ένα μικρό μοντέλο τεχνητής νοημοσύνης που τρέχει στον υπολογιστή σας. Χωρίς internet.\n\nhttps://github.com/Joji228/GreekAIFlow"
-        : $"Greek AI Flow {version}\n\nFixes what you type in the wrong keyboard language, and optionally Greek spelling, with a tiny AI model that runs on your own computer. No internet needed.\n\nhttps://github.com/Joji228/GreekAIFlow";
-    public static string ModelError(string reason) => Greek ? $"Δεν φορτώθηκε το μοντέλο.\n\n{reason}" : $"Could not load the model.\n\n{reason}";
-    public static string HookError => Greek
-        ? "Τα Windows δεν επέτρεψαν στο Greek AI Flow να βλέπει το πληκτρολόγιο."
-        : "Windows did not let Greek AI Flow watch the keyboard.";
+    // ------------------------------------------------------------------ window: side bar
+
+    public static string[] Pages => Greek
+        ? ["Αρχική", "Πληκτρολόγηση", "Ορθογραφία", "Εξαιρέσεις", "Το μοντέλο", "Σχετικά"]
+        : ["Home", "Typing", "Spelling", "Exceptions", "The model", "About"];
+    public static string StatusOn => T("On", "Ενεργό");
+    public static string StatusPaused => T("Paused", "Σε παύση");
+    public static string StatusHint => T("Click or Ctrl+Alt+G", "Κλικ ή Ctrl+Alt+G");
+    public static string StatusHintNoKey => T("Click to switch", "Κλικ για αλλαγή");
+    public static string Soon => T("In a later version", "Σε επόμενη έκδοση");
+
+    // ------------------------------------------------------------------ αʹ home
+
+    public static string HomeOn => T("Type as usual.", "Γράψτε κανονικά.");
+    public static string HomePaused => T("Taking a break.", "Σε παύση.");
+    public static string HomeSub => T(
+        "Words typed in the wrong keyboard language are fixed as soon as they end.",
+        "Λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου διορθώνονται μόλις τελειώσουν.");
+    public static string MainOn => T("Fixing as you type", "Διορθώνει καθώς γράφετε");
+    public static string MainPaused => T("Paused: nothing is changed", "Σε παύση: δεν αλλάζει τίποτα");
+    public static string MainHint => T("Ctrl+Alt+G, or a click on the ρ by the clock, pauses it.", "Το Ctrl+Alt+G, ή ένα κλικ στο ρ δίπλα στο ρολόι, το σταματά.");
+    public static string MainHintNoKey => T("A click on the ρ by the clock pauses it.", "Ένα κλικ στο ρ δίπλα στο ρολόι το σταματά.");
+    public static string KeptOffIn(string app) => T($"Kept off in {app}, the app you are typing in.", $"Κλειστό στο {app}, όπου γράφετε τώρα.");
+    public static string TileFixed => T("Words fixed", "Διορθώσεις");
+    public static string TileFixedSub(long n) => T($"{n.ToString("#,0", Culture)} this session", $"{n.ToString("#,0", Culture)} σε αυτή τη συνεδρία");
+    public static string TileSpeed => T("Speed", "Ταχύτητα");
+    public static string TileSpeedSub => T("per key, on your CPU", "ανά πλήκτρο, τοπικά");
+    public static string TileModel => T("Model", "Μοντέλο");
+    public static string TileModelSub => T("parameters, offline", "παράμετροι, χωρίς internet");
+    public static string Millions(long n) => (n / 1e6).ToString("0.0", Culture) + (Greek ? " εκ." : "M");
+    public static string TryTitle => T("Try it", "Δοκιμάστε το");
+    public static string TryHint => T(
+        "With the English keyboard on, type “ua se p;arv thl;efvno” and it turns into Greek. With the Greek one, “hello” stays English.",
+        "Με το αγγλικό πληκτρολόγιο, γράψτε «ua se p;arv thl;efvno» και γίνεται ελληνικά. Με το ελληνικό, το «hello» μένει αγγλικό.");
+    public static string TryCue => T("Type here…", "Γράψτε εδώ…");
+    public static string TrayTips => T(
+        "In the tray: click the ρ to pause · double-click for this window · right-click for the menu.",
+        "Στη γραμμή εργασιών: κλικ στο ρ για παύση · διπλό κλικ για αυτό το παράθυρο · δεξί κλικ για το μενού.");
+
+    // ------------------------------------------------------------------ βʹ typing
+
+    public static string TypingTitle => T("Typing", "Πληκτρολόγηση");
+    public static string TypingSub => T("How the keyboard fixes behave.", "Πώς δουλεύουν οι διορθώσεις πληκτρολογίου.");
+    public static string SwitchKeyboard => T("Switch the keyboard after a fix", "Αλλαγή πληκτρολογίου μετά τη διόρθωση");
+    public static string SwitchKeyboardDesc => T("The next words then come out right without a fix.", "Έτσι οι επόμενες λέξεις βγαίνουν σωστές χωρίς διόρθωση.");
+    public static string DoubleShift => T("Shift twice swaps the last word", "Δύο φορές Shift αλλάζει την τελευταία λέξη");
+    public static string DoubleShiftDesc => T("Retypes the word you just wrote in the other language.", "Ξαναγράφει την τελευταία λέξη στην άλλη γλώσσα.");
+    public static string Hotkey => T("Ctrl+Alt+G pauses and resumes", "Το Ctrl+Alt+G κάνει παύση και συνέχεια");
+    public static string HotkeyDesc => T("Works from any app.", "Λειτουργεί από κάθε εφαρμογή.");
+    public static string Startup => T("Start with Windows", "Εκκίνηση με τα Windows");
+    public static string StartupDesc => T("Runs in the tray when you sign in.", "Ανοίγει στη γραμμή εργασιών όταν συνδέεστε.");
+    public static string Sureness => T("How sure before fixing", "Πόσο σίγουρο πριν διορθώσει");
+    public static string[] SurenessOptions => Greek ? ["Προσεκτικό", "Ισορροπημένο", "Τολμηρό"] : ["Careful", "Balanced", "Eager"];
+    public static string[] SurenessDesc => Greek
+        ?
+        [
+            "Αλλάζει μια λέξη μόνο όταν είναι πολύ σίγουρο. Στις δοκιμές δεν άγγιξε καμία σωστή ελληνική πρόταση, αλλά άφησε πιο συχνά μικρές ή ανάμεικτες λέξεις όπως γράφτηκαν.",
+            "Η προεπιλογή, ρυθμισμένη στις δοκιμές: 99,6% των λάθος γραμμένων προτάσεων διορθώνονται και 99,8% των σωστών μένουν όπως είναι.",
+            "Διορθώνει περισσότερες μικρές λέξεις και κείμενο που ανακατεύει ελληνικά με αγγλικά, αλλά αλλάζει λίγο πιο συχνά σωστά αγγλικά.",
+        ]
+        :
+        [
+            "Changes a word only when very sure. In tests it never touched a correct Greek sentence, but left more short or mixed words as typed.",
+            "The default, tuned on tests: 99.6% of mistyped sentences are fixed and 99.8% of correct ones stay as they are.",
+            "Fixes more short words and text that mixes Greek with English, but changes correct English a little more often.",
+        ];
+    public static string UndoTip => T(
+        "Changed your mind? Press Backspace twice right after a fix: your typing comes back, and that word is left alone from then on.",
+        "Δεν το θέλατε; Πατήστε Backspace δύο φορές αμέσως μετά τη διόρθωση: επιστρέφει αυτό που γράψατε, και η λέξη δεν θα αλλάξει ξανά.");
+
+    // ------------------------------------------------------------------ γʹ spelling
+
+    public static string SpellTitle => T("Greek spelling", "Ελληνική ορθογραφία");
+    public static string SpellSub => T("Optional: missing accents and common misspellings, fixed from the sentence around them.",
+        "Προαιρετικά: τόνοι που λείπουν και συχνά ορθογραφικά λάθη, διορθωμένα από την πρόταση γύρω τους.");
+    public static string Spelling => T("Fix Greek spelling and accents", "Διόρθωση ορθογραφίας και τόνων");
+    public static string SpellingDesc => T("Each Greek word is checked once the next one is typed, or after a short pause.",
+        "Κάθε ελληνική λέξη ελέγχεται μόλις γραφτεί η επόμενη ή μετά από μια μικρή παύση.");
+    public static string SpellingShort => T("Missing accents and common misspellings in Greek.", "Τόνοι που λείπουν και συχνά ορθογραφικά λάθη.");
+    public static string SpellWhat => T("What to fix", "Τι διορθώνει");
+    public static string[] SpellModes => Greek ? ["Μόνο τόνους", "Τόνους και ορθογραφία"] : ["Accents only", "Accents and spelling"];
+    public static string[] SpellModeDesc => Greek
+        ?
+        [
+            "Βάζει τόνους που λείπουν και διορθώνει τόνους σε λάθος συλλαβή· τα γράμματα δεν αλλάζουν. Το πιο προσεκτικό: στις δοκιμές άφησε όπως ήταν το 98,7% των σωστών προτάσεων.",
+            "Επίσης γράμματα που ακούγονται ίδια: ι, η, υ, ει, οι · ο και ω · ε και αι. Στις δοκιμές διόρθωσε 63% των προτάσεων με λάθη, έναντι 28% μόνο με τόνους.",
+        ]
+        :
+        [
+            "Adds missing accents and moves misplaced ones; letters never change. The most careful: in tests it left 98.7% of correct sentences as they were.",
+            "Also letters that sound the same: ι, η, υ, ει, οι · ο and ω · ε and αι. In tests it fixed 63% of misspelled sentences, against 28% with accents only.",
+        ];
+    public static string Examples => T("Examples", "Παραδείγματα");
+    /// <summary>Checked with the engine: each is fixed in a short sentence.</summary>
+    public static (string Typed, string Fixed, string Kind, bool LettersOnly)[] SpellExamples =>
+    [
+        ("ειναι", "είναι", T("accent", "τόνος"), false),
+        ("ομορφη", "όμορφη", T("accent", "τόνος"), false),
+        ("πεδιά", "παιδιά", "ε → αι", true),
+        ("σπήτι", "σπίτι", "η → ι", true),
+        ("ευχαριστο", "ευχαριστώ", T("ο → ω, accent", "ο → ω, τόνος"), true),
+    ];
+    public static string SpellNote => T(
+        "A word starting with a capital in mid-sentence is taken for a name, so it needs more evidence before it changes.",
+        "Μια λέξη με κεφαλαίο στη μέση της πρότασης θεωρείται όνομα, οπότε θέλει περισσότερα στοιχεία για να αλλάξει.");
+
+    // ------------------------------------------------------------------ δʹ exceptions
+
+    public static string ExTitle => T("Exceptions", "Εξαιρέσεις");
+    public static string ExSub => T("Where it stays off, and words it never changes.", "Πού μένει κλειστό, και λέξεις που δεν αλλάζει ποτέ.");
+    public static string AppsOff => T("Apps where it stays off", "Εφαρμογές όπου μένει κλειστό");
+    public static string NoAppsOff => T(
+        "None yet. To add one, right-click the ρ while typing in it and choose “Keep off in …”, or pick one below.",
+        "Καμία ακόμη. Για να προσθέσετε μία, κάντε δεξί κλικ στο ρ ενώ γράφετε σε αυτήν και επιλέξτε «Κλειστό στο …», ή διαλέξτε παρακάτω.");
+    public static string TurnBackOn => T("Turn back on", "Ενεργοποίηση");
+    public static string RecentApps => T("Recently used:", "Πρόσφατες:");
+    public static string AndMore(int n) => T($"and {n} more", $"και {n} ακόμη");
+    public static string KeptWordsTitle => T("Words left alone", "Λέξεις που δεν αλλάζουν");
+    public static string WordCount(int n) => n switch
+    {
+        0 => T("No words yet", "Καμία λέξη ακόμη"),
+        1 => T("1 word", "1 λέξη"),
+        _ => T($"{n} words", $"{n} λέξεις"),
+    };
+    public static string KeptWordsDesc => T(
+        "Undoing a fix (Backspace twice) adds the word here. You can also add words yourself, one per line.",
+        "Όταν αναιρείτε μια διόρθωση (δύο φορές Backspace), η λέξη μπαίνει εδώ. Μπορείτε να προσθέσετε και δικές σας, μία ανά γραμμή.");
+    public static string EditList => T("Edit the list", "Επεξεργασία λίστας");
+    public static string OpenFolder => T("Open folder", "Άνοιγμα φακέλου");
+
+    // ------------------------------------------------------------------ εʹ model
+
+    public static string ModelTitle => T("The model", "Το μοντέλο");
+    public static string ModelSub => T("A tiny AI model that runs on this PC. Nothing you type leaves your computer.",
+        "Ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης που τρέχει σε αυτόν τον υπολογιστή. Τίποτα από όσα γράφετε δεν φεύγει από αυτόν.");
+    public static string FactKind => T("Kind", "Είδος");
+    public static string FactKindValue => T("Character-level GRU", "GRU σε επίπεδο χαρακτήρα");
+    public static string FactSize => T("Size", "Μέγεθος");
+    public static string ParametersLong(long n) => T($"{n / 1e6:0.00} million parameters", $"{(n / 1e6).ToString("0.00", Culture)} εκατ. παράμετροι");
+    public static string FactLayers => T("Layers", "Επίπεδα");
+    public static string FactAlphabet => T("Alphabet", "Αλφάβητο");
+    public static string Characters(int n) => T($"{n} characters, Greek and English", $"{n} χαρακτήρες, ελληνικοί και αγγλικοί");
+    public static string FactLoaded => T("Loaded", "Φόρτωση");
+    public static string LoadedValue(bool fromFile, long ms) => fromFile
+        ? T($"from gru384.gafm, {ms} ms", $"από το gru384.gafm, {ms} ms")
+        : T($"built in, {ms} ms", $"ενσωματωμένο, {ms} ms");
+    public static string FactSpeed => T("Speed", "Ταχύτητα");
+    public static string PerKey => T("per key", "ανά πλήκτρο");
+    public static string NotYet => T("type something first", "γράψτε κάτι πρώτα");
+    public static string HowItWorks => T("How it decides", "Πώς αποφασίζει");
+    public static string[] Steps => Greek
+        ?
+        [
+            "Γράφετε μια λέξη με όποιο πληκτρολόγιο είναι ενεργό.",
+            "Το μοντέλο διαβάζει τα πλήκτρα και με τους δύο τρόπους, ελληνικά και αγγλικά, μαζί με ό,τι γράψατε πριν.",
+            "Αν μια ανάγνωση κερδίζει καθαρά, η λέξη ξαναγράφεται και αλλάζει το πληκτρολόγιο.",
+        ]
+        :
+        [
+            "You type a word with whichever keyboard is on.",
+            "The model reads the keys both ways, as Greek and as English, along with what you typed before.",
+            "If one reading clearly wins, the word is retyped and the keyboard switches.",
+        ];
+    public static string InTests => T("In tests (2,000 sentences each)", "Στις δοκιμές (2.000 προτάσεις η καθεμία)");
+    public static (string Label, double Value)[] TestBars =>
+    [
+        (T("Greek typed on the English keyboard, fixed", "Ελληνικά στο αγγλικό πληκτρολόγιο, διορθώθηκαν"), 99.6),
+        (T("English typed on the Greek keyboard, fixed", "Αγγλικά στο ελληνικό πληκτρολόγιο, διορθώθηκαν"), 99.2),
+        (T("Correct Greek left alone", "Σωστά ελληνικά, έμειναν ίδια"), 99.85),
+        (T("Spelling mistakes fixed (spelling on)", "Ορθογραφικά λάθη, διορθώθηκαν"), 63.2),
+    ];
+
+    // ------------------------------------------------------------------ στʹ about
+
+    public static string VersionLine(string v) => T($"Version {v} · Windows 10 and 11", $"Έκδοση {v} · Windows 10 και 11");
+    public static string Tagline => T("Type in Greek or English. The keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά. Το πληκτρολόγιο ακολουθεί.");
+    public static string TaglineShort => T("Type in Greek or English.\nThe keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά.\nΤο πληκτρολόγιο ακολουθεί.");
+    public static string GitHubPage => T("GitHub page", "Σελίδα στο GitHub");
+    public static string Updates => T("Check for updates", "Έλεγχος για ενημερώσεις");
+    public static string Report => T("Report a problem", "Αναφορά προβλήματος");
+    public static string MadeBy => T("Made by", "Δημιουργός");
+    public static string InspiredBy => T("Inspired by", "Έμπνευση");
+    public static string InspiredValue => T("GreekReFlow, and GreekFlow by Efstathios Tsasakos", "GreekReFlow, και GreekFlow του Efstathios Tsasakos");
+    public static string TheMark => T("The ρ", "Το ρ");
+    public static string TheMarkValue => T("stands for ροή, flow. Colours of red-figure pottery.", "από τη λέξη ροή. Χρώματα ερυθρόμορφων αγγείων.");
+    public static string YourSettings => T("Your settings", "Οι ρυθμίσεις σας");
+
+    // ------------------------------------------------------------------ welcome
+
+    public static string[] WelcomeSteps => Greek ? ["Καλώς ήρθατε", "Πληκτρολόγια", "Επιλογές", "Δοκιμή"] : ["Welcome", "Keyboards", "Choices", "Try it"];
+    public static string WelcomeTitle => T("Welcome to Greek AI Flow", "Καλώς ήρθατε στο Greek AI Flow");
+    public static string WelcomeBody => T(
+        "It fixes words typed in the wrong keyboard language as you type, with a tiny AI model that runs on your PC.",
+        "Διορθώνει λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου καθώς γράφετε, με ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης που τρέχει στον υπολογιστή σας.");
+    public static (string Title, string Desc)[] WelcomePoints =>
+    [
+        (T("Wrong keyboard? Keep typing.", "Λάθος πληκτρολόγιο; Συνεχίστε να γράφετε."),
+         T("ηελλο becomes hello and kalhm;era becomes καλημέρα, as soon as the word ends.", "Το ηελλο γίνεται hello και το kalhm;era γίνεται καλημέρα, μόλις τελειώσει η λέξη.")),
+        (T("Greek spelling, if you want it.", "Ελληνική ορθογραφία, αν τη θέλετε."),
+         T("Missing accents and common misspellings, fixed from the sentence around them.", "Τόνοι που λείπουν και συχνά λάθη, διορθωμένα από την πρόταση γύρω τους.")),
+        (T("Private by design.", "Ιδιωτικό από τη φύση του."),
+         T("Everything runs on this PC. Nothing you type is sent anywhere.", "Όλα τρέχουν σε αυτόν τον υπολογιστή. Τίποτα από όσα γράφετε δεν στέλνεται πουθενά.")),
+    ];
+    public static string KeyboardsTitle => T("Your keyboards", "Τα πληκτρολόγιά σας");
+    public static string KeyboardsBody => T(
+        "Greek AI Flow switches between your Greek and English keyboards, so both need to be added in Windows.",
+        "Το Greek AI Flow αλλάζει ανάμεσα στο ελληνικό και το αγγλικό πληκτρολόγιο, οπότε πρέπει να υπάρχουν και τα δύο στα Windows.");
+    public static string GreekKeyboard => T("Greek", "Ελληνικό");
+    public static string EnglishKeyboard => T("English", "Αγγλικό");
+    public static string Found => T("Found", "Βρέθηκε");
+    public static string Missing => T("Not added yet", "Δεν έχει προστεθεί");
+    public static string KeyboardsOk => T("All set: both keyboards are there.", "Όλα έτοιμα: υπάρχουν και τα δύο πληκτρολόγια.");
+    public static string KeyboardsFix => T(
+        "Add it in Settings › Time & language › Language & region, then check again.",
+        "Προσθέστε το στις Ρυθμίσεις › Ώρα και γλώσσα › Γλώσσα και περιοχή και ελέγξτε ξανά.");
+    public static string OpenLanguageSettings => T("Open language settings", "Ρυθμίσεις γλώσσας");
+    public static string CheckAgain => T("Check again", "Έλεγχος ξανά");
+    public static string ChoicesTitle => T("A few choices", "Λίγες επιλογές");
+    public static string ChoicesBody => T("You can change these any time: double-click the ρ by the clock.",
+        "Μπορείτε να τις αλλάξετε όποτε θέλετε: διπλό κλικ στο ρ δίπλα στο ρολόι.");
+    public static string FindItTitle => T("Where to find it", "Πού θα το βρείτε");
+    public static (string What, string Does)[] TrayActions =>
+    [
+        (T("Click the ρ", "Κλικ στο ρ"), T("pause or resume", "παύση ή συνέχεια")),
+        (T("Double-click", "Διπλό κλικ"), T("this window", "αυτό το παράθυρο")),
+        (T("Right-click", "Δεξί κλικ"), T("the menu", "το μενού")),
+        ("Ctrl+Alt+G", T("pause or resume, from anywhere", "παύση ή συνέχεια, από παντού")),
+    ];
+    public static string Back => T("Back", "Πίσω");
+    public static string Next => T("Next", "Επόμενο");
+    public static string Finish => T("Start typing", "Ξεκινήστε");
+    public static string StepOf(int a, int b) => T($"{a} of {b}", $"{a} από {b}");
 }

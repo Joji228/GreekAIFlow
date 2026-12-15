@@ -1,0 +1,534 @@
+using System.Runtime.InteropServices;
+using static GreekAIFlow.App.Gdip;
+
+namespace GreekAIFlow.App;
+
+internal enum Page { Home, Typing, Spelling, Exceptions, Model, About }
+
+/// <summary>Colours of the window: red-figure pottery, clay on black glaze.</summary>
+internal static class Pal
+{
+    public const uint Side = 0xFF181411, Bg = 0xFF211C18, Card = 0xFF2A231F, CardHover = 0xFF322A25, Field = 0xFF181411,
+        Line = 0xFF3A312B, Cream = 0xFFF4E9DA, Text2 = 0xFFC4B8AD, Stone = 0xFF8A817C, Clay = 0xFFE2703A, ClayHi = 0xFFEE8653,
+        ClayLow = 0xFFC75E2C, Ink = 0xFF1F1A17, Ochre = 0xFFD9A441, OffTrack = 0xFF4A403A, KnobOff = 0xFFB5AAA0, Close = 0xFFC4452B;
+
+    public static uint Mix(uint a, uint b, float t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        uint C(int shift) => (uint)MathF.Round(((a >> shift) & 0xFF) * (1 - t) + ((b >> shift) & 0xFF) * t) << shift;
+        return C(24) | C(16) | C(8) | C(0);
+    }
+
+    /// <summary>0xAARRGGBB to a GDI COLORREF (0x00BBGGRR).</summary>
+    public static uint Ref(uint argb) => ((argb & 0xFF) << 16) | (argb & 0xFF00) | ((argb >> 16) & 0xFF);
+}
+
+/// <summary>
+/// The app's window: settings, information about the model, and the first-run welcome. Drawn by the app itself
+/// (one GDI+ pass per frame, no UI framework); clickable parts are recorded while drawing and hit-tested after.
+/// </summary>
+internal static unsafe partial class Ui
+{
+    public const float W = 840, H = 580, Side = 216;
+    private const string ClassName = "GreekAIFlow.Window";
+    private const nuint AnimTimer = 7;
+    private const int EditId = 100;
+
+    public static nint Handle { get; private set; }
+    public static nint Edit { get; private set; }
+    private static nint _editFont, _editBrush;
+    private static float _scale = 1;
+    private static bool _registered;
+
+    private static Page _page;
+    private static bool _onboarding;
+    private static int _step;
+
+    private readonly record struct Hot(string Id, RectF R, Action Click, bool Focusable);
+    private static readonly List<Hot> Hots = new();
+    private static string? _hover, _pressed, _focus;
+    private static bool _focusVisible, _tracking, _animating;
+    private static readonly Dictionary<string, float> Anims = new();
+    private static readonly Dictionary<(int, int), (nint Image, nint Memory)> Marks = new();
+    private static RectF? _editAt;
+
+    /// <summary>Opens the window (or brings it forward) on a page, or on the welcome steps.</summary>
+    public static void Open(Page page, bool onboarding = false)
+    {
+        _page = page;
+        _onboarding = onboarding;
+        if (onboarding) _step = 0;
+        if (Handle != 0)
+        {
+            if (Win32.IsIconic(Handle)) Win32.ShowWindow(Handle, Win32.SW_RESTORE);
+            Win32.SetForegroundWindow(Handle);
+            Refresh();
+            return;
+        }
+        Create();
+    }
+
+    /// <summary>Redraws the window, if open, after something changed elsewhere (the tray, the hotkey).</summary>
+    public static void Refresh()
+    {
+        if (Handle != 0) Win32.InvalidateRect(Handle, null, false);
+    }
+
+    public static bool TypingHere => Handle != 0 && Edit != 0 && Win32.GetFocus() == Edit;
+
+    private static void Create()
+    {
+        nint instance = Win32.GetModuleHandle(null);
+        if (!_registered)
+        {
+            fixed (char* name = ClassName)
+            {
+                var wc = new Win32.WNDCLASSEXW
+                {
+                    cbSize = (uint)sizeof(Win32.WNDCLASSEXW),
+                    style = Win32.CS_DROPSHADOW,
+                    lpfnWndProc = (nint)(delegate* unmanaged<nint, uint, nint, nint, nint>)&WindowProc,
+                    hInstance = instance,
+                    lpszClassName = name,
+                };
+                _registered = Win32.RegisterClassEx(&wc) != 0;
+            }
+        }
+        Win32.POINT cursor;
+        Win32.GetCursorPos(&cursor);
+        var info = new Win32.MONITORINFO { cbSize = (uint)sizeof(Win32.MONITORINFO) };
+        Win32.GetMonitorInfo(Win32.MonitorFromPoint(cursor, 2), &info);
+        var work = info.rcWork;
+
+        Handle = Win32.CreateWindowEx(Win32.WS_EX_APPWINDOW, ClassName, Texts.Name,
+            Win32.WS_POPUP | Win32.WS_SYSMENU | Win32.WS_MINIMIZEBOX | Win32.WS_CLIPCHILDREN,
+            work.left, work.top, 100, 100, 0, 0, instance, 0);
+        if (Handle == 0) { App.Log(new InvalidOperationException("CreateWindowEx (window) failed")); return; }
+        _scale = Math.Max(1, Win32.GetDpiForWindow(Handle) / 96f);
+        int w = (int)(W * _scale), h = (int)(H * _scale);
+        Win32.SetWindowPos(Handle, 0, work.left + (work.right - work.left - w) / 2, work.top + (work.bottom - work.top - h) / 2, w, h,
+            Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
+
+        int dark = 1, round = 2;
+        uint border = Pal.Ref(Pal.Line);
+        Win32.DwmSetWindowAttribute(Handle, 20, &dark, 4);     // dark title bar parts (Windows 10 1809+)
+        Win32.DwmSetWindowAttribute(Handle, 33, &round, 4);    // rounded corners (Windows 11)
+        Win32.DwmSetWindowAttribute(Handle, 34, &border, 4);   // border colour (Windows 11)
+        SetIcons();
+
+        Edit = Win32.CreateWindowEx(0, "EDIT", "", Win32.WS_CHILD | Win32.WS_TABSTOP | Win32.ES_AUTOHSCROLL, 0, 0, 10, 10, Handle, EditId, instance, 0);
+        _editBrush = Win32.CreateSolidBrush(Pal.Ref(Pal.Field));
+        SetEditFont();
+        fixed (char* cue = Texts.TryCue) Win32.SendMessage(Edit, Win32.EM_SETCUEBANNER, 1, (nint)cue);
+
+        Win32.ShowWindow(Handle, Win32.SW_SHOW);
+        Win32.SetForegroundWindow(Handle);
+    }
+
+    private static void SetIcons()
+    {
+        nint big = IconArt.Make((int)(32 * _scale), IconArt.On), small = IconArt.Make((int)(16 * _scale), IconArt.On);
+        Win32.SendMessage(Handle, Win32.WM_SETICON, 1, big);
+        Win32.SendMessage(Handle, Win32.WM_SETICON, 0, small);
+    }
+
+    private static void SetEditFont()
+    {
+        if (_editFont != 0) Win32.DeleteObject(_editFont);
+        _editFont = Win32.CreateFont(-(int)MathF.Round(15 * _scale), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+        Win32.SendMessage(Edit, Win32.WM_SETFONT, _editFont, 1);
+    }
+
+    private static void Destroyed()
+    {
+        if (_editFont != 0) Win32.DeleteObject(_editFont);
+        if (_editBrush != 0) Win32.DeleteObject(_editBrush);
+        foreach (var (image, memory) in Marks.Values) { GdipDisposeImage(image); NativeMemory.Free((void*)memory); }
+        Marks.Clear();
+        Anims.Clear();
+        Hots.Clear();
+        _editFont = _editBrush = 0;
+        Handle = Edit = 0;
+        _hover = _pressed = _focus = null;
+        _tracking = false;
+        if (_onboarding) App.FinishWelcome();
+        _onboarding = false;
+    }
+
+    public static void Close()
+    {
+        if (Handle != 0) Win32.DestroyWindow(Handle);
+    }
+
+    // ------------------------------------------------------------------ messages
+
+    [UnmanagedCallersOnly]
+    private static nint WindowProc(nint hwnd, uint msg, nint wParam, nint lParam)
+    {
+        try
+        {
+            switch (msg)
+            {
+                case Win32.WM_PAINT: Paint(hwnd); return 0;
+                case Win32.WM_ERASEBKGND: return 1;
+                case Win32.WM_TIMER when wParam == (nint)AnimTimer:
+                    Win32.KillTimer(hwnd, AnimTimer);
+                    Refresh();
+                    return 0;
+                case Win32.WM_NCHITTEST:
+                {
+                    var (x, y) = ScreenToDip(hwnd, lParam);
+                    if (Hit(x, y) != null) return Win32.HTCLIENT;
+                    bool drag = y < 48 || (_onboarding ? x < 300 : x < Side && y < 110);
+                    return drag ? Win32.HTCAPTION : Win32.HTCLIENT;
+                }
+                case Win32.WM_SETCURSOR when wParam == hwnd && (lParam & 0xFFFF) == Win32.HTCLIENT:
+                    Win32.SetCursor(Win32.LoadCursor(0, _hover != null ? Win32.IDC_HAND : Win32.IDC_ARROW));
+                    return 1;
+                case Win32.WM_MOUSEMOVE:
+                {
+                    if (!_tracking)
+                    {
+                        var t = new Win32.TRACKMOUSEEVENT { cbSize = (uint)sizeof(Win32.TRACKMOUSEEVENT), dwFlags = Win32.TME_LEAVE, hwndTrack = hwnd };
+                        _tracking = Win32.TrackMouseEvent(&t);
+                    }
+                    var (x, y) = Dip(lParam);
+                    string? hover = Hit(x, y)?.Id;
+                    if (hover != _hover) { _hover = hover; Refresh(); }
+                    return 0;
+                }
+                case Win32.WM_MOUSELEAVE:
+                    _tracking = false;
+                    if (_hover != null) { _hover = null; Refresh(); }
+                    return 0;
+                case (uint)Win32.WM_LBUTTONDOWN:
+                {
+                    var (x, y) = Dip(lParam);
+                    _pressed = Hit(x, y)?.Id;
+                    _focusVisible = false;
+                    if (Win32.GetFocus() != hwnd) Win32.SetFocus(hwnd);
+                    if (_pressed != null) Win32.SetCapture(hwnd);
+                    Refresh();
+                    return 0;
+                }
+                case Win32.WM_LBUTTONUP:
+                {
+                    Win32.ReleaseCapture();
+                    var (x, y) = Dip(lParam);
+                    Hot? hit = Hit(x, y);
+                    string? pressed = _pressed;
+                    _pressed = null;
+                    if (hit != null && hit.Value.Id == pressed) { _focus = hit.Value.Focusable ? hit.Value.Id : _focus; hit.Value.Click(); }
+                    Refresh();
+                    return 0;
+                }
+                case (uint)Win32.WM_KEYDOWN:
+                    if (Key((int)wParam)) return 0;
+                    break;
+                case Win32.WM_CHAR:
+                    return 0;   // no beeps for Enter, Space and letters
+                case Win32.WM_ACTIVATE:
+                    if ((wParam & 0xFFFF) != 0) App.WindowActivated();
+                    Refresh();
+                    break;
+                case Win32.WM_CTLCOLOREDIT:
+                    Win32.SetTextColor(wParam, Pal.Ref(Pal.Cream));
+                    Win32.SetBkColor(wParam, Pal.Ref(Pal.Field));
+                    return _editBrush;
+                case Win32.WM_DPICHANGED:
+                {
+                    _scale = Math.Max(1, ((wParam >> 16) & 0xFFFF) / 96f);
+                    var r = (Win32.RECT*)lParam;
+                    Win32.SetWindowPos(hwnd, 0, r->left, r->top, r->right - r->left, r->bottom - r->top, Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
+                    foreach (var (image, memory) in Marks.Values) { GdipDisposeImage(image); NativeMemory.Free((void*)memory); }
+                    Marks.Clear();
+                    SetEditFont();
+                    SetIcons();
+                    Refresh();
+                    return 0;
+                }
+                case Win32.WM_DESTROY:
+                    Destroyed();
+                    return 0;
+            }
+        }
+        catch (Exception e) { App.Log(e); }
+        return Win32.DefWindowProc(hwnd, msg, wParam, lParam);
+    }
+
+    private static (float X, float Y) Dip(nint lParam) =>
+        ((short)(lParam & 0xFFFF) / _scale, (short)((lParam >> 16) & 0xFFFF) / _scale);
+
+    private static (float X, float Y) ScreenToDip(nint hwnd, nint lParam)
+    {
+        var p = new Win32.POINT { x = (short)(lParam & 0xFFFF), y = (short)((lParam >> 16) & 0xFFFF) };
+        Win32.ScreenToClient(hwnd, &p);
+        return (p.x / _scale, p.y / _scale);
+    }
+
+    private static Hot? Hit(float x, float y)
+    {
+        for (int i = Hots.Count - 1; i >= 0; i--)
+            if (Hots[i].R.Contains(x, y)) return Hots[i];
+        return null;
+    }
+
+    private static bool Key(int vk)
+    {
+        switch (vk)
+        {
+            case Win32.VK_ESCAPE: Close(); return true;
+            case Win32.VK_TAB:
+            {
+                var focusable = Hots.Where(h => h.Focusable).ToList();
+                if (focusable.Count == 0) return true;
+                int at = focusable.FindIndex(h => h.Id == _focus);
+                int step = Win32.Down(InputPipeline.VkShift) ? -1 : 1;
+                at = at < 0 ? (step > 0 ? 0 : focusable.Count - 1) : (at + step + focusable.Count) % focusable.Count;
+                _focus = focusable[at].Id;
+                _focusVisible = true;
+                Refresh();
+                return true;
+            }
+            case Win32.VK_RETURN or Win32.VK_SPACE:
+            {
+                Hot? hot = Hots.FirstOrDefault(h => h.Id == _focus && h.Focusable);
+                if (hot is { Id: not null } h2) { h2.Click(); Refresh(); }
+                return true;
+            }
+            case Win32.VK_UP or Win32.VK_DOWN when !_onboarding && Win32.Down(InputPipeline.VkControl) == false && _focus?.StartsWith("nav:") == true:
+            {
+                int p = Math.Clamp((int)_page + (vk == Win32.VK_DOWN ? 1 : -1), 0, (int)Page.About);
+                Go((Page)p);
+                _focus = $"nav:{p}";
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void Go(Page page)
+    {
+        _page = page;
+        Refresh();
+    }
+
+    // ------------------------------------------------------------------ painting
+
+    private static void Paint(nint hwnd)
+    {
+        Win32.PAINTSTRUCT ps;
+        nint dc = Win32.BeginPaint(hwnd, &ps);
+        Win32.RECT rc;
+        Win32.GetClientRect(hwnd, &rc);
+        int w = rc.right, h = rc.bottom;
+        nint mem = Win32.CreateCompatibleDC(dc), bitmap = Win32.CreateCompatibleBitmap(dc, w, h), old = Win32.SelectObject(mem, bitmap);
+        _animating = false;
+        _editAt = null;
+        Hots.Clear();
+        using (var c = new Canvas(mem, _scale))
+        {
+            c.Clear(Pal.Bg);
+            if (_onboarding) DrawWelcome(c); else { DrawSidebar(c); DrawPage(c); }
+            DrawChrome(c);
+        }
+        Win32.BitBlt(dc, 0, 0, w, h, mem, 0, 0, Win32.SRCCOPY);
+        Win32.SelectObject(mem, old);
+        Win32.DeleteObject(bitmap);
+        Win32.DeleteDC(mem);
+        Win32.EndPaint(hwnd, &ps);
+
+        if (_editAt is RectF r)
+        {
+            int ex = (int)MathF.Round(r.X * _scale), ey = (int)MathF.Round(r.Y * _scale);
+            Win32.MoveWindow(Edit, ex, ey, (int)MathF.Round(r.W * _scale), (int)MathF.Round(r.H * _scale), true);
+            Win32.ShowWindow(Edit, Win32.SW_SHOW);
+        }
+        else if (Edit != 0)
+        {
+            if (Win32.GetFocus() == Edit) Win32.SetFocus(hwnd);
+            Win32.ShowWindow(Edit, Win32.SW_HIDE);
+        }
+        if (_animating) Win32.SetTimer(hwnd, AnimTimer, 15, 0);
+    }
+
+    /// <summary>Eases a value toward its target over a few frames; asks for another frame until it gets there.</summary>
+    private static float Anim(string key, float target)
+    {
+        if (!Anims.TryGetValue(key, out float v)) v = target;
+        v += (target - v) * 0.32f;
+        if (MathF.Abs(target - v) < 0.01f) v = target; else _animating = true;
+        Anims[key] = v;
+        return v;
+    }
+
+    private static void Hotspot(string id, RectF r, Action click, bool focusable = true) => Hots.Add(new Hot(id, r, click, focusable));
+    private static float HoverOf(string id) => Anim("hover:" + id, _hover == id ? 1 : 0);
+    private static bool Pressed(string id) => _pressed == id && _hover == id;
+
+    private static void FocusRing(Canvas c, string id, RectF r, float radius)
+    {
+        if (_focusVisible && _focus == id) c.Stroke(r.Inflate(3), Pal.Clay, radius + 3, 2);
+    }
+
+    /// <summary>Minimise and close, top right.</summary>
+    private static void DrawChrome(Canvas c)
+    {
+        var close = new RectF(W - 46, 0, 46, 34);
+        var min = new RectF(W - 92, 0, 46, 34);
+        float hc = HoverOf("close"), hm = HoverOf("min");
+        if (hc > 0) c.Fill(close, Pal.Mix(0x00000000 | (Pal.Close & 0xFFFFFF), Pal.Close, hc));
+        if (hm > 0) c.Fill(min, Pal.Mix(0x00FFFFFF, 0x1FFFFFFF, hm));
+        uint glyph = Pal.Mix(Pal.Text2, 0xFFFFFFFF, hc);
+        c.Line(close.X + 18, 12, close.X + 28, 22, glyph, 1.2f);
+        c.Line(close.X + 28, 12, close.X + 18, 22, glyph, 1.2f);
+        c.Line(min.X + 18, 17.5f, min.X + 28, 17.5f, Pal.Mix(Pal.Text2, Pal.Cream, hm), 1.2f);
+        Hotspot("close", close, Close, false);
+        Hotspot("min", min, () => Win32.ShowWindow(Handle, Win32.SW_MINIMIZE), false);
+        c.Stroke(new RectF(0, 0, W, H), Pal.Line, 0, 1);
+    }
+
+    // ------------------------------------------------------------------ controls
+
+    /// <summary>The ρ mark, drawn from the icon art at the screen's real pixel size.</summary>
+    private static void Mark(Canvas c, float x, float y, float size, IconArt.Style style, int styleKey = 0)
+    {
+        int px = (int)MathF.Round(size * _scale);
+        if (!Marks.TryGetValue((px, styleKey), out var mark))
+        {
+            uint[] pixels = IconArt.Pixels(px, style);
+            void* memory = NativeMemory.Alloc((nuint)(pixels.Length * 4));
+            fixed (uint* p = pixels) Buffer.MemoryCopy(p, memory, pixels.Length * 4, pixels.Length * 4);
+            nint image;
+            GdipCreateBitmapFromScan0(px, px, px * 4, PixelFormat32bppArgb, memory, &image);
+            mark = (image, (nint)memory);
+            Marks[(px, styleKey)] = mark;
+        }
+        c.Image(mark.Image, new RectF(x, y, size, size));
+    }
+
+    private static void Toggle(Canvas c, string id, float x, float y, bool on, float hover)
+    {
+        float t = Anim("toggle:" + id, on ? 1 : 0);
+        var track = new RectF(x, y, 42, 24);
+        uint fill = Pal.Mix(Pal.OffTrack, Pal.Clay, t);
+        fill = Pal.Mix(fill, on ? Pal.ClayHi : 0xFF5A4F48, hover * 0.6f);
+        c.Fill(track, fill, 12);
+        c.Circle(x + 12 + t * 18, y + 12, 8, Pal.Mix(Pal.KnobOff, Pal.Cream, t));
+    }
+
+    private static float RowHeight(Canvas c, float w, string title, string desc) =>
+        Math.Max(60, 15 + c.Measure(title, Font.BodyBold, w - 80).H + (desc.Length > 0 ? 4 + c.Measure(desc, Font.Small, w - 80).H : 0) + 15);
+
+    /// <summary>A setting with a switch on the right; the whole row is clickable.</summary>
+    private static float ToggleRow(Canvas c, string id, float x, float y, float w, string title, string desc, bool on, Action flip, bool first, bool enabled = true)
+    {
+        float h = RowHeight(c, w, title, desc);
+        var row = new RectF(x, y, w, h);
+        float hover = enabled ? HoverOf(id) : 0;
+        if (hover > 0) c.Fill(row.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
+        if (!first) c.Line(x + 18, y, x + w - 18, y, Pal.Line);
+        float th = c.Measure(title, Font.BodyBold, w - 80).H, dh = desc.Length > 0 ? c.Measure(desc, Font.Small, w - 80).H + 4 : 0;
+        float ty = y + (h - th - dh) / 2;
+        c.Text(title, x + 18, ty, w - 90, Font.BodyBold, enabled ? Pal.Cream : Pal.Stone);
+        if (desc.Length > 0) c.Text(desc, x + 18, ty + th + 4, w - 90, Font.Small, Pal.Stone);
+        if (enabled)
+        {
+            Toggle(c, id, x + w - 60, y + h / 2 - 12, on, hover);
+            Hotspot(id, row, flip);
+            FocusRing(c, id, row.Inflate(-2), 9);
+        }
+        else c.Text(Texts.Soon, x + w - 140, y + h / 2 - 8, 122, Font.SmallBold, Pal.Ochre, Align.Far);
+        return h;
+    }
+
+    /// <summary>A row of choices, one picked (a sliding clay pill marks it).</summary>
+    private static void Segmented(Canvas c, string id, float x, float y, float w, string[] options, int selected, Action<int> pick)
+    {
+        var box = new RectF(x, y, w, 38);
+        c.Fill(box, Pal.Field, 10);
+        c.Stroke(box, Pal.Line, 10);
+        float sw = (w - 8) / options.Length;
+        float at = Anim("seg:" + id, selected);
+        c.Fill(new RectF(x + 4 + at * sw, y + 4, sw, 30), Pal.Clay, 7);
+        for (int i = 0; i < options.Length; i++)
+        {
+            int k = i;
+            string sid = $"{id}:{i}";
+            var r = new RectF(x + 4 + i * sw, y + 4, sw, 30);
+            float hover = HoverOf(sid);
+            float near = 1 - Math.Clamp(MathF.Abs(at - i), 0, 1);
+            uint color = Pal.Mix(Pal.Mix(Pal.Text2, Pal.Cream, hover), Pal.Ink, near);
+            c.Centered(options[i], r, Font.BodyBold, color);
+            Hotspot(sid, r, () => pick(k));
+            FocusRing(c, sid, r, 7);
+        }
+    }
+
+    private static float ButtonWidth(Canvas c, string text) => c.Measure(text, Font.BodyBold).W + 34;
+
+    private static void Button(Canvas c, string id, RectF r, string text, bool primary, Action click)
+    {
+        float hover = HoverOf(id);
+        bool down = Pressed(id);
+        if (primary)
+        {
+            uint fill = Pal.Mix(Pal.Clay, Pal.ClayHi, hover);
+            if (down) fill = Pal.ClayLow;
+            c.Fill(r, fill, 9);
+            c.Centered(text, r, Font.BodyBold, Pal.Ink);
+        }
+        else
+        {
+            c.Fill(r, down ? Pal.Line : Pal.Mix(Pal.Card, Pal.CardHover, hover), 9);
+            c.Stroke(r, Pal.Mix(Pal.Line, 0xFF4E443D, hover), 9);
+            c.Centered(text, r, Font.BodyBold, Pal.Cream);
+        }
+        Hotspot(id, r, click);
+        FocusRing(c, id, r, 9);
+    }
+
+    /// <summary>Places a button from its left edge and returns where the next one can start.</summary>
+    private static float ButtonAt(Canvas c, string id, float x, float y, string text, bool primary, Action click)
+    {
+        float w = ButtonWidth(c, text);
+        Button(c, id, new RectF(x, y, w, 36), text, primary, click);
+        return x + w + 10;
+    }
+
+    private static void Card(Canvas c, RectF r)
+    {
+        c.Fill(r, Pal.Card, 12);
+        c.Stroke(r, Pal.Line, 12);
+    }
+
+    /// <summary>A small caps label above a section.</summary>
+    private static float Label(Canvas c, string text, float x, float y)
+    {
+        c.Text(Caps(text), x, y, 400, Font.Label, Pal.Stone);
+        return y + 22;
+    }
+
+    /// <summary>Capitals as Greek writes them: without accents (ΤΑΧΥΤΗΤΑ, not ΤΑΧΎΤΗΤΑ).</summary>
+    private static string Caps(string text)
+    {
+        const string accented = "άέήίόύώΐΰΆΈΉΊΌΎΏς", plain = "αεηιουωϊϋΑΕΗΙΟΥΩσ";
+        var chars = text.ToCharArray();
+        for (int i = 0; i < chars.Length; i++)
+        {
+            int k = accented.IndexOf(chars[i]);
+            if (k >= 0) chars[i] = plain[k];
+        }
+        return new string(chars).ToUpperInvariant();
+    }
+
+    /// <summary>A text box to try the app in: a real Windows edit control placed over the drawn frame.</summary>
+    private static void TryBox(Canvas c, RectF r)
+    {
+        bool focused = Win32.GetFocus() == Edit;
+        c.Fill(r, Pal.Field, 9);
+        c.Stroke(r, focused ? Pal.Clay : Pal.Line, 9, focused ? 1.5f : 1);
+        float eh = 22;
+        _editAt = new RectF(r.X + 14, r.Y + (r.H - eh) / 2, r.W - 28, eh);
+    }
+}

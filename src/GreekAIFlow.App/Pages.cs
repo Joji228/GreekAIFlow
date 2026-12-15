@@ -1,0 +1,498 @@
+using static GreekAIFlow.App.Gdip;
+
+namespace GreekAIFlow.App;
+
+/// <summary>What the window shows: the side bar, each page and the welcome steps.</summary>
+internal static partial class Ui
+{
+    private const float X0 = Side + 36, CW = W - X0 - 36;
+    private static readonly string[] Numerals = ["αʹ", "βʹ", "γʹ", "δʹ", "εʹ", "στʹ"];
+
+    private static Settings S => App.Settings;
+
+    private static void DrawSidebar(Canvas c)
+    {
+        c.Fill(new RectF(0, 0, Side, H), Pal.Side);
+        c.Line(Side - 0.5f, 0, Side - 0.5f, H, 0xFF2A231F);
+        Mark(c, 22, 24, 38, S.On ? IconArt.On : IconArt.Paused, S.On ? 0 : 1);
+        c.Text(Texts.Name, 70, 26, 140, Font.H2, Pal.Cream);
+        c.Text("v" + App.Version, 70, 47, 140, Font.Small, Pal.Stone);
+
+        string[] names = Texts.Pages;
+        float y = 104;
+        for (int i = 0; i < names.Length; i++)
+        {
+            var page = (Page)i;
+            string id = $"nav:{i}";
+            var r = new RectF(12, y, Side - 24, 40);
+            bool on = _page == page;
+            float sel = Anim("navsel:" + i, on ? 1 : 0), hover = HoverOf(id);
+            if (sel > 0 || hover > 0) c.Fill(r, Pal.Mix(0x002A231F, 0xFF2A231F, Math.Max(sel, hover * 0.7f)), 9);
+            if (sel > 0) c.Fill(new RectF(12, y + 11, 3, 18 * sel), Pal.Clay, 1.5f);
+            c.Line(Numerals[i], new RectF(28, y, 32, 40), Font.Numeral, on ? Pal.Clay : Pal.Mix(Pal.Stone, Pal.Text2, hover));
+            c.Line(names[i], new RectF(62, y, Side - 80, 40), on ? Font.BodyBold : Font.Body, on ? Pal.Cream : Pal.Mix(Pal.Text2, Pal.Cream, hover));
+            Hotspot(id, r, () => Go(page));
+            FocusRing(c, id, r, 9);
+            y += 44;
+        }
+
+        // On / paused, at the bottom: a click toggles it
+        var status = new RectF(12, H - 64, Side - 24, 48);
+        float hs = HoverOf("status");
+        c.Fill(status, Pal.Mix(0xFF221C19, 0xFF2A231F, hs), 10);
+        c.Circle(32, H - 40, 5, S.On ? Pal.Clay : Pal.Stone);
+        if (S.On) c.Ring(32, H - 40, 8.5f, 0x55E2703A, 1.5f);
+        c.Line(S.On ? Texts.StatusOn : Texts.StatusPaused, new RectF(48, H - 61, Side - 72, 22), Font.BodyBold, Pal.Cream);
+        c.Line(S.Hotkey ? Texts.StatusHint : Texts.StatusHintNoKey, new RectF(48, H - 41, Side - 72, 20), Font.Small, Pal.Stone);
+        Hotspot("status", status, App.Toggle);
+        FocusRing(c, "status", status, 10);
+    }
+
+    private static float Header(Canvas c, string title, string sub)
+    {
+        float y = 44;
+        y += c.Text(title, X0, y, CW, Font.Title, Pal.Cream) + 6;
+        y += c.Text(sub, X0, y, CW, Font.Body, Pal.Text2);
+        return y + 24;
+    }
+
+    private static void DrawPage(Canvas c)
+    {
+        switch (_page)
+        {
+            case Page.Home: DrawHome(c); break;
+            case Page.Typing: DrawTyping(c); break;
+            case Page.Spelling: DrawSpelling(c); break;
+            case Page.Exceptions: DrawExceptions(c); break;
+            case Page.Model: DrawModel(c); break;
+            case Page.About: DrawAbout(c); break;
+        }
+    }
+
+    // ------------------------------------------------------------------ αʹ home
+
+    private static void DrawHome(Canvas c)
+    {
+        float y = Header(c, S.On ? Texts.HomeOn : Texts.HomePaused, Texts.HomeSub);
+
+        // the main switch
+        var card = new RectF(X0, y, CW, 80);
+        float hover = HoverOf("home:on");
+        c.Fill(card, Pal.Mix(Pal.Card, Pal.CardHover, hover), 12);
+        c.Stroke(card, S.On ? 0x66E2703A : Pal.Line, 12);
+        Mark(c, X0 + 18, y + 18, 44, S.On ? IconArt.On : IconArt.Paused, S.On ? 0 : 1);
+        c.Text(S.On ? Texts.MainOn : Texts.MainPaused, X0 + 78, y + 19, CW - 170, Font.H2, Pal.Cream);
+        string detail = App.OffHereApp is { Length: > 0 } app && S.On ? Texts.KeptOffIn(app) : S.Hotkey ? Texts.MainHint : Texts.MainHintNoKey;
+        c.Text(detail, X0 + 78, y + 44, CW - 170, Font.Small, Pal.Stone);
+        Toggle(c, "home:on", X0 + CW - 64, y + 28, S.On, hover);
+        Hotspot("home:on", card, App.Toggle);
+        FocusRing(c, "home:on", card, 12);
+        y += 80 + 16;
+
+        // three numbers
+        float tw = (CW - 24) / 3;
+        string speed = double.IsNaN(App.KeyMs) ? "—" : App.KeyMs < 10 ? $"{App.KeyMs:0.0} ms" : $"{App.KeyMs:0} ms";
+        (string Label, string Value, string Sub)[] tiles =
+        [
+            (Texts.TileFixed, App.FixesTotal.ToString("#,0", Texts.Culture), Texts.TileFixedSub(App.FixesSession)),
+            (Texts.TileSpeed, speed, Texts.TileSpeedSub),
+            (Texts.TileModel, Texts.Millions(App.Parameters), Texts.TileModelSub),
+        ];
+        for (int i = 0; i < 3; i++)
+        {
+            var r = new RectF(X0 + i * (tw + 12), y, tw, 100);
+            Card(c, r);
+            c.Text(Caps(tiles[i].Label), r.X + 16, r.Y + 14, tw - 32, Font.Label, Pal.Stone);
+            c.Text(tiles[i].Value, r.X + 16, r.Y + 32, tw - 32, Font.Number, i == 0 ? Pal.Clay : Pal.Cream);
+            c.Text(tiles[i].Sub, r.X + 16, r.Y + 72, tw - 32, Font.Small, Pal.Stone);
+        }
+        y += 100 + 16;
+
+        // try it
+        float hintH = c.Measure(Texts.TryHint, Font.Small, CW - 36).H;
+        var tryCard = new RectF(X0, y, CW, 16 + 20 + 4 + hintH + 12 + 42 + 16);
+        Card(c, tryCard);
+        c.Text(Texts.TryTitle, X0 + 18, y + 16, CW - 36, Font.BodyBold, Pal.Cream);
+        c.Text(Texts.TryHint, X0 + 18, y + 40, CW - 36, Font.Small, Pal.Text2);
+        TryBox(c, new RectF(X0 + 16, tryCard.Bottom - 58, CW - 32, 42));
+        y = tryCard.Bottom + 16;
+
+        c.Text(Texts.TrayTips, X0, y, CW, Font.Small, Pal.Stone);
+    }
+
+    // ------------------------------------------------------------------ βʹ typing
+
+    private static void DrawTyping(Canvas c)
+    {
+        float y = Header(c, Texts.TypingTitle, Texts.TypingSub);
+        (string Id, string Title, string Desc, bool On, Action Flip)[] rows =
+        [
+            ("t:switch", Texts.SwitchKeyboard, Texts.SwitchKeyboardDesc, S.SwitchKeyboard, () => App.Change(s => s.SwitchKeyboard = !s.SwitchKeyboard)),
+            ("t:shift", Texts.DoubleShift, Texts.DoubleShiftDesc, S.SwapOnDoubleShift, () => App.Change(s => s.SwapOnDoubleShift = !s.SwapOnDoubleShift)),
+            ("t:hotkey", Texts.Hotkey, Texts.HotkeyDesc, S.Hotkey, () => App.Change(s => s.Hotkey = !s.Hotkey)),
+            ("t:startup", Texts.Startup, Texts.StartupDesc, App.StartsWithWindows, App.FlipStartup),
+        ];
+        y = Rows(c, y, rows) + 24;
+
+        y = Label(c, Texts.Sureness, X0, y);
+        Segmented(c, "sure", X0, y, CW, Texts.SurenessOptions, S.Sureness, k => App.Change(s => s.Sureness = k));
+        y += 38 + 10;
+        y += c.Text(Texts.SurenessDesc[S.Sureness], X0 + 2, y, CW, Font.Small, Pal.Text2) + 22;
+
+        y = Tip(c, y, Texts.UndoTip);
+    }
+
+    private static float Rows(Canvas c, float y, (string Id, string Title, string Desc, bool On, Action Flip)[] rows)
+    {
+        float total = rows.Sum(r => RowHeight(c, CW, r.Title, r.Desc));
+        Card(c, new RectF(X0, y, CW, total));
+        for (int i = 0; i < rows.Length; i++)
+            y += ToggleRow(c, rows[i].Id, X0, y, CW, rows[i].Title, rows[i].Desc, rows[i].On, rows[i].Flip, i == 0);
+        return y;
+    }
+
+    /// <summary>A hint with a clay bar on its left.</summary>
+    private static float Tip(Canvas c, float y, string text)
+    {
+        float h = c.Measure(text, Font.Small, CW - 40).H;
+        c.Fill(new RectF(X0, y, 3, h + 4), Pal.Clay, 1.5f);
+        c.Text(text, X0 + 16, y + 2, CW - 40, Font.Small, Pal.Text2);
+        return y + h + 16;
+    }
+
+    // ------------------------------------------------------------------ γʹ spelling
+
+    private static void DrawSpelling(Canvas c)
+    {
+        float y = Header(c, Texts.SpellTitle, Texts.SpellSub);
+        y = Rows(c, y, [("s:on", Texts.Spelling, Texts.SpellingDesc, S.Spelling, () => App.Change(s => s.Spelling = !s.Spelling))]) + 18;
+
+        y = Label(c, Texts.SpellWhat, X0, y);
+        Segmented(c, "spellmode", X0, y, CW, Texts.SpellModes, S.AccentsOnly ? 0 : 1,
+            k => App.Change(s => { s.AccentsOnly = k == 0; s.Spelling = true; }));
+        y += 38 + 10;
+        y += c.Text(S.AccentsOnly ? Texts.SpellModeDesc[0] : Texts.SpellModeDesc[1], X0 + 2, y, CW, Font.Small, Pal.Text2) + 16;
+
+        y = Label(c, Texts.Examples, X0, y);
+        var ex = Texts.SpellExamples;
+        const float rowH = 31;
+        var card = new RectF(X0, y, CW, ex.Length * rowH + 10);
+        Card(c, card);
+        float ry = y + 5;
+        foreach (var (typed, fixedText, kind, lettersOnly) in ex)
+        {
+            bool active = S.Spelling && (!lettersOnly || !S.AccentsOnly);
+            c.Line(typed, new RectF(X0 + 20, ry, 150, rowH), Font.Body, Pal.Stone);
+            c.Line("→", new RectF(X0 + 176, ry, 30, rowH), Font.Body, active ? Pal.Clay : Pal.Stone);
+            c.Line(fixedText, new RectF(X0 + 210, ry, 180, rowH), Font.BodyBold, active ? Pal.Cream : Pal.Stone);
+            c.Line(kind, new RectF(X0 + CW - 150, ry, 132, rowH), Font.Small, Pal.Stone);
+            ry += rowH;
+        }
+        y = card.Bottom + 14;
+        Tip(c, y, Texts.SpellNote);
+    }
+
+    // ------------------------------------------------------------------ δʹ exceptions
+
+    private static void DrawExceptions(Canvas c)
+    {
+        float y = Header(c, Texts.ExTitle, Texts.ExSub);
+
+        y = Label(c, Texts.AppsOff, X0, y);
+        var apps = S.OffIn.ToList();
+        const int shown = 3;
+        float listH = apps.Count == 0 ? 58 : Math.Min(apps.Count, shown) * 50 + (apps.Count > shown ? 30 : 0);
+        Card(c, new RectF(X0, y, CW, listH));
+        if (apps.Count == 0) c.Text(Texts.NoAppsOff, X0 + 18, y + 12, CW - 36, Font.Small, Pal.Stone);
+        for (int i = 0; i < Math.Min(apps.Count, shown); i++)
+        {
+            string app = apps[i];
+            float ry = y + i * 50;
+            if (i > 0) c.Line(X0 + 18, ry, X0 + CW - 18, ry, Pal.Line);
+            c.Circle(X0 + 24, ry + 25, 4, Pal.Stone);
+            c.Line(App.Display(app), new RectF(X0 + 38, ry, CW - 200, 50), Font.BodyBold, Pal.Cream);
+            float bw = ButtonWidth(c, Texts.TurnBackOn);
+            Button(c, "offapp:" + app, new RectF(X0 + CW - 14 - bw, ry + 8, bw, 34), Texts.TurnBackOn, false, () => App.Change(s => s.OffIn.Remove(app)));
+        }
+        if (apps.Count > shown) c.Text(Texts.AndMore(apps.Count - shown), X0 + 38, y + shown * 50 + 4, CW - 60, Font.Small, Pal.Stone);
+        y += listH + 12;
+
+        var recent = App.RecentApps.Where(a => !S.OffIn.Contains(a)).Take(3).ToList();
+        if (recent.Count > 0)
+        {
+            c.Line(Texts.RecentApps, new RectF(X0, y, 150, 34), Font.Small, Pal.Stone);
+            float x = X0 + 150;
+            foreach (string app in recent)
+            {
+                string label = "+  " + App.Display(app);
+                float bw = Math.Min(ButtonWidth(c, label), 150);
+                Button(c, "addapp:" + app, new RectF(x, y, bw, 34), label, false, () => App.Change(s => s.OffIn.Add(app)));
+                x += bw + 8;
+            }
+            y += 34;
+        }
+        y += 26;
+
+        y = Label(c, Texts.KeptWordsTitle, X0, y);
+        var words = App.KeptWords;
+        float descH = c.Measure(Texts.KeptWordsDesc, Font.Small, CW - 36).H;
+        float chipsY = y + 16 + 22 + descH + 12;
+        var card = new RectF(X0, y, CW, chipsY - y + (words.Count > 0 ? 34 + 12 : 0) + 36 + 16);
+        Card(c, card);
+        c.Text(Texts.WordCount(words.Count), X0 + 18, y + 16, CW - 36, Font.BodyBold, Pal.Cream);
+        c.Text(Texts.KeptWordsDesc, X0 + 18, y + 38, CW - 36, Font.Small, Pal.Stone);
+        if (words.Count > 0)
+        {
+            float x = X0 + 18;
+            int drawn = 0;
+            foreach (string word in words.TakeLast(12).Reverse())
+            {
+                float w = c.Measure(word, Font.Small).W + 22;
+                if (x + w > X0 + CW - 90) break;
+                var chip = new RectF(x, chipsY, w, 28);
+                c.Fill(chip, Pal.Field, 14);
+                c.Stroke(chip, Pal.Line, 14);
+                c.Centered(word, chip, Font.Small, Pal.Text2);
+                x += w + 6;
+                drawn++;
+            }
+            if (words.Count > drawn) c.Line(Texts.AndMore(words.Count - drawn), new RectF(x + 4, chipsY, 90, 28), Font.Small, Pal.Stone);
+            chipsY += 34 + 12;
+        }
+        float bx = ButtonAt(c, "words:edit", X0 + 18, chipsY, Texts.EditList, false, App.OpenKeptWords);
+        ButtonAt(c, "words:folder", bx, chipsY, Texts.OpenFolder, false, () => App.Open(Settings.Folder));
+    }
+
+    // ------------------------------------------------------------------ εʹ model
+
+    private static void DrawModel(Canvas c)
+    {
+        float y = Header(c, Texts.ModelTitle, Texts.ModelSub);
+
+        var m = App.Model;
+        string speed = double.IsNaN(App.KeyMs) ? Texts.NotYet : $"{App.KeyMs:0.0} ms {Texts.PerKey}";
+        (string Label, string Value)[] facts =
+        [
+            (Texts.FactKind, Texts.FactKindValue),
+            (Texts.FactSize, Texts.ParametersLong(App.Parameters)),
+            (Texts.FactLayers, $"{m.Layers} × {m.Hidden}"),
+            (Texts.FactAlphabet, Texts.Characters(m.VocabSize)),
+            (Texts.FactLoaded, Texts.LoadedValue(App.ModelFromFile, App.ModelLoadMs)),
+            (Texts.FactSpeed, speed),
+        ];
+        var card = new RectF(X0, y, CW, 3 * 44 + 14);
+        Card(c, card);
+        float colW = (CW - 36) / 2;
+        for (int i = 0; i < facts.Length; i++)
+        {
+            float fx = X0 + 18 + (i % 2) * colW, fy = y + 7 + (i / 2) * 44;
+            if (i % 2 == 1) c.Line(fx - 10, fy + 8, fx - 10, fy + 38, Pal.Line);
+            c.Text(Caps(facts[i].Label), fx + (i % 2) * 6, fy + 7, colW - 20, Font.Label, Pal.Stone);
+            c.Line(facts[i].Value, new RectF(fx + (i % 2) * 6, fy + 20, colW - 20, 22), Font.BodyBold, Pal.Cream);
+        }
+        y = card.Bottom + 18;
+
+        y = Label(c, Texts.HowItWorks, X0, y);
+        float sw = (CW - 24) / 3;
+        string[] greek = ["α", "β", "γ"];
+        float stepsH = Texts.Steps.Max(s => c.Measure(s, Font.Small, sw - 32).H) + 52;
+        for (int i = 0; i < 3; i++)
+        {
+            var r = new RectF(X0 + i * (sw + 12), y, sw, stepsH);
+            Card(c, r);
+            c.Circle(r.X + 29, r.Y + 26, 12, Pal.Clay);
+            c.Centered(greek[i], new RectF(r.X + 17, r.Y + 13, 24, 25), Font.BodyBold, Pal.Ink);
+            if (i < 2) c.Line(r.Right + 2, r.Y + 26, r.Right + 10, r.Y + 26, Pal.Clay, 1.5f);
+            c.Text(Texts.Steps[i], r.X + 16, r.Y + 46, sw - 32, Font.Small, Pal.Text2);
+        }
+        y += stepsH + 18;
+
+        y = Label(c, Texts.InTests, X0, y);
+        foreach (var (label, value) in Texts.TestBars)
+        {
+            c.Line(label, new RectF(X0, y, 300, 24), Font.Small, Pal.Text2);
+            var track = new RectF(X0 + 310, y + 9, CW - 310 - 60, 6);
+            c.Fill(track, Pal.OffTrack, 3);
+            c.Fill(new RectF(track.X, track.Y, track.W * (float)value / 100, 6), Pal.Clay, 3);
+            c.Line(value.ToString(value >= 99.95 ? "0" : "0.#", Texts.Culture) + "%", new RectF(track.Right + 10, y, 50, 24), Font.SmallBold, Pal.Cream);
+            y += 23;
+        }
+    }
+
+    // ------------------------------------------------------------------ στʹ about
+
+    private static void DrawAbout(Canvas c)
+    {
+        float cx = X0 + CW / 2;
+        Mark(c, cx - 42, 42, 84, IconArt.On, 0);
+        c.Text(Texts.Name, X0, 138, CW, Font.Hero, Pal.Cream, Align.Center);
+        c.Text(Texts.VersionLine(App.Version), X0, 180, CW, Font.Small, Pal.Stone, Align.Center);
+        c.Text(Texts.Tagline, X0, 202, CW, Font.Body, Pal.Text2, Align.Center);
+
+        string[] labels = [Texts.GitHubPage, Texts.Updates, Texts.Report];
+        Action[] actions =
+        [
+            () => App.Open(App.RepoUrl),
+            () => App.Open(App.RepoUrl + "/releases/latest"),
+            () => App.Open(App.RepoUrl + "/issues/new"),
+        ];
+        float total = labels.Sum(l => ButtonWidth(c, l)) + 20, bx = cx - total / 2;
+        for (int i = 0; i < 3; i++) bx = ButtonAt(c, "about:" + i, bx, 240, labels[i], i == 1, actions[i]);
+
+        float y = 304;
+        (string Label, string Value, string? Link)[] rows =
+        [
+            (Texts.MadeBy, "Joji228", "https://github.com/Joji228"),
+            (Texts.InspiredBy, Texts.InspiredValue, "https://github.com/Joji228/GreekReFlow"),
+            (Texts.TheMark, Texts.TheMarkValue, null),
+            (Texts.YourSettings, @"%AppData%\GreekAIFlow", Settings.Folder),
+        ];
+        var card = new RectF(X0, y, CW, rows.Length * 50);
+        Card(c, card);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var (label, value, link) = rows[i];
+            var r = new RectF(X0, y + i * 50, CW, 50);
+            string id = "aboutrow:" + i;
+            float hover = link != null ? HoverOf(id) : 0;
+            if (hover > 0) c.Fill(r.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 11);
+            if (i > 0) c.Line(X0 + 18, r.Y, X0 + CW - 18, r.Y, Pal.Line);
+            c.Line(label, new RectF(X0 + 18, r.Y, 130, 50), Font.Small, Pal.Stone);
+            c.Line(value, new RectF(X0 + 150, r.Y, CW - 200, 50), Font.BodyBold, link != null ? Pal.Mix(Pal.Cream, Pal.ClayHi, hover) : Pal.Cream);
+            if (link != null)
+            {
+                LinkArrow(c, X0 + CW - 32, r.Y + 21, Pal.Mix(Pal.Stone, Pal.Clay, hover));
+                Hotspot(id, r, () => App.Open(link));
+                FocusRing(c, id, r.Inflate(-2), 10);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ welcome
+
+    private const float WelcomeSide = 300, WX = WelcomeSide + 44, WW = W - WX - 44;
+
+    private static void DrawWelcome(Canvas c)
+    {
+        c.Fill(new RectF(0, 0, WelcomeSide, H), Pal.Side);
+        c.Line(WelcomeSide - 0.5f, 0, WelcomeSide - 0.5f, H, 0xFF2A231F);
+        Mark(c, WelcomeSide / 2 - 44, 62, 88, IconArt.On, 0);
+        c.Text(Texts.Name, 0, 166, WelcomeSide, Font.H2, Pal.Cream, Align.Center);
+        c.Text(Texts.TaglineShort, 30, 190, WelcomeSide - 60, Font.Small, Pal.Stone, Align.Center);
+
+        string[] steps = Texts.WelcomeSteps;
+        float y = 262;
+        for (int i = 0; i < steps.Length; i++)
+        {
+            bool done = i < _step, now = i == _step;
+            float cx = 64, cy = y + 18;
+            if (done) { c.Circle(cx, cy, 13, Pal.Clay); Check(c, cx, cy, Pal.Ink); }
+            else
+            {
+                c.Ring(cx, cy, 12.5f, now ? Pal.Clay : Pal.Line, 1.5f);
+                c.Centered(Numerals[i].TrimEnd('ʹ'), new RectF(cx - 13, cy - 13, 26, 26), Font.SmallBold, now ? Pal.Clay : Pal.Stone);
+            }
+            if (i < steps.Length - 1) c.Line(cx, cy + 16, cx, cy + 30, i < _step ? Pal.Clay : Pal.Line, 1.5f);
+            c.Line(steps[i], new RectF(92, y, WelcomeSide - 110, 36), now ? Font.BodyBold : Font.Body, now ? Pal.Cream : done ? Pal.Text2 : Pal.Stone);
+            y += 46;
+        }
+
+        y = 64;
+        switch (_step)
+        {
+            case 0:
+                y += c.Text(Texts.WelcomeTitle, WX, y, WW, Font.Title, Pal.Cream) + 10;
+                y += c.Text(Texts.WelcomeBody, WX, y, WW, Font.Body, Pal.Text2) + 28;
+                foreach (var (title, desc) in Texts.WelcomePoints)
+                {
+                    c.Fill(new RectF(WX, y + 4, 10, 10), Pal.Clay, 2);
+                    y += c.Text(title, WX + 26, y, WW - 26, Font.BodyBold, Pal.Cream) + 4;
+                    y += c.Text(desc, WX + 26, y, WW - 26, Font.Small, Pal.Stone) + 20;
+                }
+                break;
+            case 1:
+            {
+                y += c.Text(Texts.KeyboardsTitle, WX, y, WW, Font.Title, Pal.Cream) + 10;
+                y += c.Text(Texts.KeyboardsBody, WX, y, WW, Font.Body, Pal.Text2) + 26;
+                (string Name, bool Found)[] kbs = [(Texts.GreekKeyboard, App.Keyboards.HasGreek), (Texts.EnglishKeyboard, App.Keyboards.HasEnglish)];
+                Card(c, new RectF(WX, y, WW, 2 * 58));
+                for (int i = 0; i < 2; i++)
+                {
+                    float ry = y + i * 58;
+                    if (i > 0) c.Line(WX + 18, ry, WX + WW - 18, ry, Pal.Line);
+                    if (kbs[i].Found) { c.Circle(WX + 32, ry + 29, 12, Pal.Clay); Check(c, WX + 32, ry + 29, Pal.Ink); }
+                    else { c.Circle(WX + 32, ry + 29, 12, Pal.Ochre); c.Centered("!", new RectF(WX + 20, ry + 17, 24, 24), Font.BodyBold, Pal.Ink); }
+                    c.Line(kbs[i].Name, new RectF(WX + 56, ry, WW - 200, 58), Font.BodyBold, Pal.Cream);
+                    c.Line(kbs[i].Found ? Texts.Found : Texts.Missing, new RectF(WX + WW - 150, ry, 132, 58), Font.Small, kbs[i].Found ? Pal.Stone : Pal.Ochre);
+                }
+                y += 2 * 58 + 20;
+                if (App.Keyboards.HasGreek && App.Keyboards.HasEnglish) c.Text(Texts.KeyboardsOk, WX, y, WW, Font.Small, Pal.Text2);
+                else
+                {
+                    y += c.Text(Texts.KeyboardsFix, WX, y, WW, Font.Small, Pal.Text2) + 14;
+                    float bx = ButtonAt(c, "kb:settings", WX, y, Texts.OpenLanguageSettings, false, () => App.Open("ms-settings:regionlanguage"));
+                    ButtonAt(c, "kb:again", bx, y, Texts.CheckAgain, false, () => App.Keyboards.Refresh());
+                }
+                break;
+            }
+            case 2:
+            {
+                y += c.Text(Texts.ChoicesTitle, WX, y, WW, Font.Title, Pal.Cream) + 10;
+                y += c.Text(Texts.ChoicesBody, WX, y, WW, Font.Body, Pal.Text2) + 24;
+                (string Id, string Title, string Desc, bool On, Action Flip)[] rows =
+                [
+                    ("w:spell", Texts.Spelling, Texts.SpellingShort, S.Spelling, () => App.Change(s => s.Spelling = !s.Spelling)),
+                    ("w:startup", Texts.Startup, Texts.StartupDesc, App.StartsWithWindows, App.FlipStartup),
+                    ("w:switch", Texts.SwitchKeyboard, Texts.SwitchKeyboardDesc, S.SwitchKeyboard, () => App.Change(s => s.SwitchKeyboard = !s.SwitchKeyboard)),
+                ];
+                float total = rows.Sum(r => RowHeight(c, WW, r.Title, r.Desc));
+                Card(c, new RectF(WX, y, WW, total));
+                for (int i = 0; i < rows.Length; i++)
+                    y += ToggleRow(c, rows[i].Id, WX, y, WW, rows[i].Title, rows[i].Desc, rows[i].On, rows[i].Flip, i == 0);
+                break;
+            }
+            case 3:
+            {
+                y += c.Text(Texts.TryTitle, WX, y, WW, Font.Title, Pal.Cream) + 10;
+                y += c.Text(Texts.TryHint, WX, y, WW, Font.Body, Pal.Text2) + 18;
+                TryBox(c, new RectF(WX, y, WW, 44));
+                y += 44 + 30;
+                y = Label(c, Texts.FindItTitle, WX, y);
+                foreach (var (what, does) in Texts.TrayActions)
+                {
+                    c.Line(what, new RectF(WX, y, 150, 30), Font.BodyBold, Pal.Clay);
+                    c.Line(does, new RectF(WX + 150, y, WW - 150, 30), Font.Body, Pal.Text2);
+                    y += 30;
+                }
+                break;
+            }
+        }
+
+        // back and next
+        float by = H - 40 - 36;
+        if (_step > 0) ButtonAt(c, "w:back", WX, by, Texts.Back, false, () => { _step--; Refresh(); });
+        string next = _step == steps.Length - 1 ? Texts.Finish : Texts.Next;
+        float nw = ButtonWidth(c, next) + 12;
+        Button(c, "w:next", new RectF(WX + WW - nw, by, nw, 36), next, true, () =>
+        {
+            if (_step < steps.Length - 1) { _step++; Refresh(); }
+            else { App.FinishWelcome(); _onboarding = false; Close(); }
+        });
+        c.Text(Texts.StepOf(_step + 1, steps.Length), WX, by + 10, WW - nw - 20, Font.Small, Pal.Stone, Align.Far);
+        if (_step == 0) _focus ??= "w:next";
+    }
+
+    /// <summary>A small "opens elsewhere" arrow, drawn (fonts may lack ↗).</summary>
+    private static void LinkArrow(Canvas c, float x, float y, uint color)
+    {
+        c.Line(x, y + 8, x + 8, y, color, 1.5f);
+        c.Line(x + 2.5f, y, x + 8, y, color, 1.5f);
+        c.Line(x + 8, y, x + 8, y + 5.5f, color, 1.5f);
+    }
+
+    private static void Check(Canvas c, float cx, float cy, uint color)
+    {
+        c.Line(cx - 5, cy + 0.5f, cx - 1.5f, cy + 4, color, 2);
+        c.Line(cx - 1.5f, cy + 4, cx + 5.5f, cy - 4, color, 2);
+    }
+}

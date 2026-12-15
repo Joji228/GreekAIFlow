@@ -8,16 +8,20 @@ namespace GreekAIFlow.App;
 /// </summary>
 internal static unsafe class App
 {
-    public const string Version = "0.3.0";
+    public const string Version = "0.4.0";
+    public const string RepoUrl = "https://github.com/Joji228/GreekAIFlow";
 
     private const uint TrayMessage = Win32.WM_APP + 1;
+    /// <summary>Sent by a second copy of the app, started while this one runs: open the window.</summary>
+    public const uint OpenMessage = Win32.WM_APP + 2;
+    public const string TrayClass = "GreekAIFlow.Tray";
     private const int HotkeyId = 1;
-    private const nuint FlushTimer = 1;
+    private const nuint FlushTimer = 1, ClickTimer = 2;
     private const int PauseBeforeFlushMs = 1200;
     /// <summary>Marks the app's own input, so the hook can tell it from the user's.</summary>
     private const nuint Mark = 0x47414631;
 
-    private enum Cmd { Toggle = 1, OffHere, Spelling, SwitchKeyboard, DoubleShift, Hotkey, Startup, KeptWords, About, Exit }
+    private enum Cmd { Open = 1, Toggle, OffHere, Spelling, SwitchKeyboard, DoubleShift, Hotkey, Startup, Exit }
 
     private static Settings _settings = null!;
     private static LayoutEngine _engine = null!;
@@ -33,20 +37,94 @@ internal static unsafe class App
     private static readonly List<Output> Send = new();
     private static Win32.INPUT[] _inputs = new Win32.INPUT[64];
     private static int _inputCount;
+    private static long _ignoreSelectUntil;
+    private static long _keyTicks, _keyCount;
+    private static readonly List<string> Recent = new();
+    private static List<string> _keptWords = new();
 
-    public static int Run(CharModel model)
+    // ------------------------------------------------------------------ what the window shows and changes
+
+    public static Settings Settings => _settings;
+    public static Keyboards Keyboards => _keyboards;
+    public static CharModel Model { get; private set; } = null!;
+    public static long ModelLoadMs { get; private set; }
+    public static bool ModelFromFile { get; private set; }
+    /// <summary>Embedding, two GRU layers and the output layer, all of width Hidden.</summary>
+    public static long Parameters => (long)Model.VocabSize * Model.Hidden * 2 + Model.VocabSize
+                                     + (long)Model.Layers * 3 * (2L * Model.Hidden * Model.Hidden + 2 * Model.Hidden);
+    public static long FixesSession { get; private set; }
+    public static long FixesTotal => _settings.FixesTotal;
+    /// <summary>Average time the engine took per key press, in milliseconds (NaN before the first key).</summary>
+    public static double KeyMs => _keyCount == 0 ? double.NaN : _keyTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / _keyCount;
+    public static IReadOnlyList<string> RecentApps => Recent;
+    public static IReadOnlyList<string> KeptWords => _keptWords;
+    public static string OffHereApp => _offHere ? Display(_app) : "";
+    public static bool StartsWithWindows { get; private set; }
+
+    /// <summary>Changes settings from the window, then saves and applies them.</summary>
+    public static void Change(Action<Settings> change)
     {
+        bool hotkey = _settings.Hotkey;
+        change(_settings);
+        if (_settings.Hotkey != hotkey)
+        {
+            if (_settings.Hotkey) RegisterHotkey(); else Win32.UnregisterHotKey(_window, HotkeyId);
+        }
+        _settings.Save();
+        ApplySettings();
+    }
+
+    public static void FlipStartup()
+    {
+        try { Settings.StartsWithWindows = !StartsWithWindows; } catch (Exception e) { Log(e); }
+        StartsWithWindows = Settings.StartsWithWindows;
+        Ui.Refresh();
+    }
+
+    public static void FinishWelcome()
+    {
+        if (_settings.Welcomed) return;
+        _settings.Welcomed = true;
+        _settings.Save();
+    }
+
+    /// <summary>The window came to the front: the list of words may have been edited, keyboards added.</summary>
+    public static void WindowActivated()
+    {
+        _keptWords = Settings.LoadKeptWords().ToList();
+        _engine.ReplaceKeptWords(_keptWords);
+        _keyboards.Refresh();
+        StartsWithWindows = Settings.StartsWithWindows;
+    }
+
+    public static void Open(string target)
+    {
+        try
+        {
+            if (!target.Contains(':') || target.Length > 2 && target[1] == ':') Directory.CreateDirectory(target);
+            Win32.ShellExecute(0, "open", target, null, null, 1);
+        }
+        catch (Exception e) { Log(e); }
+    }
+
+    public static int Run(CharModel model, long loadMs, bool fromFile, Page? open)
+    {
+        Model = model;
+        ModelLoadMs = loadMs;
+        ModelFromFile = fromFile;
         _settings = Settings.Load();
+        StartsWithWindows = Settings.StartsWithWindows;
         _engine = new LayoutEngine(model);
-        _engine.ReplaceKeptWords(Settings.LoadKeptWords());
-        _engine.WordKeptAsTyped += Settings.AddKeptWord;
+        _keptWords = Settings.LoadKeptWords().ToList();
+        _engine.ReplaceKeptWords(_keptWords);
+        _engine.WordKeptAsTyped += word => { Settings.AddKeptWord(word); _keptWords.Add(word.Trim()); Ui.Refresh(); };
         _pipeline = new InputPipeline(_engine);
         _keyboards = new Keyboards();
         ApplySettings();
 
         UseDarkMenusIfWindowsDoes();
         nint instance = Win32.GetModuleHandle(null);
-        fixed (char* className = "GreekAIFlow.Tray")
+        fixed (char* className = TrayClass)
         {
             var wc = new Win32.WNDCLASSEXW
             {
@@ -57,7 +135,7 @@ internal static unsafe class App
             };
             if (Win32.RegisterClassEx(&wc) == 0) return Fail("RegisterClassEx");
         }
-        _window = Win32.CreateWindowEx(0, "GreekAIFlow.Tray", Texts.Name, 0, 0, 0, 0, 0, 0, 0, instance, 0);
+        _window = Win32.CreateWindowEx(0, TrayClass, Texts.Name, 0, 0, 0, 0, 0, 0, 0, instance, 0);
         if (_window == 0) return Fail("CreateWindowEx");
         _taskbarCreated = Win32.RegisterWindowMessage("TaskbarCreated");
 
@@ -79,13 +157,9 @@ internal static unsafe class App
         if (_settings.Hotkey) RegisterHotkey();
         Win32.SetTimer(_window, FlushTimer, 200, 0);
 
-        if (!_keyboards.HasGreek) Balloon(Texts.NoGreekTitle, Texts.NoGreek, Win32.NIIF_WARNING);
-        else if (!_settings.Welcomed)
-        {
-            Balloon(Texts.WelcomeTitle, Texts.Welcome, Win32.NIIF_INFO);
-            _settings.Welcomed = true;
-            _settings.Save();
-        }
+        if (!_settings.Welcomed) Ui.Open(Page.Home, onboarding: true);   // first run: the welcome steps
+        else if (open != null) Ui.Open(open.Value);
+        else if (!_keyboards.HasGreek) Balloon(Texts.NoGreekTitle, Texts.NoGreek, Win32.NIIF_WARNING);
 
         Win32.MSG msg;
         while (Win32.GetMessage(&msg, 0, 0, 0) > 0)
@@ -104,11 +178,14 @@ internal static unsafe class App
 
     private static void Cleanup()
     {
+        Ui.Close();
+        _settings.Save();   // the count of fixes
         if (_keyHook != 0) Win32.UnhookWindowsHookEx(_keyHook);
         if (_mouseHook != 0) Win32.UnhookWindowsHookEx(_mouseHook);
         _keyHook = _mouseHook = 0;
         Win32.UnregisterHotKey(_window, HotkeyId);
         Win32.KillTimer(_window, FlushTimer);
+        Win32.KillTimer(_window, ClickTimer);
         var data = TrayData();
         Win32.Shell_NotifyIcon(Win32.NIM_DELETE, &data);
     }
@@ -125,13 +202,25 @@ internal static unsafe class App
                 case TrayMessage:
                     uint ev = (uint)(lParam & 0xFFFF);
                     if (ev == Win32.WM_CONTEXTMENU) ShowMenu();
-                    else if (ev is Win32.NIN_SELECT or Win32.NIN_KEYSELECT) Toggle();
+                    else if (ev == Win32.NIN_KEYSELECT) Ui.Open(Page.Home);
+                    else if (ev == Win32.NIN_SELECT && Environment.TickCount64 >= _ignoreSelectUntil)
+                        Win32.SetTimer(_window, ClickTimer, Win32.GetDoubleClickTime(), 0);   // a click pauses, unless a second one follows
+                    else if (ev == Win32.WM_LBUTTONDBLCLK)
+                    {
+                        Win32.KillTimer(_window, ClickTimer);
+                        _ignoreSelectUntil = Environment.TickCount64 + Win32.GetDoubleClickTime();
+                        Ui.Open(Page.Home);
+                    }
+                    return 0;
+                case OpenMessage:
+                    Ui.Open(Page.Home);
                     return 0;
                 case Win32.WM_HOTKEY:
                     if (wParam == HotkeyId) Toggle();
                     return 0;
                 case Win32.WM_TIMER:
                     if (wParam == (nint)FlushTimer) FlushWhenPaused();
+                    else if (wParam == (nint)ClickTimer) { Win32.KillTimer(_window, ClickTimer); Toggle(); }
                     return 0;
                 case Win32.WM_CLOSE:
                     Win32.DestroyWindow(hwnd);
@@ -195,19 +284,18 @@ internal static unsafe class App
         nint options = Win32.CreatePopupMenu();
         static uint Check(bool on) => Win32.MF_STRING | (on ? Win32.MF_CHECKED : 0);
         string toggle = _settings.On ? Texts.TurnOff : Texts.TurnOn;
+        Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.Open, Texts.OpenWindow);
+        Win32.SetMenuDefaultItem(menu, (uint)Cmd.Open, 0);   // bold: what a double click does
         Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.Toggle, _settings.Hotkey ? Texts.WithHotkey(toggle) : toggle);
-        Win32.SetMenuDefaultItem(menu, (uint)Cmd.Toggle, 0);   // bold
         if (_app.Length > 0) Win32.AppendMenu(menu, Check(_settings.OffIn.Contains(_app)), (nuint)Cmd.OffHere, Texts.OffIn(Display(_app)));
         Win32.AppendMenu(menu, Win32.MF_SEPARATOR, 0, null);
         Win32.AppendMenu(menu, Check(_settings.Spelling), (nuint)Cmd.Spelling, Texts.Spelling);
         Win32.AppendMenu(options, Check(_settings.SwitchKeyboard), (nuint)Cmd.SwitchKeyboard, Texts.SwitchKeyboard);
         Win32.AppendMenu(options, Check(_settings.SwapOnDoubleShift), (nuint)Cmd.DoubleShift, Texts.DoubleShift);
         Win32.AppendMenu(options, Check(_settings.Hotkey), (nuint)Cmd.Hotkey, Texts.Hotkey);
-        Win32.AppendMenu(options, Check(Settings.StartsWithWindows), (nuint)Cmd.Startup, Texts.Startup);
+        Win32.AppendMenu(options, Check(StartsWithWindows), (nuint)Cmd.Startup, Texts.Startup);
         Win32.AppendMenu(menu, Win32.MF_POPUP, (nuint)options, Texts.Options);
         Win32.AppendMenu(menu, Win32.MF_SEPARATOR, 0, null);
-        Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.KeptWords, Texts.KeptWords);
-        Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.About, Texts.About);
         Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.Exit, Texts.Exit);
 
         Win32.POINT p;
@@ -223,6 +311,7 @@ internal static unsafe class App
     {
         switch (cmd)
         {
+            case Cmd.Open: Ui.Open(Page.Home); return;
             case Cmd.Toggle: Toggle(); return;
             case Cmd.OffHere:
                 if (!_settings.OffIn.Remove(_app)) _settings.OffIn.Add(_app);
@@ -230,34 +319,33 @@ internal static unsafe class App
             case Cmd.Spelling: _settings.Spelling = !_settings.Spelling; break;
             case Cmd.SwitchKeyboard: _settings.SwitchKeyboard = !_settings.SwitchKeyboard; break;
             case Cmd.DoubleShift: _settings.SwapOnDoubleShift = !_settings.SwapOnDoubleShift; break;
-            case Cmd.Hotkey:
-                _settings.Hotkey = !_settings.Hotkey;
-                if (_settings.Hotkey) RegisterHotkey(); else Win32.UnregisterHotKey(_window, HotkeyId);
-                break;
-            case Cmd.Startup:
-                try { Settings.StartsWithWindows = !Settings.StartsWithWindows; } catch (Exception e) { Log(e); }
-                return;
-            case Cmd.KeptWords: OpenKeptWords(); return;
-            case Cmd.About:
-                Win32.MessageBox(_window, Texts.AboutText(Version), Texts.Name, Win32.MB_OK | Win32.MB_ICONINFORMATION | Win32.MB_SETFOREGROUND);
-                return;
+            case Cmd.Hotkey: Change(s => s.Hotkey = !s.Hotkey); return;
+            case Cmd.Startup: FlipStartup(); return;
             case Cmd.Exit: Win32.DestroyWindow(_window); return;
         }
         _settings.Save();
         ApplySettings();
     }
 
-    private static void Toggle()
+    public static void Toggle()
     {
         _settings.On = !_settings.On;
         _settings.Save();
         ApplySettings();
     }
 
+    private static readonly LayoutSettings Tested = new();
+
     private static void ApplySettings()
     {
-        _engine.Settings = _engine.Settings with { Spelling = _settings.Spelling, SwitchKeyboard = _settings.SwitchKeyboard };
-        _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app);
+        _engine.Settings = _engine.Settings with
+        {
+            Spelling = _settings.Spelling,
+            SwitchKeyboard = _settings.SwitchKeyboard,
+            Margin = _settings.Sureness switch { 0 => 4.5, 2 => 2.0, _ => Tested.Margin },   // the margins tested for each choice
+            SpellLetters = _settings.AccentsOnly ? double.PositiveInfinity : Tested.SpellLetters,
+        };
+        _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app) && (Ui.Handle == 0 || _foreground != Ui.Handle);
         _pipeline.Enabled = _settings.On && !_offHere;
         _pipeline.SwapOnDoubleShift = _settings.SwapOnDoubleShift;
         _pipeline.Reset();
@@ -269,6 +357,7 @@ internal static unsafe class App
             _shownTip = tip;
             UpdateTrayIcon();
         }
+        Ui.Refresh();
     }
 
     private static nint _shownIcon;
@@ -277,9 +366,9 @@ internal static unsafe class App
     private static void RegisterHotkey() =>
         Win32.RegisterHotKey(_window, HotkeyId, Win32.MOD_CONTROL | Win32.MOD_ALT | Win32.MOD_NOREPEAT, 'G');
 
-    private static string Display(string exe) => exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exe[..^4] : exe;
+    public static string Display(string exe) => exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exe[..^4] : exe;
 
-    private static void OpenKeptWords()
+    public static void OpenKeptWords()
     {
         try
         {
@@ -338,15 +427,24 @@ internal static unsafe class App
         {
             _foreground = window;
             string app = Win32.ProcessName(window);
-            if (!app.Equals("GreekAIFlow.exe", StringComparison.OrdinalIgnoreCase)) _app = app;
+            if (app.Length > 0 && !app.Equals("GreekAIFlow.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                _app = app;
+                Recent.RemoveAll(a => a.Equals(app, StringComparison.OrdinalIgnoreCase));
+                Recent.Insert(0, app);
+                if (Recent.Count > 6) Recent.RemoveAt(6);
+            }
             _capsLock = (Win32.GetKeyState(InputPipeline.VkCapital) & 1) != 0;
             ApplySettings();   // resets the engine and checks "keep off in this app"
         }
         if (down && vk == InputPipeline.VkCapital) _capsLock = !_capsLock;
         if (down) _lastKeyAt = Environment.TickCount64;
         bool shortcut = Win32.Down(InputPipeline.VkControl) || Win32.Down(InputPipeline.VkMenu) || Win32.Down(0x5B) || Win32.Down(0x5C);
+        if (window == Ui.Handle && window != 0 && !Ui.TypingHere) return false;   // the app's own window, outside the try-it box
         var raw = new RawKey(vk, down, _keyboards.Current(window), Win32.Down(InputPipeline.VkShift), _capsLock, shortcut);
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         bool swallow = _pipeline.OnKey(raw, Send);
+        if (down && _pipeline.Enabled) { _keyTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0; _keyCount++; }
         Emit(window);
         if (_pipeline.PendingSwap)
         {
@@ -381,6 +479,13 @@ internal static unsafe class App
     /// <summary>Sends what the pipeline asked for: keys, text and keyboard switches, in order.</summary>
     private static void Emit(nint window)
     {
+        if (Send.Any(o => o.Kind == OutputKind.Backspaces && o.Count > 0))
+        {
+            FixesSession++;
+            _settings.FixesTotal++;
+            if (FixesSession % 25 == 0) _settings.Save();
+            Ui.Refresh();
+        }
         foreach (Output o in Send)
         {
             switch (o.Kind)

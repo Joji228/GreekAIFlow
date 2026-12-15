@@ -235,6 +235,71 @@ internal static unsafe partial class Win32
     [LibraryImport("kernel32.dll")]
     public static partial ushort GetUserDefaultUILanguage();
 
+    // ------------------------------------------------------------------ the settings window
+
+    public const uint WM_ACTIVATE = 0x0006, WM_PAINT = 0x000F, WM_ERASEBKGND = 0x0014, WM_SETCURSOR = 0x0020, WM_SETFONT = 0x0030,
+        WM_SETICON = 0x0080, WM_NCHITTEST = 0x0084, WM_CHAR = 0x0102, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDBLCLK = 0x0203,
+        WM_CTLCOLOREDIT = 0x0133, WM_MOUSELEAVE = 0x02A3, WM_DPICHANGED = 0x02E0, WM_KILLFOCUS = 0x0008, WM_SETFOCUS = 0x0007,
+        EM_SETCUEBANNER = 0x1501, EM_SETSEL = 0x00B1;
+    public const uint WS_POPUP = 0x80000000, WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000,
+        WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_TABSTOP = 0x00010000, WS_EX_APPWINDOW = 0x00040000,
+        ES_AUTOHSCROLL = 0x80, CS_DROPSHADOW = 0x00020000;
+    public const int HTCLIENT = 1, HTCAPTION = 2, SW_HIDE = 0, SW_SHOW = 5, SW_MINIMIZE = 6, SW_RESTORE = 9;
+    public const uint SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SRCCOPY = 0x00CC0020, TME_LEAVE = 2;
+    public const int IDC_ARROW = 32512, IDC_HAND = 32649, IDC_IBEAM = 32513, VK_TAB = 0x09, VK_RETURN = 0x0D, VK_ESCAPE = 0x1B,
+        VK_SPACE = 0x20, VK_LEFT = 0x25, VK_UP = 0x26, VK_RIGHT = 0x27, VK_DOWN = 0x28;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int left, top, right, bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PAINTSTRUCT { public nint hdc; public int fErase; public RECT rcPaint; public int fRestore, fIncUpdate; public fixed byte rgbReserved[32]; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TRACKMOUSEEVENT { public uint cbSize, dwFlags; public nint hwndTrack; public uint dwHoverTime; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MONITORINFO { public uint cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+
+    [LibraryImport("user32.dll")] public static partial nint BeginPaint(nint hwnd, PAINTSTRUCT* ps);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool EndPaint(nint hwnd, PAINTSTRUCT* ps);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool InvalidateRect(nint hwnd, RECT* rect, [MarshalAs(UnmanagedType.Bool)] bool erase);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetClientRect(nint hwnd, RECT* rect);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ShowWindow(nint hwnd, int cmd);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsWindow(nint hwnd);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool IsIconic(nint hwnd);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool MoveWindow(nint hwnd, int x, int y, int w, int h, [MarshalAs(UnmanagedType.Bool)] bool repaint);
+    [LibraryImport("user32.dll", EntryPoint = "LoadCursorW")] public static partial nint LoadCursor(nint instance, nint id);
+    [LibraryImport("user32.dll")] public static partial nint SetCursor(nint cursor);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ScreenToClient(nint hwnd, POINT* p);
+    [LibraryImport("user32.dll")] public static partial nint GetFocus();
+    [LibraryImport("user32.dll")] public static partial nint SetFocus(nint hwnd);
+    [LibraryImport("user32.dll")] public static partial nint SetCapture(nint hwnd);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ReleaseCapture();
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool TrackMouseEvent(TRACKMOUSEEVENT* e);
+    [LibraryImport("user32.dll")] public static partial uint GetDpiForWindow(nint hwnd);
+    [LibraryImport("user32.dll")] public static partial uint GetDoubleClickTime();
+    [LibraryImport("user32.dll")] public static partial nint MonitorFromPoint(POINT p, uint flags);
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetMonitorInfo(nint monitor, MONITORINFO* info);
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageW")] public static partial nint SendMessage(nint hwnd, uint msg, nint wParam, nint lParam);
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)] public static partial nint FindWindow(string? className, string? title);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool AllowSetForegroundWindow(int processId);
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextLengthW")] public static partial int GetWindowTextLength(nint hwnd);
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowTextW", StringMarshalling = StringMarshalling.Utf16)] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetWindowText(nint hwnd, string text);
+    [LibraryImport("gdi32.dll")] public static partial nint CreateCompatibleDC(nint dc);
+    [LibraryImport("gdi32.dll")] public static partial nint CreateCompatibleBitmap(nint dc, int w, int h);
+    [LibraryImport("gdi32.dll")] public static partial nint SelectObject(nint dc, nint obj);
+    [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool BitBlt(nint dc, int x, int y, int w, int h, nint src, int sx, int sy, uint rop);
+    [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DeleteDC(nint dc);
+    [LibraryImport("gdi32.dll", EntryPoint = "CreateFontW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint CreateFont(int height, int width, int escapement, int orientation, int weight, uint italic, uint underline, uint strikeOut,
+        uint charSet, uint outPrecision, uint clipPrecision, uint quality, uint pitchAndFamily, string face);
+    [LibraryImport("gdi32.dll")] public static partial nint CreateSolidBrush(uint color);
+    [LibraryImport("gdi32.dll")] public static partial uint SetTextColor(nint dc, uint color);
+    [LibraryImport("gdi32.dll")] public static partial uint SetBkColor(nint dc, uint color);
+    [LibraryImport("dwmapi.dll")] public static partial int DwmSetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);
+
     public static bool Down(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     public static void Copy(string text, char* into, int size)

@@ -11,6 +11,7 @@ internal sealed unsafe class Keyboards
     public Keyboards() => Refresh();
 
     public bool HasGreek => _greek != 0;
+    public bool HasEnglish => _english != 0 && (_english & 0x3FF) == 0x09;
 
     /// <summary>Reads the list of keyboards again (the user may have added one).</summary>
     public void Refresh()

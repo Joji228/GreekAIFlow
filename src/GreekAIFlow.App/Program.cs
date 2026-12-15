@@ -10,16 +10,27 @@ internal static class Program
     {
         if (args.Length >= 2 && args[0] == "--selftest") return SelfTest(args[1]);
         using var single = new Mutex(true, @"Local\GreekAIFlow", out bool first);
-        if (!first) return 0;   // already running
+        if (!first)
+        {
+            // Already running: started again from the exe or the Start menu, so show the running copy's window.
+            nint tray = Win32.FindWindow(App.TrayClass, null);
+            if (tray != 0) { Win32.AllowSetForegroundWindow(-1); Win32.PostMessage(tray, App.OpenMessage, 0, 0); }
+            return 0;
+        }
+        Page? open = null;
+        if (args.Length >= 1 && args[0] == "--open")
+            open = args.Length >= 2 && Enum.TryParse(args[1], true, out Page page) ? page : Page.Home;
         CharModel model;
-        try { model = LoadModel(); }
+        bool fromFile;
+        var watch = Stopwatch.StartNew();
+        try { (model, fromFile) = LoadModel(); }
         catch (Exception e)
         {
             App.Log(e);
             Win32.MessageBox(0, Texts.ModelError(e.Message), Texts.Name, Win32.MB_OK | Win32.MB_ICONERROR);
             return 1;
         }
-        try { return App.Run(model); }
+        try { return App.Run(model, watch.ElapsedMilliseconds, fromFile, open); }
         catch (Exception e)
         {
             App.Log(e);
@@ -29,13 +40,13 @@ internal static class Program
     }
 
     /// <summary>The model is built into the exe; a gru384.gafm next to it takes its place (to try another model).</summary>
-    private static CharModel LoadModel()
+    private static (CharModel Model, bool FromFile) LoadModel()
     {
         string beside = Path.Combine(AppContext.BaseDirectory, "gru384.gafm");
-        if (File.Exists(beside)) return CharModel.Load(beside);
+        if (File.Exists(beside)) return (CharModel.Load(beside), true);
         using Stream stream = typeof(Program).Assembly.GetManifestResourceStream("gru384.gafm")
                               ?? throw new FileNotFoundException("The model is missing from the exe.");
-        return CharModel.Load(stream);
+        return (CharModel.Load(stream), false);
     }
 
     /// <summary>
@@ -54,7 +65,7 @@ internal static class Program
         try
         {
             Stopwatch sw = Stopwatch.StartNew();
-            CharModel model = LoadModel();
+            CharModel model = LoadModel().Model;
             Check("model", true, $"{model.Hidden} hidden, {model.Layers} layers, {sw.ElapsedMilliseconds} ms");
 
             var pipeline = new InputPipeline(new LayoutEngine(model));
@@ -95,6 +106,8 @@ internal static class Program
             Check("icon", icon != 0);
             if (icon != 0) Win32.DestroyIcon(icon);
 
+            Check("window drawing", DrawOnce(out string drawn), drawn);
+
             nint hook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, &NoHook, Win32.GetModuleHandle(null), 0);
             Check("keyboard hook", hook != 0);
             if (hook != 0) Win32.UnhookWindowsHookEx(hook);
@@ -106,6 +119,39 @@ internal static class Program
         catch (Exception e) { Check("exception", false, e.ToString()); }
         File.WriteAllText(reportPath, report.ToString());
         return ok ? 0 : 1;
+    }
+
+    /// <summary>Calls every drawing function the window uses, on an off-screen bitmap.</summary>
+    private static unsafe bool DrawOnce(out string detail)
+    {
+        nint screen = Win32.CreateCompatibleDC(0);
+        nint bitmap;
+        var bih = new Win32.BITMAPINFOHEADER { biSize = (uint)sizeof(Win32.BITMAPINFOHEADER), biWidth = 200, biHeight = -100, biPlanes = 1, biBitCount = 32 };
+        void* bits;
+        bitmap = Win32.CreateDIBSection(0, &bih, 0, &bits, 0, 0);
+        nint old = Win32.SelectObject(screen, bitmap);
+        float h;
+        using (var c = new Canvas(screen, 1.5f))
+        {
+            var r = new Gdip.RectF(4, 4, 120, 40);
+            c.Clear(Pal.Bg);
+            c.Fill(r, Pal.Card, 8);
+            c.Stroke(r, Pal.Line, 8);
+            c.Circle(20, 20, 6, Pal.Clay);
+            c.Ring(20, 20, 9, Pal.Clay, 1.5f);
+            c.Line(0, 0, 10, 10, Pal.Cream, 1.5f);
+            c.Line("Γράψτε κανονικά", r, Font.BodyBold, Pal.Cream);
+            c.Centered("ρ", r, Font.Title, Pal.Clay);
+            c.Clip(r);
+            c.Unclip();
+            h = c.Text("Type as usual. Γράψτε κανονικά.", 4, 4, 80, Font.Body, Pal.Cream);
+        }
+        uint centre = ((uint*)bits)[50 * 200 + 30];
+        Win32.SelectObject(screen, old);
+        Win32.DeleteObject(bitmap);
+        Win32.DeleteDC(screen);
+        detail = $"text {h:0} px high, {(Canvas.HasSegoe ? "Segoe UI" : "fallback font")}";
+        return h > 10 && centre != 0;
     }
 
     [System.Runtime.InteropServices.UnmanagedCallersOnly]

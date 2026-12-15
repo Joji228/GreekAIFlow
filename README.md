@@ -79,19 +79,22 @@ A small tray app that fixes text as you type, in any program. **One 9 MB file, n
 
 1. **[Download GreekAIFlow-win-x64.zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip)** (or pick a version from [Releases](https://github.com/Joji228/GreekAIFlow/releases)).
 2. Unzip it anywhere and run **`GreekAIFlow.exe`**. If Windows says the publisher is unknown (the exe is not signed): **More info → Run anyway**.
-3. The **ρ** appears in the tray. Just type.
+3. A short welcome checks your keyboards and shows you around. Then the **ρ** waits in the tray. Just type.
+
+<p align="center"><img src="docs/images/app.png" width="760" alt="The Greek AI Flow window: on/off, words fixed, speed, and a box to try it"></p>
 
 | | |
 |---|---|
+| **Double-click the ρ** | The window: settings, the model, exceptions, a box to try it |
 | **Click the ρ** or press **Ctrl+Alt+G** | Pause and resume (the ρ turns stone grey) |
 | **Right-click the ρ** | The menu |
-| **Keep off in …** | Leaves the program you last typed in alone, such as a game or a password manager (the ρ dims there) |
-| **Fix Greek spelling and accents** | Optional, off at first |
-| **Options** | Switch the keyboard after a fix · Shift twice swaps the last word's language · Ctrl+Alt+G · Start with Windows |
+| **How sure before fixing** | Careful, Balanced (the tested default) or Eager |
+| **Fix Greek spelling and accents** | Optional, off at first: accents only, or accents and spelling |
+| **Exceptions** | Apps where it stays off, such as a game or a password manager (the ρ dims there), and words it never changes |
 | **Backspace twice** right after a fix | Puts back what you typed; that word is left alone from then on |
 
 - **Needs** the Greek and the US English keyboards in Windows (Settings › Time & language › Language).
-- **The menus** are in Greek when Windows is in Greek, and dark when Windows is dark.
+- **The window and menus** are in Greek when Windows is in Greek.
 - **Settings,** the words left alone and the error log are in `%AppData%\GreekAIFlow`.
 - **Not yet:** Greeklish mode. Programs running as administrator are skipped unless the app runs as administrator too.
 

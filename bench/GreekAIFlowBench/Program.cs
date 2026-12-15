@@ -22,6 +22,7 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_accent_add": settings = settings with { SpellAccentAdd = double.Parse(args[++i]) }; break;
         case "--spell_accent_move": settings = settings with { SpellAccentMove = double.Parse(args[++i]) }; break;
         case "--spell_letters": settings = settings with { SpellLetters = double.Parse(args[++i]) }; break;
+        case "--spell_later": settings = settings with { SpellLater = true }; break;
         case "--spell_prune": settings = settings with { SpellPrune = double.Parse(args[++i]) }; break;
         case "--spell_name_extra": settings = settings with { SpellNameExtra = double.Parse(args[++i]) }; break;
         case "--skip":
@@ -51,6 +52,7 @@ foreach (string path in files)
         LayoutEngine engine = new LayoutEngine(model, settings);
         Box box = new Box(engine, start);
         box.TypeText(typed);
+        box.Flush();
         words += text.Split(' ').Length;
         wordEnds += box.WordEnds;
         worst = Math.Max(worst, box.Worst);
@@ -86,6 +88,15 @@ sealed class Box(LayoutEngine engine, Layout active)
     }
 
     private static bool IsGreek(char c) => c is >= 'Ͱ' and <= 'Ͽ';
+
+    /// <summary>Typing stopped: the engine may still fix the last word (spelling judged one word later).</summary>
+    public void Flush()
+    {
+        KeyAction a = engine.Flush();
+        if (!a.Swallow) return;
+        _text.Length -= Math.Min(a.Backspaces, _text.Length);
+        _text.Append(a.Text);
+    }
 
     private void Press(KeyEvent e)
     {

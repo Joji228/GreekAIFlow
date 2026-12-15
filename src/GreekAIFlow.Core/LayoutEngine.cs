@@ -54,6 +54,9 @@ public sealed record LayoutSettings
     public double SpellNameExtra { get; init; } = 3.0;
     /// <summary>Speed: spelling candidates this many nats behind the best partway through the word are dropped.</summary>
     public double SpellPrune { get; init; } = 12.0;
+    /// <summary>Judge a word's spelling when the next word ends, with that word as context (call <see
+    /// cref="LayoutEngine.Flush"/> when typing stops, so the last word is judged too).</summary>
+    public bool SpellLater { get; init; }
     /// <summary>Switch the window's keyboard after a fix, so the next words come out right.</summary>
     public bool SwitchKeyboard { get; init; } = true;
     /// <summary>Backspace twice right after a fix puts back what was typed, and remembers the word.</summary>
@@ -94,6 +97,7 @@ public sealed class LayoutEngine
     private Layout _wordLayout;
     private bool _wordInvalid, _keepWord, _inAddress, _freshField = true;
     private UndoInfo? _undo;
+    private Word? _pending;                 // SpellLater: the word whose spelling is judged when the next word ends
 
     public LayoutSettings Settings { get; set; }
 
@@ -119,6 +123,7 @@ public sealed class LayoutEngine
         _wordInvalid = _keepWord = _inAddress = false;
         _freshField = true;
         _undo = null;
+        _pending = null;
     }
 
     public KeyAction Process(KeyEvent e)
@@ -147,7 +152,111 @@ public sealed class LayoutEngine
     /// <summary>Symbols that suggest a password or code rather than text, right after the first word in a box.</summary>
     private const string PasswordSymbols = @"@#$%^&*_+=|\/<>{}[]~";
 
+    /// <summary>
+    /// Ends a word. With <see cref="LayoutSettings.SpellLater"/>, the word before it may be respelled too, now that
+    /// the model can see this word after it: the two are then erased and typed again in one action.
+    /// </summary>
     private KeyAction EndWord(KeyEvent boundary)
+    {
+        Word? prev = _pending;
+        _pending = null;
+        if (prev == null) return EndWordCore(boundary);
+        if (_history.Count == 0 || _history[^1] != prev) return EndWordCore(boundary);
+        if (_keys.Count == 0)
+        {
+            // No word: Enter or Tab end the text here (judge the waiting word now); punctuation joins its separator.
+            if (boundary.Kind is KeyKind.Enter or KeyKind.Tab)
+            {
+                _pending = prev;
+                KeyAction flushed = Flush();
+                KeyAction rest = EndWordCore(boundary);
+                return flushed.Swallow ? flushed with { PressEnter = boundary.Kind == KeyKind.Enter, ReplayKey = boundary.Kind == KeyKind.Tab } : rest;
+            }
+            KeyAction a = EndWordCore(boundary);
+            if (_history.Count > 0 && _history[^1] == prev) _pending = prev;
+            return a;
+        }
+
+        int pi = _history.Count - 1;
+        CharModel.State prevBefore = StateBefore(pi);
+        string prevToken = TokenBefore(pi), prevScreen = prev.Screen;
+        var (shown, eats) = Keyboard.Render(_keys, _wordLayout);
+        Layout active = boundary.Layout;
+        KeyAction action = EndWordCore(boundary);
+        if (shown == null || eats || action.SendKeyFirst || prev.Layout != Layout.Greek || prev.Screen != prevScreen) return action;
+        if (action.Swallow && action.Backspaces != shown.Length) return action;   // it retyped words before it too
+
+        // What the current word becomes, and what follows it, as the box will show them.
+        string newCur, curWord;
+        if (action.Swallow)
+        {
+            newCur = action.Text;
+            curWord = _history.Count > 0 && _history[^1] != prev ? _history[^1].Screen : action.Text.TrimEnd(' ');
+        }
+        else
+        {
+            string typedSep = boundary.Kind switch
+            {
+                KeyKind.Space => " ",
+                KeyKind.Key => (active == Layout.English ? Keyboard.English(boundary.Key) : Keyboard.Greek(boundary.Key))?.ToString() ?? "\0",
+                _ => "",
+            };
+            if (typedSep == "\0") return action;
+            newCur = shown + typedSep;
+            curWord = shown;
+        }
+        string tail = boundary.Kind == KeyKind.Space ? " " : "";
+        string? fixedPrev = Spell(prevBefore, prevScreen, prev.Sep + curWord + tail, prevToken);
+        if (fixedPrev == null) return action;
+
+        prev.Screen = fixedPrev;
+        prev.After = prevBefore.Clone();
+        _model.Read(prev.After, fixedPrev);
+        int at = _history.IndexOf(prev);
+        if (at >= 0 && at + 1 < _history.Count)
+        {
+            Word cur = _history[at + 1];
+            cur.After = prev.After.Clone();
+            _model.Read(cur.After, prev.Sep);
+            _model.Read(cur.After, cur.Screen);
+        }
+        _undo = null;
+        return new KeyAction(true, prevScreen.Length + prev.Sep.Length + shown.Length, fixedPrev + prev.Sep + newCur,
+            PressEnter: action.PressEnter || (!action.Swallow && boundary.Kind == KeyKind.Enter),
+            ReplayKey: action.ReplayKey || (!action.Swallow && boundary.Kind == KeyKind.Tab),
+            SwitchTo: action.SwitchTo);
+    }
+
+    /// <summary>
+    /// With <see cref="LayoutSettings.SpellLater"/>: judge the waiting word now, with nothing after it. Call it when
+    /// typing stops (a pause, Enter, the window losing focus). Returns the fix to apply, or PassThrough.
+    /// </summary>
+    public KeyAction Flush()
+    {
+        Word? p = _pending;
+        _pending = null;
+        if (p == null || _history.Count == 0 || _history[^1] != p || _keys.Count > 0) return KeyAction.PassThrough;
+        int pi = _history.Count - 1;
+        CharModel.State before = StateBefore(pi);
+        string? fixedWord = Spell(before, p.Screen, "", TokenBefore(pi));
+        if (fixedWord == null) return KeyAction.PassThrough;
+        string old = p.Screen;
+        p.Screen = fixedWord;
+        p.After = before.Clone();
+        _model.Read(p.After, fixedWord);
+        _undo = null;
+        return new KeyAction(true, old.Length + p.Sep.Length, fixedWord + p.Sep);
+    }
+
+    /// <summary>The token just before history[index] (the previous word with what follows it), "" if none.</summary>
+    private string TokenBefore(int index)
+    {
+        if (index == 0) return "";
+        string last = (_history[index - 1].Screen + _history[index - 1].Sep).TrimEnd(' ');
+        return last.Length == 0 ? "" : last[(last.LastIndexOf(' ') + 1)..];
+    }
+
+    private KeyAction EndWordCore(KeyEvent boundary)
     {
         string sep;
         bool portable;
@@ -265,6 +374,14 @@ public sealed class LayoutEngine
 
     private KeyAction Keep(Word word, CharModel.State context, string sep, bool portable, bool lineEnds, string tail, Layout typedIn)
     {
+        if (typedIn == Layout.Greek && Settings.Spelling && Settings.SpellLater && !lineEnds && sep.Length > 0)
+        {
+            word.After = context.Clone();
+            _model.Read(word.After, word.Screen);
+            AddToHistory(word, sep, portable, lineEnds);
+            _pending = word;   // judged when the next word ends, or at Flush
+            return KeyAction.PassThrough;
+        }
         if (typedIn == Layout.Greek && Spell(context, word.Screen, tail) is string better)
         {
             string old = word.Screen;
@@ -314,7 +431,7 @@ public sealed class LayoutEngine
     }
 
     /// <summary>A better spelling of a Greek word (punctuation stuck to it kept), or null.</summary>
-    private string? Spell(CharModel.State context, string text, string tail)
+    private string? Spell(CharModel.State context, string text, string tail, string? prevToken = null)
     {
         if (!Settings.Spelling) return null;
         int start = 0, end = text.Length;
@@ -325,12 +442,7 @@ public sealed class LayoutEngine
         if (cands.Count < 2) return null;
         // Spellings already far behind partway through the word cannot win by a margin at its end: stop reading them.
         double[] scores = _model.LogProbMany(context, cands.Select(c => text[..start] + c + text[end..] + tail).ToList(), Settings.SpellPrune);
-        string prev = "";
-        if (_history.Count > 0)
-        {
-            string last = (_history[^1].Screen + _history[^1].Sep).TrimEnd(' ');
-            prev = last.Length == 0 ? "" : last[(last.LastIndexOf(' ') + 1)..];
-        }
+        string prev = prevToken ?? TokenBefore(_history.Count);
         string best = Spelling.Choose(core, cands, scores, Spelling.SentenceStart(prev), Settings);
         return best == core ? null : text[..start] + best + text[end..];
     }
@@ -379,6 +491,7 @@ public sealed class LayoutEngine
 
     private void ClearHistory()
     {
+        _pending = null;
         _history.Clear();
         _base = _model.Start();
     }
@@ -387,6 +500,7 @@ public sealed class LayoutEngine
 
     private KeyAction Backspace()
     {
+        _pending = null;
         if (_keys.Count > 0)
         {
             RemoveLastKey();
@@ -440,6 +554,7 @@ public sealed class LayoutEngine
     /// <summary>Shift twice: the word being typed, or the last one, in the other language.</summary>
     private KeyAction SwapLastWord()
     {
+        _pending = null;
         _undo = null;
         if (_keys.Count > 0)
         {

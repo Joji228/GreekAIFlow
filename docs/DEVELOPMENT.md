@@ -73,7 +73,12 @@ It restarts every unfinished job that is not running, marks finished ones with `
    - Decisions were identical on 300 spell_fix sentences.
    - Speed went from about 88 to about 340 sentences per minute. Per word, it is now 10.2 ms on average and 101 ms at worst.
    - Python does not prune. If the engines ever disagree, compare with `--spell_prune 1000`.
-2. **Decide spelling one word later.** Re-judge the previous word once the next word is typed. Offline this adds 3 points: spell_fix 61.5% against 58.6%, at the same safety. Do it in both engines and keep them in step.
+2. **Built in both engines, being measured: decide spelling one word later.**
+   - **Settings:** `spell_later` in Python and `SpellLater` in C#. Use them with `spell_letters` 9, the value tuned for this mode.
+   - **How it works:** a Greek word kept as typed waits. When the next word ends, it is judged with that word as context. If it changes, both words are erased and typed again in one action.
+   - **Flush:** `flush()` / `Flush()` judges the waiting word when typing stops. The app must call it on a pause, Enter or focus loss. The test runners call it at the end of each sentence.
+   - **Parity:** C# and Python gave identical output on the first 150 sentences each of spell_fix and spell_ok, 300 in all.
+   - **Full Python run on the dev spelling sets:** jobs `later_*` in `runs/jobs.txt`, writing `data/results/later_dev_*.jsonl`. Offline this was +3 points (spell_fix 61.5% against 58.6%) at the same safety. If the full run confirms it, make it the default in both engines and update the README.
 3. **Port Greeklish to C#.** The Python reference is `GreeklishEngine` in `gaf/engine.py`. Use `AdvanceBatch` for the beam, and aim for about 50 ms per word or less.
 4. **Retrain with less unaccented Greek, or none** (`gaf/prepare.py`, currently 8%). Missing accents are the main spelling miss.
 5. **Windows tray app,** built by GitHub Actions. **Needs the owner's decision first:** reuse GreekReFlow's GPLv3 app shell, which makes this project GPLv3, or write a new one.

@@ -8,7 +8,7 @@ It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dict
 
 > **Status: engine and model work; first Windows app preview.**
 > On the same test sentences it beats GreekReFlow on wrong-keyboard fixes, mixed Greek/English and Greeklish, and is level on leaving correct text alone.
-> The [Windows tray app](#windows-app-preview) is an early preview: keyboard fixes and spelling work, Greeklish is not in it yet.
+> The [Windows tray app](#windows-app-preview) is an early preview: one 9 MB exe; keyboard fixes and spelling work, Greeklish is not in it yet.
 
 ![Greek AI Flow vs GreekReFlow on the same 2,000-sentence test sets](docs/images/results.png)
 
@@ -63,20 +63,29 @@ These rules are plain code, never left to the model.
 
 ## Windows app (preview)
 
-A small tray app that runs in the background and fixes text as you type, in any program.
+<img src="docs/images/icon.png" width="48" align="left" alt="">
 
-- **Download:** each build on GitHub (Actions › *Windows app*) produces `GreekAIFlow-win-x64.zip`. Unzip it anywhere and run `GreekAIFlow.exe`; nothing to install, and .NET is included.
-- **Needs** the Greek and US English keyboards in Windows (Settings › Time & language › Language & region).
-- **Tray menu:**
-  - On / off (or click the icon).
-  - Fix Greek spelling and accents.
-  - Switch the keyboard after a fix.
-  - Shift twice swaps the last word.
-  - Start with Windows.
-  - Words left alone.
-- **Undo:** press Backspace twice right after a fix to get your word back as typed; that word is left alone from then on.
-- **Settings** are kept in `%AppData%\GreekAIFlow`.
-- **Not yet:** Greeklish mode; windows running as administrator are skipped unless the app runs as administrator too.
+A small tray app that fixes text as you type, in any program. **One 9 MB file, nothing to install, no .NET needed:** the model is inside the exe. Windows 10 and 11, 64-bit.
+
+<br clear="left">
+
+1. Download **`GreekAIFlow-win-x64.zip`** from [Releases](https://github.com/Joji228/GreekAIFlow/releases).
+2. Unzip it anywhere and run **`GreekAIFlow.exe`**. If Windows says the publisher is unknown (the exe is not signed): **More info → Run anyway**.
+3. A blue **α** appears in the tray. Just type.
+
+| | |
+|---|---|
+| **Click the α** or press **Ctrl+Alt+G** | Pause and resume (the α turns grey) |
+| **Right-click the α** | The menu |
+| **Keep off in …** | Leaves the program you last typed in alone, such as a game or a password manager (the α turns amber there) |
+| **Fix Greek spelling and accents** | Optional, off at first |
+| **Options** | Switch the keyboard after a fix · Shift twice swaps the last word's language · Ctrl+Alt+G · Start with Windows |
+| **Backspace twice** right after a fix | Puts back what you typed; that word is left alone from then on |
+
+- **Needs** the Greek and the US English keyboards in Windows (Settings › Time & language › Language).
+- **The menus** are in Greek when Windows is in Greek, and dark when Windows is dark.
+- **Settings,** the words left alone and the error log are in `%AppData%\GreekAIFlow`.
+- **Not yet:** Greeklish mode. Programs running as administrator are skipped unless the app runs as administrator too.
 
 ## Results
 
@@ -236,7 +245,7 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 | Path | What is there |
 |---|---|
 | `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, Greeklish, spelling, guardrails, and the key handling the app uses |
-| `src/GreekAIFlow.App/` | The Windows tray app: keyboard hook, sending fixes, switching the keyboard, menu |
+| `src/GreekAIFlow.App/` | The Windows tray app, in plain Win32 compiled to native code: keyboard hook, sending fixes, switching the keyboard, tray menu |
 | `models/` | The trained model: `gru384.pt` for Python, `gru384.gafm` for C# |
 | `.github/workflows/` | Builds and tests the Windows app on every push |
 | `gaf/` | Python: data, training, the reference engine, evaluation, charts |

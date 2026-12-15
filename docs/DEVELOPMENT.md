@@ -32,7 +32,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - the line counts of the result files
 
 **State (2026-12-15, 17:05 Greek time):** no jobs running.
-- **Windows app preview** written (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds it (`.github/workflows/windows.yml`). It has never been run on real Windows yet: the owner is the first tester. Greeklish is not in the app yet.
+- **Windows app v0.2.0 preview:** a native 9.4 MB exe (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds and self-tests it (`.github/workflows/windows.yml`) and publishes releases on `v*` tags. The owner tests it on Windows 10 next. Greeklish is not in the app yet.
 - **Fine-tuned model is the default** (step 4 below).
 
 Earlier the same day:
@@ -120,6 +120,12 @@ Earlier the same day:
    - Most of the el_ok-with-spelling losses are accents added to unaccented chat text (ηθελα → ήθελα, Εχω → Έχω); about 3 are real mistakes (a name, αγριόχοιρου → αγριόχειρου, Ελίζα-Αννα → Ελίζα-Anna).
    - The original model is kept as `data/gru384_base.gafm` on this machine and in git history.
 5. **Windows tray app: preview done, needs real-Windows testing.** The owner chose a **new app shell** (not GreekReFlow's), so the license is the owner's choice; MIT was suggested and is not decided yet (there is no LICENSE file).
+   - **Shell (v0.2.0):** plain Win32 through `LibraryImport` (no WinForms), published with Native AOT. It is one exe of 9.4 MB with the model built in as a resource. A `gru384.gafm` next to the exe overrides the built-in model.
+     - Files: `Win32.cs` (interop; `INPUT` is 40 bytes and `NOTIFYICONDATAW` 976 on x64), `App.cs` (window, tray, menu, hooks, sending), `IconArt.cs` (the tray icon drawn at the system icon size: GDI greyscale text for α plus a smoothed rounded square), `Settings.cs` (`%AppData%\GreekAIFlow\settings.ini`), `Texts.cs` (Greek if the Windows UI language is Greek), `Program.cs` (single instance, `--selftest REPORT`).
+     - Menu: Pause/Turn on (bold, Ctrl+Alt+G), Keep off in <last app typed in> (icon turns amber there), spelling, Options submenu (switch keyboard, Shift twice, hotkey, start with Windows), words left alone, About, Exit. Dark menus via the undocumented uxtheme ordinals 135/136, guarded.
+     - `tools/make_icon.py` draws `app.ico` and `docs/images/icon.png`.
+     - The GitHub build runs `GreekAIFlow.exe --selftest` on Windows: model, engine sentence, icon, keyboard hook and struct sizes. All passed on the first run (model load 27 ms).
+     - A tag `v*` publishes a GitHub release with `GreekAIFlow-win-x64.zip`.
    - **Design:** a low-level keyboard hook on the UI thread runs every key through `InputPipeline` → `LayoutEngine`.
      - Fixes are sent with `SendInput` (text as Unicode characters), marked with `dwExtraInfo` so the hook skips the app's own input.
      - Keys pressed while sent input is still on its way are swallowed and sent again after it, so a fast typist's next letters do not land inside a fix. If Windows drops sent input (for example, to an elevated window), this gives up after 300 ms.

@@ -44,16 +44,18 @@ def load(path):
 @torch.no_grad()
 def score(model, vocab, context, candidates):
     """log P(candidate | context) for each candidate, in nats, in one batch."""
+    device = next(model.parameters()).device
     ctx = [1] + vocab.encode(context)               # start from a newline
     state = None
     if len(ctx) > 1:
-        _, state = model(torch.tensor([ctx[:-1]], dtype=torch.long))   # read the context once
+        _, state = model(torch.tensor([ctx[:-1]], dtype=torch.long, device=device))   # read the context once
     last = ctx[-1]
     seqs = [vocab.encode(c) for c in candidates]
     n = max(len(s) for s in seqs)
     inp = torch.tensor([[last] + s + [0] * (n - len(s)) for s in seqs], dtype=torch.long)[:, :n]
     tgt = torch.tensor([s + [0] * (n - len(s)) for s in seqs], dtype=torch.long)
     mask = torch.tensor([[1] * len(s) + [0] * (n - len(s)) for s in seqs], dtype=torch.float)
+    inp, tgt, mask = inp.to(device), tgt.to(device), mask.to(device)
     logits, _ = model(inp, None if state is None else state.expand(-1, len(seqs), -1).contiguous())
-    logp = torch.log_softmax(logits, -1).gather(-1, tgt.unsqueeze(-1)).squeeze(-1)
+    logp = torch.log_softmax(logits.float(), -1).gather(-1, tgt.unsqueeze(-1)).squeeze(-1)
     return (logp * mask).sum(-1).tolist()

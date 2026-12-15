@@ -1,6 +1,6 @@
 """Packs the training text into one array of character ids for training, plus a small dev array.
 
-Usage: python3 -m gaf.prepare [total_million_chars] [--unaccented 0.08] [--caps 0.02] [--out NAME --keep_vocab]
+Usage: python3 -m gaf.prepare [total_million_chars] [--unaccented 0.08] [--caps 0.02] [--out NAME --keep_vocab] [--extra]
 
 Takes only lines of the train split (see data.py), in these shares:
   Greek subtitles 30%, Greek Wikipedia 25%, English subtitles 25%, English Wikipedia 20%.
@@ -8,7 +8,8 @@ Some Greek lines are added a second time without accents (8%) or in capitals (2%
 and the model must still recognize them as Greek. Lines are shuffled and joined with newlines.
 Writes data/train.bin and data/dev.bin (uint16 ids) and gaf/vocab.json.
 With --out NAME it writes data/train_NAME.bin and data/dev_NAME.bin instead, for fine-tuning; --keep_vocab reuses
-gaf/vocab.json so the ids match an existing model.
+gaf/vocab.json so the ids match an existing model. --extra also reads data/text/SOURCE_b.txt where it exists
+(more subtitles, from tools/extract_subs.py with offset 12), for the bigger models.
 """
 import argparse, json, random
 from collections import Counter
@@ -23,18 +24,23 @@ MAX_LINE = 600
 VOCAB_MIN = 2000          # characters rarer than this (per ~400M) become <unk>
 UNK, NL = 0, 1
 
+EXTRA = False
+
 def read(source, budget, split, rng):
     """Lines of the split from one source, about `budget` characters, spread over the whole file."""
-    path = TEXT / f"{source}.txt"
-    size = path.stat().st_size
-    # Greek is 2 bytes per letter in UTF-8: estimate characters from a sample.
-    with open(path, encoding="utf-8") as f:
-        sample = f.read(1_000_000)
-    chars_total = size * len(sample) / len(sample.encode("utf-8"))
+    paths = [TEXT / f"{source}.txt"]
+    if EXTRA and (TEXT / f"{source}_b.txt").exists():
+        paths.append(TEXT / f"{source}_b.txt")
+    chars_total = 0
+    for path in paths:
+        # Greek is 2 bytes per letter in UTF-8: estimate characters from a sample.
+        with open(path, encoding="utf-8") as f:
+            sample = f.read(1_000_000)
+        chars_total += path.stat().st_size * len(sample) / len(sample.encode("utf-8"))
     keep = min(1.0, budget / (chars_total * (0.96 if split == "train" else 0.02)))
     out, got = [], 0
-    with open(path, encoding="utf-8") as f:
-        for line in f:
+    for line in (l for path in paths for l in open(path, encoding="utf-8")):
+        if True:
             line = line.rstrip("\n")[:MAX_LINE]
             if not line or split_of(line) != split or rng.random() > keep:
                 continue
@@ -81,7 +87,7 @@ def encode(text, vocab):
     return np.concatenate(out)
 
 def main():
-    global UNACCENTED, CAPS
+    global UNACCENTED, CAPS, EXTRA
     ap = argparse.ArgumentParser()
     ap.add_argument("total", type=float, nargs="?", default=400, help="million characters")
     ap.add_argument("--unaccented", type=float, default=UNACCENTED, help="share of Greek lines added again without accents")
@@ -89,8 +95,9 @@ def main():
     ap.add_argument("--out", default="", help="write data/train_OUT.bin and data/dev_OUT.bin")
     ap.add_argument("--keep_vocab", action="store_true", help="reuse gaf/vocab.json")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--extra", action="store_true", help="also read the SOURCE_b.txt files")
     args = ap.parse_args()
-    UNACCENTED, CAPS = args.unaccented, args.caps
+    UNACCENTED, CAPS, EXTRA = args.unaccented, args.caps, args.extra
     total = args.total * 1e6
     rng = random.Random(args.seed)
     print("train:")

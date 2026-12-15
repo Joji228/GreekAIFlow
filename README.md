@@ -1,53 +1,242 @@
 # Greek AI Flow
 
-Fixes Greek and English typed with the wrong keyboard language, and turns Greeklish into Greek, as you type,
-using a tiny AI model that runs on the CPU, with no dictionaries and no internet.
+**Type in Greek or English without checking which keyboard is on.**
+Greek AI Flow fixes words typed on the wrong keyboard language, turns Greeklish into Greek and, if you want, fixes Greek accents and spelling, as you type.
+Instead of dictionaries it uses a tiny language model (1.9M parameters, about 8 MB). The model runs on your own CPU, with no internet and no cloud.
 
-**Status:** early work. Building the data and the benchmark against
-[GreekReFlow](https://github.com/Joji228/GreekReFlow), the dictionary-based engine it aims to beat.
+It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dictionary-based engine, and is measured against it on the same test sentences.
+
+> **Status: engine and model work; no installable app yet.**
+> On the same test sentences it beats GreekReFlow on wrong-keyboard fixes, mixed Greek/English and Greeklish, and is level on leaving correct text alone.
+> The Windows tray app is the next milestone (see [Roadmap](#roadmap)).
+
+![Greek AI Flow vs GreekReFlow on the same 2,000-sentence test sets](docs/images/results.png)
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Results](#results)
+- [How it works](#how-it-works)
+- [The model](#the-model)
+- [Build and run it yourself](#build-and-run-it-yourself)
+- [Repository layout](#repository-layout)
+- [Roadmap](#roadmap)
+- [Credits](#credits)
 
 ## What it does
 
-The same as GreekReFlow, with an AI engine in place of the dictionaries:
+It has the same features as GreekReFlow, with an AI engine in place of the dictionaries.
 
-1. **Wrong keyboard language, fixed as you type.** Greek typed on the English keyboard (`kalhm;era` → καλημέρα)
-   and English typed on the Greek one (`ηελλο` → hello) are retyped when the word ends, and the keyboard is switched
-   for you so the rest comes out right. English words inside Greek text stay English. Shift twice swaps the last
-   word; Backspace twice undoes a fix and remembers the word.
-2. **Greeklish to Greek**, with accents: `pws eisai?` → πώς είσαι;
-3. **Spelling and accent fixes** (new, optional): missing or wrong accents and common misspellings
-   (`Πρεπει` → Πρέπει, `υπόθαση` → υπόθεση), only when the model is confident.
+### 1. Wrong keyboard language, fixed as you type
 
-All three use the same small model: rules list what a word could be, the model picks the likeliest in context.
+| You type | With the keyboard on | You get |
+|---|---|---|
+| `kalhm;era` | English | καλημέρα |
+| `ηελλο` | Greek | hello |
+
+- **When it acts:** the word is retyped when it ends, and the keyboard switches for you so the rest of the sentence comes out right.
+- **Mixed text:** English words inside Greek text stay English, for example *Πήγα στο meeting με τον Γιώργο*.
+- **Shift twice** swaps the last word to the other language.
+- **Backspace twice** undoes a fix, and the word is remembered so it is not fixed again.
+
+### 2. Greeklish to Greek, with accents
+
+| You type | You get |
+|---|---|
+| `kalimera, ti kaneis?` | καλημέρα, τι κάνεις; |
+| `to meeting einai stis 5` | το meeting είναι στις 5 |
+
+English words in the middle of Greeklish are left alone.
+
+### 3. Greek spelling and accent fixes (optional)
+
+Missing accents and common vowel mix-ups (ι/η/υ/ει/οι, ο/ω, ε/αι) are corrected, but only when the model is confident. This mode is off by default.
+
+### Never touched
+
+- Passwords.
+- Web and e-mail addresses.
+- Words you have undone once.
+
+These rules are plain code, never left to the model.
+
+## Results
+
+Both engines type the same sentences into a simulated text box, key by key, from the same starting keyboard. The test sentences come from Wikipedia and film subtitles, held out from training. There are 2,000 sentences per test (2,500 for Greeklish).
+
+A sentence counts as right only if every character matches; one wrong word makes the whole sentence wrong.
+
+| Test | Greek AI Flow | GreekReFlow |
+|---|---|---|
+| Greek typed on the English keyboard | **99.6%** | 98.7% |
+| English typed on the Greek keyboard | **99.2%** | 95.6% |
+| Greek and English in one sentence | **74.3%** | 55.2% |
+| Greek typed correctly: must stay as typed | **99.9%** | 99.4% |
+| English typed correctly: must stay as typed | 99.6% | **99.7%** |
+| Greeklish to Greek | **53.5%** | 43.5% |
+| Greek with one spelling mistake (spelling fixes on) | **57.4%** | 0.0% |
+| Correct Greek: must stay (spelling fixes on) | 90.7% | **98.6%** |
+
+<sub>Sentences exactly right, dev split.
+
+- The words-right figures are in the chart above.
+- The two "spelling fixes on" rows use Greek Wikipedia sentences.
+- GreekReFlow has no spelling-fix mode; its spelling-row numbers are its normal behaviour on the same text.
+- The test split is kept back for one final measurement.</sub>
+
+**What the numbers say**
+
+- **Mixed Greek and English is the biggest win.** A dictionary has to guess one word at a time, while the model reads the whole sentence.
+- **Wrong keyboard fixes are at least as good as GreekReFlow's,** with fewer false fixes in Greek.
+- **English typed correctly is the one place it is behind:** 99.6% against 99.7%. The misses are mostly unusual names at the start of a sentence.
+- **Greeklish is clearly better, but accents are still the weak point.** Ignoring accents, 95.2% of Greeklish words are right, against 92.0% for GreekReFlow.
+- **Spelling fixes are new; GreekReFlow has none.** They catch 57% of the mistakes, but they also change about 1 in 11 correct sentences, mostly names and rare words. They stay off by default until that is fixed (see [Roadmap](#roadmap)).
+
+### Speed and size
+
+| | Greek AI Flow | GreekReFlow |
+|---|---|---|
+| What it needs | an 8 MB model file | 20.6 MB of word lists |
+| Time per word | 3.1 ms on average, 36 ms at worst | about 0.02 ms |
+| Runs on | CPU, plain C#, no extra runtime | CPU, C# |
+
+- The speeds were measured with the C# engine on a cloud CPU core, over 90,000 words.
+- At about 3 ms per word, the fix lands well before the next key press.
 
 ## How it works
 
-- **The model:** a small character-level language model (about 3M parameters, a few MB) trained on Greek
-  and English text. It answers one question: given the words just typed, how likely is this next word?
-- **Wrong keyboard language:** every word has exactly two readings, one per layout (`kalhm;era` / καλημέρα).
-  The model scores both in context, together with the few words before, and the word is retyped only if the
-  other reading wins by a clear margin.
-- **Greeklish:** a table of what each Latin letter can stand for (i → ι, η, υ, ει, οι…) and where an accent can
-  go. The model searches those options and picks the likeliest word. It can only write words that match the
-  keys pressed.
-- **Rules where rules are better:** passwords, web and e-mail addresses, undo and your own list of words to
-  leave alone are plain code, never left to the model.
-- **Small and fast:** inference is plain C#, with no runtime to install, under 10 ms per word on an ordinary laptop.
+Rules decide **what a word could be**; the model decides **which reading fits the sentence**.
 
-## Plan
+```
+ keys pressed ──► candidate readings ──► model scores each in context ──► retype only if one wins clearly
+                  (rules)                (tiny character model)          (margin, guardrails)
+```
 
-1. Data and benchmark: corpora, test sets, GreekReFlow's scores on them. The keyboard fix must be at least as good
-   as GreekReFlow's, with no more false fixes; Greeklish and mixed text should be clearly better.
-2. Train the model in Python and check it against GreekReFlow. Stop here if it isn't better.
-3. The engine in C#: keyboard, word tracking, candidates, inference, decisions, guardrails.
-4. Tune every threshold together; score the held-out test set once.
-5. A Windows tray app, built by GitHub Actions.
-6. A head-to-head report: accuracy, size, memory, speed.
+- **Wrong keyboard language.**
+  - Every word has exactly two readings, one per layout: `kalhm;era` and καλημέρα.
+  - The model scores both after the words before it.
+  - The word is retyped only if the other reading wins by a clear margin.
+  - The few unsure words just before it can be fixed together with it.
+- **Greeklish.**
+  - A table lists what each Latin letter can stand for: `i` → ι, η, υ, ει, οι…; `8` → θ; `ps` → ψ…
+  - The model searches those spellings, and where the accent goes, and keeps the likeliest word.
+  - It can only write words that match the keys pressed.
+- **Spelling.**
+  - The candidates are every accent position plus one vowel-sound swap.
+  - A candidate replaces the word only if it beats it by a wide margin.
+- **Guardrails.** Addresses, passwords, undo and your own list of words to leave alone are plain code.
 
-## Layout
+The model never generates text freely. It only compares a few readings of what you actually typed, so it cannot invent words.
 
-- `gaf/` Python: keyboard model, data, training, evaluation.
-- `tools/` corpus extraction (Wikipedia, OpenSubtitles).
-- `tests/` Python tests (`python3 -m pytest tests`).
+## The model
 
-Corpora are not in the repository; `tools/` downloads and rebuilds them.
+| | |
+|---|---|
+| Type | character-level recurrent network (2-layer GRU), Greek and English in one model |
+| Size | 1,915,576 parameters; 7.7 MB as 32-bit floats |
+| Characters | 184 (Greek with all accents, Latin, digits, punctuation) |
+| Training text | 300M characters: Greek subtitles 30%, Greek Wikipedia 25%, English subtitles 25%, English Wikipedia 20% |
+| Training | 100M characters seen, 114 minutes on 4 CPU cores, no GPU |
+| Held-out score | 1.93 bits per character |
+
+![Training progress](docs/images/training.png)
+
+**Training data choices**
+
+- 8% of the Greek training text has its accents removed and 2% is in capitals, so that casual typing does not surprise the model.
+- Training, tuning and test text are split by a hash of the source line, so no test sentence is ever seen in training.
+
+## Build and run it yourself
+
+**Requirements**
+- .NET SDK 10.
+- Python 3 with `torch`, `numpy`, `matplotlib` and `mwparserfromhell`.
+- Disk space for about 2.5 GB of downloaded text.
+
+1. Get the text. The downloads go to `data/raw/`:
+   - `https://dumps.wikimedia.org/elwiki/latest/elwiki-latest-pages-articles.xml.bz2`
+   - `https://dumps.wikimedia.org/enwiki/latest/enwiki-latest-pages-articles1.xml-p1p41242.bz2`
+   - `https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/moses/el-en.txt.zip`
+
+   Then extract the text:
+   ```bash
+   python3 tools/extract_wiki.py data/raw/elwiki-latest-pages-articles.xml.bz2 data/text/wiki_el.txt
+   ```
+   ```bash
+   python3 tools/extract_wiki.py data/raw/enwiki-latest-pages-articles1.xml-p1p41242.bz2 data/text/wiki_en.txt 250000000
+   ```
+   ```bash
+   python3 tools/extract_subs.py data/raw/el-en.txt.zip OpenSubtitles.el-en.el data/text/subs_el.txt 150000000
+   ```
+   ```bash
+   python3 tools/extract_subs.py data/raw/el-en.txt.zip OpenSubtitles.el-en.en data/text/subs_en.txt 150000000
+   ```
+
+2. Build the test sets and the training data:
+   ```bash
+   python3 -m gaf.data 2000
+   ```
+   ```bash
+   python3 -m gaf.prepare 300
+   ```
+
+3. Train. This takes about 2 hours on 4 CPU cores. Add `--resume` to continue after an interruption.
+   ```bash
+   python3 -m gaf.train gru384 --hidden 384 --layers 2 --chars 100 --eval_every 500
+   ```
+
+4. Export the model for C# and run the C# engine on the tests:
+   ```bash
+   python3 -m gaf.export runs/gru384/model.pt data/gru384.gafm
+   ```
+   ```bash
+   dotnet run -c Release --project bench/GreekAIFlowBench -- data/gru384.gafm data/sets/dev_mixed.jsonl > data/results/cs_mixed.jsonl
+   ```
+   ```bash
+   python3 -m gaf.score dev data/results/cs_mixed.jsonl
+   ```
+
+5. Compare with GreekReFlow. This needs a checkout of GreekReFlow next to this repository; see `bench/GreekReFlowBench`.
+   ```bash
+   python3 -m gaf.compare dev --ai data/results/AI.jsonl --ref data/results/greekreflow_dev.jsonl --out results.png
+   ```
+
+To run the tests:
+
+```bash
+python3 -m pytest -q tests
+```
+```bash
+dotnet test -c Release tests/GreekAIFlow.Tests
+```
+
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the full notes: every setting, every result so far, and known problems.
+
+## Repository layout
+
+| Path | What is there |
+|---|---|
+| `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, spelling, guardrails |
+| `gaf/` | Python: data, training, the reference engine, evaluation, charts |
+| `tools/` | Text extraction from Wikipedia and OpenSubtitles |
+| `bench/` | Runners that put Greek AI Flow and GreekReFlow through the same tests |
+| `tests/` | Python and C# tests, including a check that C# and Python give the same scores |
+| `docs/` | Development notes and the charts in this README |
+
+The downloaded text, training data and trained models are not in the repository; the steps above rebuild them.
+
+## Roadmap
+
+- [x] Test sets and the GreekReFlow baseline
+- [x] Train the model; beat GreekReFlow on keyboard fixes and Greeklish
+- [x] C# engine: keyboard fix, auto-switch, undo, swap, spelling, guardrails
+- [ ] Greeklish in the C# engine (Python only so far)
+- [ ] Tune every threshold; make spelling fixes leave names alone
+- [ ] Windows tray app, built automatically on GitHub
+- [ ] Smaller model file (16-bit or 8-bit weights)
+- [ ] Final head-to-head on the held-out test split
+
+## Credits
+
+- [GreekReFlow](https://github.com/Joji228/GreekReFlow), and GreekFlow by Efstathios Tsasakos on which it is based: the baseline and the inspiration.
+- Text from [Wikipedia](https://dumps.wikimedia.org/) (CC BY-SA) and from [OpenSubtitles](https://www.opensubtitles.org/) through [OPUS](https://opus.nlpl.eu/) (P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*).

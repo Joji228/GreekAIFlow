@@ -8,7 +8,7 @@ Usage: python3 -m gaf.compare SPLIT --ai RESULTS.jsonl [...] [--ai_spell RESULTS
 
 Only sentences both engines ran are compared. Two panels, one measure each: sentences exactly right and words right.
 """
-import argparse, json
+import argparse, json, math
 from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
@@ -32,8 +32,9 @@ NAMES = {
 }
 
 def pct(x):
-    """One decimal, rounded down, so 99.99% never shows as a perfect 100.0%."""
-    return f"{int(x * 1000) / 10:.1f}%"
+    """One decimal, but never a perfect 100.0% unless it is one."""
+    v = math.floor(x * 1000 + 0.5 + 1e-9) / 10   # half up, as people round
+    return f"{99.9 if v >= 100 and x < 1 else v:.1f}%"
 
 def merged(split, paths, rename=None):
     """Scores of several result files; with rename, set names are mapped (el_ok -> el_ok_spell)."""
@@ -92,7 +93,7 @@ def chart(ai, ref, order, out, split):
     axes[0].set_yticks(range(n))
     axes[0].set_yticklabels([NAMES[k] for k in reversed(order)], fontsize=10.5, color=INK)
     top = 1 - 0.95 / fig.get_figheight()
-    fig.text(0.015, 1 - 0.25 / fig.get_figheight(), f"Greek AI Flow vs GreekReFlow · {split} sentences, the same for both",
+    fig.text(0.015, 1 - 0.25 / fig.get_figheight(), f"Greek AI Flow vs GreekReFlow · the same held-out sentences ({split} split)",
              fontsize=13, color=INK, va="top")
     fig.text(0.015, 1 - 0.62 / fig.get_figheight(), "■ Greek AI Flow", fontsize=11, color=AI, va="top")
     fig.text(0.125, 1 - 0.62 / fig.get_figheight(), "■ GreekReFlow", fontsize=11, color=REF, va="top")

@@ -258,6 +258,34 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 
 GreekReFlow takes about 0.015–0.03 ms per word.
 
+### Final `gru384` model, full dev split (2,000 per set, Greeklish 2,500), same sentences for both
+
+Python engine; the C# engine scores within 0.4 points of it on the keyboard sets
+(el_on_en 99.60%, en_on_el 99.15%, mixed 74.20%, el_ok 99.90%, en_ok 99.60%) at 3.14 ms per word end on average, worst 35.9 ms.
+
+| Set | Greek AI Flow sentences | GreekReFlow sentences | Greek AI Flow words | GreekReFlow words |
+|---|---|---|---|---|
+| el_on_en | **99.60%** | 98.70% | **99.93%** | 99.82% |
+| en_on_el | **99.20%** | 95.60% | **99.80%** | 99.34% |
+| mixed | **74.25%** | 55.15% | **97.22%** | 94.77% |
+| el_ok | **99.90%** | 99.40% | **99.99%** | 99.92% |
+| en_ok | 99.60% | **99.70%** | 99.94% | 99.94% |
+| greeklish | **53.52%** | 43.48% | **90.76%** (95.20% ignoring accents) | 87.29% (92.01%) |
+| spell_fix (spelling on) | **57.35%** | 0.00% | **96.07%** | 90.03% |
+| spell_ok (spelling on) | 90.65% | **98.55%** | 99.24% | **99.88%** |
+| el_ok (spelling on) | 94.55% | **99.40%** | 99.26% | **99.92%** |
+
+Findings from checking examples by hand:
+- Accent-only spelling fixes gain only about 2.7–2.9 nats (Πρεπει → Πρέπει, ομαδα → ομάδα), under the 5-nat margin, so most
+  missing accents are not fixed. The 8% unaccented training text makes bare words look plausible. A separate, lower accent margin
+  plus a name filter is the next thing to try.
+- α ↔ ε is not a candidate swap (υπόθαση is not fixed).
+- Greeklish drops accents on some words (θα σε δω αυριο στο γραφειο).
+
+Charts: `python3 -m gaf.compare dev --ai data/results/final_dev_a.jsonl data/results/final_dev_b.jsonl data/results/final_dev_gl.jsonl
+--ai_spell data/results/final_dev_spell.jsonl --ref data/results/greekreflow_dev.jsonl --out docs/images/results.png` and
+`python3 -m gaf.plot gru384 docs/images/training.png`.
+
 ### Greek AI Flow so far: first 300 dev sentences per set
 
 | Set | Step 2500 (older engine) | Step 3500 (current engine) | GreekReFlow, same 300 |
@@ -292,7 +320,7 @@ With spelling on, el_ok was 96.00%.
 
 ## 8. Next steps
 
-1. Finish the `gru384` run, then run the full dev evaluation (2,000 per set) against GreekReFlow and send the charts.
+1. Done: `gru384` finished and the full dev comparison is in section 6 and the README.
 2. Tune these on dev: layout `margin`, `span_margin`, `spell_margin`, `keep_margin`, `beam`. Then score the test split once.
 3. Port Greeklish to C#, keeping the Python reference in step with it.
    - Idea: beam over unaccented spellings, then rescore accents.

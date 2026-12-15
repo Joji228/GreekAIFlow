@@ -45,7 +45,7 @@ internal static partial class Ui
         c.Circle(32, H - 40, 5, S.On ? Pal.Clay : Pal.Stone);
         if (S.On) c.Ring(32, H - 40, 8.5f, 0x55E2703A, 1.5f);
         c.Line(S.On ? Texts.StatusOn : Texts.StatusPaused, new RectF(48, H - 61, Side - 72, 22), Font.BodyBold, Pal.Cream);
-        c.Line(S.Hotkey ? Texts.StatusHint : Texts.StatusHintNoKey, new RectF(48, H - 41, Side - 72, 20), Font.Small, Pal.Stone);
+        c.Line(S.Hotkey && App.HotkeyWorks ? Texts.StatusHint : Texts.StatusHintNoKey, new RectF(48, H - 41, Side - 72, 20), Font.Small, Pal.Stone);
         Hotspot("status", status, App.Toggle);
         FocusRing(c, "status", status, 10);
     }
@@ -84,7 +84,7 @@ internal static partial class Ui
         c.Stroke(card, S.On ? 0x66E2703A : Pal.Line, 12);
         Mark(c, X0 + 18, y + 18, 44, S.On ? IconArt.On : IconArt.Paused, S.On ? 0 : 1);
         c.Text(S.On ? Texts.MainOn : Texts.MainPaused, X0 + 78, y + 19, CW - 170, Font.H2, Pal.Cream);
-        string detail = App.OffHereApp is { Length: > 0 } app && S.On ? Texts.KeptOffIn(app) : S.Hotkey ? Texts.MainHint : Texts.MainHintNoKey;
+        string detail = App.OffHereApp is { Length: > 0 } app && S.On ? Texts.KeptOffIn(app) : S.Hotkey && App.HotkeyWorks ? Texts.MainHint : Texts.MainHintNoKey;
         c.Text(detail, X0 + 78, y + 44, CW - 170, Font.Small, Pal.Stone);
         Toggle(c, "home:on", X0 + CW - 64, y + 28, S.On, hover);
         Hotspot("home:on", card, App.Toggle);
@@ -98,7 +98,7 @@ internal static partial class Ui
         [
             (Texts.TileFixed, App.FixesTotal.ToString("#,0", Texts.Culture), Texts.TileFixedSub(App.FixesSession)),
             (Texts.TileSpeed, speed, Texts.TileSpeedSub),
-            (Texts.TileModel, Texts.Millions(App.Parameters), Texts.TileModelSub),
+            (Texts.TileModel, Texts.ModelName, Texts.TileModelSub(App.Parameters)),
         ];
         for (int i = 0; i < 3; i++)
         {
@@ -131,10 +131,13 @@ internal static partial class Ui
         [
             ("t:switch", Texts.SwitchKeyboard, Texts.SwitchKeyboardDesc, S.SwitchKeyboard, () => App.Change(s => s.SwitchKeyboard = !s.SwitchKeyboard)),
             ("t:shift", Texts.DoubleShift, Texts.DoubleShiftDesc, S.SwapOnDoubleShift, () => App.Change(s => s.SwapOnDoubleShift = !s.SwapOnDoubleShift)),
-            ("t:hotkey", Texts.Hotkey, Texts.HotkeyDesc, S.Hotkey, () => App.Change(s => s.Hotkey = !s.Hotkey)),
+            ("t:hotkey", Texts.Hotkey, HotkeyDesc(), S.Hotkey, () => { Ui.StopRecording(); App.Change(s => s.Hotkey = !s.Hotkey); }),
             ("t:startup", Texts.Startup, Texts.StartupDesc, App.StartsWithWindows, App.FlipStartup),
         ];
-        y = Rows(c, y, rows) + 24;
+        float keysW = KeysWidth(c);
+        float top = y;
+        y = Rows(c, y, rows, keysW + 14) + 24;
+        KeysChip(c, rows, top, keysW);
 
         y = Label(c, Texts.Sureness, X0, y);
         Segmented(c, "sure", X0, y, CW, Texts.SurenessOptions, S.Sureness, k => App.Change(s => s.Sureness = k));
@@ -144,13 +147,52 @@ internal static partial class Ui
         y = Tip(c, y, Texts.UndoTip);
     }
 
-    private static float Rows(Canvas c, float y, (string Id, string Title, string Desc, bool On, Action Flip)[] rows)
+    /// <summary>A card of switches; <paramref name="keysRoom"/> keeps space beside the shortcut row for its keys.</summary>
+    private static float Rows(Canvas c, float y, (string Id, string Title, string Desc, bool On, Action Flip)[] rows, float keysRoom = 0)
     {
-        float total = rows.Sum(r => RowHeight(c, CW, r.Title, r.Desc));
+        float Reserve(string id) => id == "t:hotkey" ? keysRoom : 0;
+        float total = rows.Sum(r => RowHeight(c, CW, r.Title, r.Desc, Reserve(r.Id)));
         Card(c, new RectF(X0, y, CW, total));
         for (int i = 0; i < rows.Length; i++)
-            y += ToggleRow(c, rows[i].Id, X0, y, CW, rows[i].Title, rows[i].Desc, rows[i].On, rows[i].Flip, i == 0);
+        {
+            bool warn = rows[i].Id == "t:hotkey" && (Ui.HotkeyError != null || S.Hotkey && !App.HotkeyWorks && !Ui.Recording);
+            y += ToggleRow(c, rows[i].Id, X0, y, CW, rows[i].Title, rows[i].Desc, rows[i].On, rows[i].Flip, i == 0,
+                reserve: Reserve(rows[i].Id), descColor: warn ? Pal.Ochre : Ui.Recording && rows[i].Id == "t:hotkey" ? Pal.ClayHi : Pal.Stone);
+        }
         return y;
+    }
+
+    // ------------------------------------------------------------------ the pause shortcut
+
+    private static string HotkeyDesc() =>
+        Ui.HotkeyError ?? (Ui.Recording ? Texts.HotkeyRecording
+        : S.Hotkey && !App.HotkeyWorks ? Texts.HotkeyTaken(App.HotkeyName)
+        : S.Hotkey ? Texts.HotkeyDesc : Texts.HotkeyOffDesc);
+
+    private static string KeysText => Ui.Recording ? Texts.HotkeyPress : App.HotkeyName;
+
+    private static float KeysWidth(Canvas c) =>
+        Math.Max(c.Measure(Texts.HotkeyPress, Font.SmallBold).W, c.Measure(App.HotkeyName, Font.SmallBold).W) + 28;
+
+    /// <summary>The shortcut's keys, left of the switch: a click, or Enter, waits for new ones.</summary>
+    private static void KeysChip(Canvas c, (string Id, string Title, string Desc, bool On, Action Flip)[] rows, float y, float w)
+    {
+        foreach (var r in rows)
+        {
+            float h = RowHeight(c, CW, r.Title, r.Desc, r.Id == "t:hotkey" ? w + 14 : 0);
+            if (r.Id != "t:hotkey") { y += h; continue; }
+            var chip = new RectF(X0 + CW - 60 - 14 - w, y + h / 2 - 15, w, 30);
+            float hover = HoverOf(Ui.KeysId);
+            bool rec = Ui.Recording;
+            c.Fill(chip, rec ? Pal.Field : Pal.Mix(Pal.Field, Pal.Bg, hover), 8);
+            c.Stroke(chip, rec ? Pal.Clay : Pal.Mix(Pal.Line, Pal.Stone, hover), 8);
+            c.Fill(new RectF(chip.X + 1, chip.Bottom - 4, chip.W - 2, 3), rec ? Pal.ClayLow : Pal.Line, 2);   // the keycap's edge
+            c.Centered(KeysText, new RectF(chip.X, chip.Y, chip.W, chip.H - 2), Font.SmallBold,
+                rec ? Pal.ClayHi : S.Hotkey ? Pal.Cream : Pal.Stone);
+            Hotspot(Ui.KeysId, chip, () => { if (Ui.Recording) Ui.StopRecording(); else Ui.StartRecording(); });
+            FocusRing(c, Ui.KeysId, chip.Inflate(2), 9);
+            return;
+        }
     }
 
     /// <summary>A hint with a clay bar on its left.</summary>

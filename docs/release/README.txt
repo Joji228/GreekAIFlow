@@ -2,8 +2,8 @@ Greek AI Flow {VERSION}
 Type in Greek or English. The keyboard catches up.
 
 Fixes words typed in the wrong keyboard language as you type and, if you
-want, Greek spelling and accents. A tiny AI model runs on this PC: nothing
-you type is sent anywhere. Windows 10 and 11, 64-bit.
+want, Greek spelling and accents. Epsilon 1, a tiny AI model, runs on this
+PC: nothing you type is sent anywhere. Windows 10 and 11, 64-bit.
 
 START
   1. Run GreekAIFlow-{VERSION}.exe. There is nothing to install.
@@ -13,7 +13,8 @@ START
 
 THE ρ IN THE TRAY
   Double-click    settings, the model, exceptions, a box to try it
-  Click           pause or resume (Ctrl+Alt+G does the same)
+  Click           pause or resume (Ctrl+Alt+G does the same; change
+                  the keys or turn them off in the window, under Typing)
   Right-click     the menu
 
   Undo a fix: press Backspace twice right after it.
@@ -36,8 +37,8 @@ Greek AI Flow {VERSION}
 Γράψτε ελληνικά ή αγγλικά. Το πληκτρολόγιο ακολουθεί.
 
 Διορθώνει λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου καθώς γράφετε
-και, αν θέλετε, την ελληνική ορθογραφία και τους τόνους. Ένα μικροσκοπικό
-μοντέλο τεχνητής νοημοσύνης τρέχει σε αυτόν τον υπολογιστή: τίποτα από όσα
+και, αν θέλετε, την ελληνική ορθογραφία και τους τόνους. Το Epsilon 1, ένα
+μικροσκοπικό μοντέλο τεχνητής νοημοσύνης, τρέχει σε αυτόν τον υπολογιστή: τίποτα από όσα
 γράφετε δεν στέλνεται πουθενά. Windows 10 και 11, 64-bit.
 
 ΕΚΚΙΝΗΣΗ
@@ -50,7 +51,8 @@ Greek AI Flow {VERSION}
 
 ΤΟ ρ ΣΤΗ ΓΡΑΜΜΗ ΕΡΓΑΣΙΩΝ
   Διπλό κλικ      ρυθμίσεις, το μοντέλο, εξαιρέσεις, χώρος για δοκιμή
-  Κλικ            παύση ή συνέχεια (το ίδιο κάνει το Ctrl+Alt+G)
+  Κλικ            παύση ή συνέχεια (το ίδιο κάνει το Ctrl+Alt+G· αλλάξτε
+                  τα πλήκτρα ή κλείστε το στο παράθυρο, στην Πληκτρολόγηση)
   Δεξί κλικ       το μενού
 
   Αναίρεση διόρθωσης: Backspace δύο φορές αμέσως μετά.

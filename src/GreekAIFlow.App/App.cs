@@ -8,7 +8,7 @@ namespace GreekAIFlow.App;
 /// </summary>
 internal static unsafe class App
 {
-    public const string Version = "0.4.1";
+    public const string Version = "0.5.0";
     public const string RepoUrl = "https://github.com/Joji228/GreekAIFlow";
 
     private const uint TrayMessage = Win32.WM_APP + 1;
@@ -64,11 +64,13 @@ internal static unsafe class App
     /// <summary>Changes settings from the window, then saves and applies them.</summary>
     public static void Change(Action<Settings> change)
     {
-        bool hotkey = _settings.Hotkey;
+        var hotkey = (_settings.Hotkey, _settings.HotkeyMods, _settings.HotkeyVk);
         change(_settings);
-        if (_settings.Hotkey != hotkey)
+        if ((_settings.Hotkey, _settings.HotkeyMods, _settings.HotkeyVk) != hotkey)
         {
-            if (_settings.Hotkey) RegisterHotkey(); else Win32.UnregisterHotKey(_window, HotkeyId);
+            Win32.UnregisterHotKey(_window, HotkeyId);
+            HotkeyWorks = false;
+            if (_settings.Hotkey) RegisterHotkey();
         }
         _settings.Save();
         ApplySettings();
@@ -77,7 +79,7 @@ internal static unsafe class App
     /// <summary>Set once the user uninstalls: from then on nothing is written to disk.</summary>
     public static bool Uninstalled { get; private set; }
 
-    /// <summary>The exe's own file name, such as "GreekAIFlow-0.4.1.exe".</summary>
+    /// <summary>The exe's own file name, such as "GreekAIFlow-0.5.0.exe".</summary>
     public static string ExeName => Path.GetFileName(Environment.ProcessPath) ?? "GreekAIFlow.exe";
 
     /// <summary>
@@ -320,13 +322,13 @@ internal static unsafe class App
         string toggle = _settings.On ? Texts.TurnOff : Texts.TurnOn;
         Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.Open, Texts.OpenWindow);
         Win32.SetMenuDefaultItem(menu, (uint)Cmd.Open, 0);   // bold: what a double click does
-        Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.Toggle, _settings.Hotkey ? Texts.WithHotkey(toggle) : toggle);
+        Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.Toggle, _settings.Hotkey && HotkeyWorks ? Texts.WithHotkey(toggle) : toggle);
         if (_app.Length > 0) Win32.AppendMenu(menu, Check(_settings.OffIn.Contains(_app)), (nuint)Cmd.OffHere, Texts.OffIn(Display(_app)));
         Win32.AppendMenu(menu, Win32.MF_SEPARATOR, 0, null);
         Win32.AppendMenu(menu, Check(_settings.Spelling), (nuint)Cmd.Spelling, Texts.Spelling);
         Win32.AppendMenu(options, Check(_settings.SwitchKeyboard), (nuint)Cmd.SwitchKeyboard, Texts.SwitchKeyboard);
         Win32.AppendMenu(options, Check(_settings.SwapOnDoubleShift), (nuint)Cmd.DoubleShift, Texts.DoubleShift);
-        Win32.AppendMenu(options, Check(_settings.Hotkey), (nuint)Cmd.Hotkey, Texts.Hotkey);
+        Win32.AppendMenu(options, Check(_settings.Hotkey), (nuint)Cmd.Hotkey, Texts.HotkeyMenu);
         Win32.AppendMenu(options, Check(StartsWithWindows), (nuint)Cmd.Startup, Texts.Startup);
         Win32.AppendMenu(menu, Win32.MF_POPUP, (nuint)options, Texts.Options);
         Win32.AppendMenu(menu, Win32.MF_SEPARATOR, 0, null);
@@ -398,7 +400,27 @@ internal static unsafe class App
     private static string _shownTip = "";
 
     private static void RegisterHotkey() =>
-        Win32.RegisterHotKey(_window, HotkeyId, Win32.MOD_CONTROL | Win32.MOD_ALT | Win32.MOD_NOREPEAT, 'G');
+        HotkeyWorks = Win32.RegisterHotKey(_window, HotkeyId, _settings.HotkeyMods | Win32.MOD_NOREPEAT, _settings.HotkeyVk);
+
+    /// <summary>False if Windows refused the shortcut: another app has it.</summary>
+    public static bool HotkeyWorks { get; private set; }
+    public static string HotkeyName => Shortcut.Name(_settings.HotkeyMods, _settings.HotkeyVk);
+
+    /// <summary>Off while the window records a new shortcut, so pressing the current one does not pause.</summary>
+    public static void HoldHotkey() => Win32.UnregisterHotKey(_window, HotkeyId);
+    public static void ReleaseHotkey() { if (_settings.Hotkey) RegisterHotkey(); }
+
+    /// <summary>Takes a new shortcut if Windows lets the app have it; otherwise keeps the old one.</summary>
+    public static bool SetHotkey(uint mods, uint vk)
+    {
+        Win32.UnregisterHotKey(_window, HotkeyId);
+        bool free = Win32.RegisterHotKey(_window, HotkeyId, mods | Win32.MOD_NOREPEAT, vk);
+        Win32.UnregisterHotKey(_window, HotkeyId);
+        if (!free) { ReleaseHotkey(); return false; }
+        Change(s => { s.HotkeyMods = mods; s.HotkeyVk = vk; s.Hotkey = true; });
+        if (!HotkeyWorks) RegisterHotkey();   // Change only re-registers when something changed
+        return true;
+    }
 
     public static string Display(string exe) => exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exe[..^4] : exe;
 

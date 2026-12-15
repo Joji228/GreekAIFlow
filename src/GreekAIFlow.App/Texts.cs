@@ -24,7 +24,9 @@ internal static class Texts
     public static string OpenWindow => T("Open Greek AI Flow", "Άνοιγμα του Greek AI Flow");
     public static string TurnOff => T("Pause", "Παύση");
     public static string TurnOn => T("Turn on", "Ενεργοποίηση");
-    public static string WithHotkey(string text) => text + "\tCtrl+Alt+G";
+    /// <summary>The pause shortcut as it is set now, such as "Ctrl+Alt+G".</summary>
+    public static string Key => App.HotkeyName;
+    public static string WithHotkey(string text) => text + "\t" + Key;
     public static string OffIn(string app) => T($"Keep off in {app}", $"Κλειστό στο {app}");
     public static string Options => T("Options", "Επιλογές");
     public static string KeptWords => T("Words left alone…", "Λέξεις που δεν αλλάζουν…");
@@ -46,7 +48,7 @@ internal static class Texts
         : ["Home", "Typing", "Spelling", "Exceptions", "The model", "About"];
     public static string StatusOn => T("On", "Ενεργό");
     public static string StatusPaused => T("Paused", "Σε παύση");
-    public static string StatusHint => T("Click or Ctrl+Alt+G", "Κλικ ή Ctrl+Alt+G");
+    public static string StatusHint => T($"Click or {Key}", $"Κλικ ή {Key}");
     public static string StatusHintNoKey => T("Click to switch", "Κλικ για αλλαγή");
     public static string Soon => T("In a later version", "Σε επόμενη έκδοση");
 
@@ -59,7 +61,7 @@ internal static class Texts
         "Λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου διορθώνονται μόλις τελειώσουν.");
     public static string MainOn => T("Fixing as you type", "Διορθώνει καθώς γράφετε");
     public static string MainPaused => T("Paused: nothing is changed", "Σε παύση: δεν αλλάζει τίποτα");
-    public static string MainHint => T("Ctrl+Alt+G, or a click on the ρ by the clock, pauses it.", "Το Ctrl+Alt+G, ή ένα κλικ στο ρ δίπλα στο ρολόι, το σταματά.");
+    public static string MainHint => T($"{Key}, or a click on the ρ by the clock, pauses it.", $"Το {Key}, ή ένα κλικ στο ρ δίπλα στο ρολόι, το σταματά.");
     public static string MainHintNoKey => T("A click on the ρ by the clock pauses it.", "Ένα κλικ στο ρ δίπλα στο ρολόι το σταματά.");
     public static string KeptOffIn(string app) => T($"Kept off in {app}, the app you are typing in.", $"Κλειστό στο {app}, όπου γράφετε τώρα.");
     public static string TileFixed => T("Words fixed", "Διορθώσεις");
@@ -67,7 +69,9 @@ internal static class Texts
     public static string TileSpeed => T("Speed", "Ταχύτητα");
     public static string TileSpeedSub => T("per key, on your CPU", "ανά πλήκτρο, τοπικά");
     public static string TileModel => T("Model", "Μοντέλο");
-    public static string TileModelSub => T("parameters, offline", "παράμετροι, χωρίς internet");
+    public static string TileModelSub(long parameters) => T($"{Millions(parameters)} parameters, offline", $"{Millions(parameters)} παράμετροι, χωρίς internet");
+    /// <summary>The model line made for this app, and the model in this version.</summary>
+    public static string ModelName => "Epsilon 1";
     public static string Millions(long n) => (n / 1e6).ToString("0.0", Culture) + (Greek ? " εκ." : "M");
     public static string TryTitle => T("Try it", "Δοκιμάστε το");
     public static string TryHint => T(
@@ -86,8 +90,14 @@ internal static class Texts
     public static string SwitchKeyboardDesc => T("The next words then come out right without a fix.", "Έτσι οι επόμενες λέξεις βγαίνουν σωστές χωρίς διόρθωση.");
     public static string DoubleShift => T("Shift twice swaps the last word", "Δύο φορές Shift αλλάζει την τελευταία λέξη");
     public static string DoubleShiftDesc => T("Retypes the word you just wrote in the other language.", "Ξαναγράφει την τελευταία λέξη στην άλλη γλώσσα.");
-    public static string Hotkey => T("Ctrl+Alt+G pauses and resumes", "Το Ctrl+Alt+G κάνει παύση και συνέχεια");
-    public static string HotkeyDesc => T("Works from any app.", "Λειτουργεί από κάθε εφαρμογή.");
+    public static string Hotkey => T("Shortcut to pause and resume", "Συντόμευση για παύση και συνέχεια");
+    public static string HotkeyMenu => T("Shortcut to pause", "Συντόμευση για παύση") + "\t" + Key;
+    public static string HotkeyDesc => T("Works from any app. Click the keys to change them.", "Λειτουργεί από κάθε εφαρμογή. Κλικ στα πλήκτρα για αλλαγή.");
+    public static string HotkeyOffDesc => T("Off: only the ρ pauses it. Click the keys to choose new ones.", "Κλειστή: μόνο το ρ κάνει παύση. Κλικ στα πλήκτρα για νέα.");
+    public static string HotkeyRecording => T("Press the new shortcut, with Ctrl, Alt or Win. Esc cancels.", "Πατήστε τη νέα συντόμευση, με Ctrl, Alt ή Win. Το Esc ακυρώνει.");
+    public static string HotkeyPress => T("Press keys…", "Πατήστε…");
+    public static string HotkeyNeedsModifier => T("Add Ctrl, Alt or Win, so it does not get in the way of typing.", "Προσθέστε Ctrl, Alt ή Win, για να μην μπλέκεται με το γράψιμο.");
+    public static string HotkeyTaken(string name) => T($"{name} is taken by another app. Try another one.", $"Το {name} το έχει άλλη εφαρμογή. Δοκιμάστε άλλο.");
     public static string Startup => T("Start with Windows", "Εκκίνηση με τα Windows");
     public static string StartupDesc => T("Runs in the tray when you sign in.", "Ανοίγει στη γραμμή εργασιών όταν συνδέεστε.");
     public static string Sureness => T("How sure before fixing", "Πόσο σίγουρο πριν διορθώσει");
@@ -171,9 +181,9 @@ internal static class Texts
 
     // ------------------------------------------------------------------ εʹ model
 
-    public static string ModelTitle => T("The model", "Το μοντέλο");
-    public static string ModelSub => T("A tiny AI model that runs on this PC. Nothing you type leaves your computer.",
-        "Ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης που τρέχει σε αυτόν τον υπολογιστή. Τίποτα από όσα γράφετε δεν φεύγει από αυτόν.");
+    public static string ModelTitle => ModelName;
+    public static string ModelSub => T("The first model of the Epsilon line, made for Greek AI Flow. It runs on this PC: nothing you type leaves your computer.",
+        "Το πρώτο μοντέλο της σειράς Epsilon, φτιαγμένο για το Greek AI Flow. Τρέχει σε αυτόν τον υπολογιστή: τίποτα από όσα γράφετε δεν φεύγει από αυτόν.");
     public static string FactKind => T("Kind", "Είδος");
     public static string FactKindValue => T("Character-level GRU", "GRU σε επίπεδο χαρακτήρα");
     public static string FactSize => T("Size", "Μέγεθος");
@@ -245,8 +255,8 @@ internal static class Texts
     public static string[] WelcomeSteps => Greek ? ["Καλώς ήρθατε", "Πληκτρολόγια", "Επιλογές", "Δοκιμή"] : ["Welcome", "Keyboards", "Choices", "Try it"];
     public static string WelcomeTitle => T("Welcome to Greek AI Flow", "Καλώς ήρθατε στο Greek AI Flow");
     public static string WelcomeBody => T(
-        "It fixes words typed in the wrong keyboard language as you type, with a tiny AI model that runs on your PC.",
-        "Διορθώνει λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου καθώς γράφετε, με ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης που τρέχει στον υπολογιστή σας.");
+        "It fixes words typed in the wrong keyboard language as you type, with Epsilon 1, a tiny AI model that runs on your PC.",
+        "Διορθώνει λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου καθώς γράφετε, με το Epsilon 1, ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης που τρέχει στον υπολογιστή σας.");
     public static (string Title, string Desc)[] WelcomePoints =>
     [
         (T("Wrong keyboard? Keep typing.", "Λάθος πληκτρολόγιο; Συνεχίστε να γράφετε."),
@@ -279,7 +289,7 @@ internal static class Texts
         (T("Click the ρ", "Κλικ στο ρ"), T("pause or resume", "παύση ή συνέχεια")),
         (T("Double-click", "Διπλό κλικ"), T("this window", "αυτό το παράθυρο")),
         (T("Right-click", "Δεξί κλικ"), T("the menu", "το μενού")),
-        ("Ctrl+Alt+G", T("pause or resume, from anywhere", "παύση ή συνέχεια, από παντού")),
+        .. App.Settings.Hotkey ? [(Key, T("pause or resume, from anywhere", "παύση ή συνέχεια, από παντού"))] : Array.Empty<(string, string)>(),
     ];
     public static string Back => T("Back", "Πίσω");
     public static string Next => T("Next", "Επόμενο");

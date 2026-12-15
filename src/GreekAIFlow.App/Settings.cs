@@ -10,6 +10,8 @@ internal sealed class Settings
     public bool SwitchKeyboard = true;
     public bool SwapOnDoubleShift = true;
     public bool Hotkey = true;
+    /// <summary>The pause shortcut: MOD_ flags and a virtual-key code (Ctrl+Alt+G at first).</summary>
+    public uint HotkeyMods = Shortcut.DefaultMods, HotkeyVk = Shortcut.DefaultVk;
     public bool Welcomed;
     /// <summary>How sure the model must be before retyping a word: 0 careful, 1 balanced (tested default), 2 eager.</summary>
     public int Sureness = 1;
@@ -46,6 +48,14 @@ internal sealed class Settings
                     case "switch_keyboard": s.SwitchKeyboard = flag; break;
                     case "swap_on_double_shift": s.SwapOnDoubleShift = flag; break;
                     case "hotkey": s.Hotkey = flag; break;
+                    case "hotkey_keys":
+                    {
+                        string[] parts = value.Split(',');
+                        if (parts.Length == 2 && uint.TryParse(parts[0], out uint mods) && uint.TryParse(parts[1], out uint vk)
+                            && vk is > 0 and < 256 && Shortcut.Allowed(mods & 0xF, vk))
+                            (s.HotkeyMods, s.HotkeyVk) = (mods & 0xF, vk);
+                        break;
+                    }
                     case "welcomed": s.Welcomed = flag; break;
                     case "sureness": if (int.TryParse(value, out int sure)) s.Sureness = Math.Clamp(sure, 0, 2); break;
                     case "accents_only": s.AccentsOnly = flag; break;
@@ -70,7 +80,7 @@ internal sealed class Settings
             static string B(bool b) => b ? "1" : "0";
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
-                $"hotkey={B(Hotkey)}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nfixes_total={FixesTotal}\nlanguage={Language}\n" +
+                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nfixes_total={FixesTotal}\nlanguage={Language}\n" +
                 $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }

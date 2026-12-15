@@ -188,6 +188,8 @@ internal static unsafe partial class Ui
         Handle = Edit = 0;
         _hover = _pressed = _focus = null;
         _tracking = false;
+        if (Recording) { Recording = false; App.ReleaseHotkey(); }
+        HotkeyError = null;
         if (_onboarding) App.FinishWelcome();
         _onboarding = false;
         if (_dialog == Dialog.Removed) App.Quit();
@@ -245,6 +247,7 @@ internal static unsafe partial class Ui
                     var (x, y) = Dip(lParam);
                     _pressed = Hit(x, y)?.Id;
                     _focusVisible = false;
+                    if (Recording && _pressed != KeysId) StopRecording();
                     if (Win32.GetFocus() != hwnd) Win32.SetFocus(hwnd);
                     if (_pressed != null) Win32.SetCapture(hwnd);
                     Refresh();
@@ -262,12 +265,19 @@ internal static unsafe partial class Ui
                     return 0;
                 }
                 case (uint)Win32.WM_KEYDOWN:
+                    if (Recording) { Record((int)wParam); return 0; }
                     if (Key((int)wParam)) return 0;
                     break;
+                case (uint)Win32.WM_SYSKEYDOWN:   // Alt held, or F10
+                    if (Recording) { Record((int)wParam); return 0; }
+                    break;
+                case (uint)Win32.WM_SYSKEYUP or Win32.WM_SYSCHAR when Recording:
+                    return 0;   // keep Alt from opening the system menu while a shortcut is typed
                 case Win32.WM_CHAR:
                     return 0;   // no beeps for Enter, Space and letters
                 case Win32.WM_ACTIVATE:
                     if ((wParam & 0xFFFF) != 0) App.WindowActivated();
+                    else StopRecording();
                     Refresh();
                     break;
                 case Win32.WM_CTLCOLOREDIT:
@@ -348,8 +358,51 @@ internal static unsafe partial class Ui
         return false;
     }
 
+    // ------------------------------------------------------------------ the shortcut recorder
+
+    /// <summary>True while the window waits for a new pause shortcut.</summary>
+    internal static bool Recording { get; private set; }
+    /// <summary>Why the last try was refused, shown under the shortcut row until the next one.</summary>
+    internal static string? HotkeyError { get; private set; }
+
+    /// <summary>The hotspot of the shortcut's keys on the Typing page.</summary>
+    internal const string KeysId = "t:keys";
+
+    internal static void StartRecording()
+    {
+        Recording = true;
+        HotkeyError = null;
+        App.HoldHotkey();   // so the old shortcut can be pressed again, too
+        Win32.SetFocus(Handle);
+        Refresh();
+    }
+
+    internal static void StopRecording()
+    {
+        if (!Recording) return;
+        Recording = false;
+        App.ReleaseHotkey();
+        Refresh();
+    }
+
+    private static void Record(int vk)
+    {
+        if (Shortcut.IsModifier(vk)) return;
+        // The keys held when this key went down (GetKeyState follows the messages, not the live keyboard).
+        static bool Held(int k) => (Win32.GetKeyState(k) & 0x8000) != 0;
+        uint mods = (Held(0x11) ? Win32.MOD_CONTROL : 0) | (Held(0x12) ? Win32.MOD_ALT : 0)
+                  | (Held(0x10) ? Win32.MOD_SHIFT : 0) | (Held(0x5B) || Held(0x5C) ? Win32.MOD_WIN : 0);
+        if (vk == Win32.VK_ESCAPE && mods == 0) { HotkeyError = null; StopRecording(); return; }
+        if (!Shortcut.Allowed(mods, (uint)vk)) { HotkeyError = Texts.HotkeyNeedsModifier; Refresh(); return; }
+        Recording = false;
+        HotkeyError = App.SetHotkey(mods, (uint)vk) ? null : Texts.HotkeyTaken(Shortcut.Name(mods, (uint)vk));
+        Refresh();
+    }
+
     private static void Go(Page page)
     {
+        StopRecording();
+        HotkeyError = null;
         _page = page;
         Refresh();
     }
@@ -464,21 +517,24 @@ internal static unsafe partial class Ui
         c.Circle(x + 12 + t * 18, y + 12, 8, Pal.Mix(Pal.KnobOff, Pal.Cream, t));
     }
 
-    private static float RowHeight(Canvas c, float w, string title, string desc) =>
-        Math.Max(60, 15 + c.Measure(title, Font.BodyBold, w - 80).H + (desc.Length > 0 ? 4 + c.Measure(desc, Font.Small, w - 80).H : 0) + 15);
+    /// <summary>A row's height; <paramref name="reserve"/> is room kept free on the right, left of the switch.</summary>
+    private static float RowHeight(Canvas c, float w, string title, string desc, float reserve = 0) =>
+        Math.Max(60, 15 + c.Measure(title, Font.BodyBold, w - 80 - reserve).H + (desc.Length > 0 ? 4 + c.Measure(desc, Font.Small, w - 80 - reserve).H : 0) + 15);
 
     /// <summary>A setting with a switch on the right; the whole row is clickable.</summary>
-    private static float ToggleRow(Canvas c, string id, float x, float y, float w, string title, string desc, bool on, Action flip, bool first, bool enabled = true)
+    private static float ToggleRow(Canvas c, string id, float x, float y, float w, string title, string desc, bool on, Action flip, bool first, bool enabled = true,
+        float reserve = 0, uint descColor = Pal.Stone)
     {
-        float h = RowHeight(c, w, title, desc);
+        float h = RowHeight(c, w, title, desc, reserve);
         var row = new RectF(x, y, w, h);
         float hover = enabled ? HoverOf(id) : 0;
         if (hover > 0) c.Fill(row.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
         if (!first) c.Line(x + 18, y, x + w - 18, y, Pal.Line);
-        float th = c.Measure(title, Font.BodyBold, w - 80).H, dh = desc.Length > 0 ? c.Measure(desc, Font.Small, w - 80).H + 4 : 0;
+        float tw = w - 80 - reserve;
+        float th = c.Measure(title, Font.BodyBold, tw).H, dh = desc.Length > 0 ? c.Measure(desc, Font.Small, tw).H + 4 : 0;
         float ty = y + (h - th - dh) / 2;
-        c.Text(title, x + 18, ty, w - 90, Font.BodyBold, enabled ? Pal.Cream : Pal.Stone);
-        if (desc.Length > 0) c.Text(desc, x + 18, ty + th + 4, w - 90, Font.Small, Pal.Stone);
+        c.Text(title, x + 18, ty, tw, Font.BodyBold, enabled ? Pal.Cream : Pal.Stone);
+        if (desc.Length > 0) c.Text(desc, x + 18, ty + th + 4, tw, Font.Small, descColor);
         if (enabled)
         {
             Toggle(c, id, x + w - 60, y + h / 2 - 12, on, hover);

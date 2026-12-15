@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Type in Greek or English. The keyboard catches up.</b><br>
-  <sub>A tiny AI model on your own PC · no internet · one 9 MB file · open source</sub>
+  <sub>Epsilon 1, a tiny AI model on your own PC · no internet · one 9 MB file · open source</sub>
 </p>
 
 <p align="center">
@@ -14,11 +14,11 @@
 </p>
 
 Greek AI Flow fixes words typed on the wrong keyboard language, turns Greeklish into Greek and, if you want, fixes Greek accents and spelling, as you type.
-Instead of dictionaries it uses a tiny language model (1.9M parameters). It runs on your own CPU, with no internet and no cloud.
+Instead of dictionaries it uses **Epsilon 1**, a tiny language model (1.9M parameters) made for it. It runs on your own CPU, with no internet and no cloud.
 
 It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dictionary-based engine, and is measured against it on the same test sentences.
 
-> **Status: engine and model work; Windows app v0.3.0 preview.**
+> **Status: engine and model work; the Windows app is a preview (see the latest release above).**
 > On the same test sentences it beats GreekReFlow on wrong-keyboard fixes, mixed Greek/English and Greeklish, and is level on leaving correct text alone.
 > The [Windows tray app](#windows-app-preview) is an early preview: one 9 MB exe; keyboard fixes and spelling work, Greeklish is not in it yet.
 
@@ -30,7 +30,7 @@ It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dict
 - [Windows app (preview)](#windows-app-preview)
 - [Results](#results)
 - [How it works](#how-it-works)
-- [The model](#the-model)
+- [The model: Epsilon 1](#the-model-epsilon-1)
 - [Build and run it yourself](#build-and-run-it-yourself)
 - [Repository layout](#repository-layout)
 - [Roadmap](#roadmap)
@@ -86,7 +86,7 @@ A small tray app that fixes text as you type, in any program. **One 9 MB file, n
 | | |
 |---|---|
 | **Double-click the ρ** | The window: settings, the model, exceptions, a box to try it |
-| **Click the ρ** or press **Ctrl+Alt+G** | Pause and resume (the ρ turns stone grey) |
+| **Click the ρ** or press **Ctrl+Alt+G** | Pause and resume (the ρ turns stone grey). Pick other keys for the shortcut, or turn it off, in Typing |
 | **Right-click the ρ** | The menu |
 | **How sure before fixing** | Careful, Balanced (the tested default) or Eager |
 | **Fix Greek spelling and accents** | Optional, off at first: accents only, or accents and spelling |
@@ -135,7 +135,7 @@ A sentence counts as right only if every character matches; one wrong word makes
 
 | | Greek AI Flow | GreekReFlow |
 |---|---|---|
-| What it needs | an 8 MB model file | 20.6 MB of word lists |
+| What it needs | Epsilon 1, an 8 MB model file | 20.6 MB of word lists |
 | Time per word | 3.1 ms on average, 36 ms at worst | about 0.02 ms |
 | Runs on | CPU, plain C#, no extra runtime | CPU, C# |
 
@@ -168,10 +168,14 @@ Rules decide **what a word could be**; the model decides **which reading fits th
 
 The model never generates text freely. It only compares a few readings of what you actually typed, so it cannot invent words.
 
-## The model
+## The model: Epsilon 1
+
+**Epsilon** is the line of models made for Greek AI Flow. **Epsilon 1** is the first: small enough to run on any CPU as you type.
+Later Epsilon models will be bigger and trained on a GPU (see the [roadmap](#roadmap)).
 
 | | |
 |---|---|
+| Name | Epsilon 1 |
 | Type | character-level recurrent network (2-layer GRU), Greek and English in one model |
 | Size | 1,915,576 parameters; 7.7 MB as 32-bit floats |
 | Characters | 184 (Greek with all accents, Latin, digits, punctuation) |
@@ -259,7 +263,7 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 |---|---|
 | `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, Greeklish, spelling, guardrails, and the key handling the app uses |
 | `src/GreekAIFlow.App/` | The Windows tray app, in plain Win32 compiled to native code: keyboard hook, sending fixes, switching the keyboard, tray menu |
-| `models/` | The trained model: `gru384.pt` for Python, `gru384.gafm` for C# |
+| `models/` | Epsilon 1, the trained model: `gru384.pt` for Python, `gru384.gafm` for C# (`gru384` is its training-run name) |
 | `.github/workflows/` | Builds and tests the Windows app on every push |
 | `gaf/` | Python: data, training, the reference engine, evaluation, charts |
 | `tools/` | Text extraction from Wikipedia and OpenSubtitles |
@@ -272,7 +276,7 @@ The downloaded text and training data are not in the repository; the steps above
 ## Roadmap
 
 - [x] Test sets and the GreekReFlow baseline
-- [x] Train the model; beat GreekReFlow on keyboard fixes and Greeklish
+- [x] Train Epsilon 1; beat GreekReFlow on keyboard fixes and Greeklish
 - [x] C# engine: keyboard fix, auto-switch, undo, swap, spelling, guardrails
 - [x] Greeklish in the C# engine
 - [x] Tune spelling fixes: a margin per kind of fix, extra care with names
@@ -281,6 +285,7 @@ The downloaded text and training data are not in the repository; the steps above
 - [x] Windows tray app preview, built automatically on GitHub
 - [ ] Greeklish mode in the app; test the app on real Windows machines
 - [ ] Smaller model file (16-bit or 8-bit weights)
+- [ ] Epsilon 2: a bigger model trained on a GPU, mainly for better spelling and accents
 - [ ] Final head-to-head on the held-out test split
 
 ## Design

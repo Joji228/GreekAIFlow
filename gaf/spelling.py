@@ -80,6 +80,34 @@ def candidates(word):
             out.append(cand)
     return list(dict.fromkeys(out))
 
+def fix_kind(typed, cand):
+    """accent_add: the word was typed without an accent; accent_move: the accent goes elsewhere;
+    letters: a vowel sound is spelled another way. accent_add_mono: an accent on a one-syllable word."""
+    if plain(typed.lower()) != plain(cand.lower()):
+        return "letters"
+    if plain(typed) != typed:
+        return "accent_move"
+    return "accent_add_mono" if len(groups(plain(typed.lower()))) < 2 else "accent_add"
+
+def sentence_start(prev):
+    """Whether the word after `prev` (the token before it, "" if none) starts a sentence."""
+    return prev == "" or prev.endswith((".", "!", ";", "?", ":", "…", "»", "\"", "\n"))
+
+def choose(typed, cands, scores, at_start, cfg):
+    """The spelling to leave on screen: cands[0] is the word as typed, scores the model's log-probabilities.
+    A fix must beat the word as typed by its kind's margin (cfg.spell_*), more for a probable name; of the fixes
+    that do, the one that beats its margin by most wins. One-syllable words never get an accent added: on the dev
+    split that was never the right fix."""
+    extra = cfg.spell_name_extra if typed[:1].isupper() and not at_start else 0.0
+    margins = {"accent_add": cfg.spell_accent_add, "accent_move": cfg.spell_accent_move,
+               "letters": cfg.spell_letters, "accent_add_mono": float("inf")}
+    best, best_over = typed, 0.0
+    for c, sc in zip(cands[1:], scores[1:]):
+        over = sc - scores[0] - margins[fix_kind(typed, c)] - extra
+        if over > best_over:
+            best, best_over = c, over
+    return best
+
 def corrupt_word(word, rng):
     """One realistic mistake in a Greek word, or None if none fits."""
     low = word.lower()

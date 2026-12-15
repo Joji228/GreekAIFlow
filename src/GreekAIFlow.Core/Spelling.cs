@@ -84,4 +84,45 @@ public static class Spelling
             }
         return result.Distinct().ToList();
     }
+
+    /// <summary>accent_add: typed without an accent; accent_move: the accent elsewhere (or gone); letters: a vowel
+    /// sound spelled another way; accent_add_mono: an accent on a one-syllable word.</summary>
+    public enum FixKind { AccentAdd, AccentAddMono, AccentMove, Letters }
+
+    public static FixKind KindOf(string typed, string cand)
+    {
+        string t = PlainOf(typed.ToLowerInvariant());
+        if (t != PlainOf(cand.ToLowerInvariant())) return FixKind.Letters;
+        if (PlainOf(typed) != typed) return FixKind.AccentMove;
+        return Groups(t).Count < 2 ? FixKind.AccentAddMono : FixKind.AccentAdd;
+    }
+
+    /// <summary>Whether the word after <paramref name="prev"/> (the token before it, "" if none) starts a sentence.</summary>
+    public static bool SentenceStart(string prev) =>
+        prev.Length == 0 || ".!;?:…»\"\n".Contains(prev[^1]);
+
+    /// <summary>
+    /// The spelling to leave on screen: cands[0] is the word as typed, scores the model's log-probabilities. A fix
+    /// must beat the word as typed by its kind's margin, more for a probable name (a capital in mid-sentence); of the
+    /// fixes that do, the one that beats its margin by most wins. Same as gaf/spelling.py's choose.
+    /// </summary>
+    public static string Choose(string typed, IReadOnlyList<string> cands, IReadOnlyList<double> scores, bool atStart, LayoutSettings cfg)
+    {
+        double extra = char.IsUpper(typed[0]) && !atStart ? cfg.SpellNameExtra : 0.0;
+        string best = typed;
+        double bestOver = 0.0;
+        for (int i = 1; i < cands.Count; i++)
+        {
+            double margin = KindOf(typed, cands[i]) switch
+            {
+                FixKind.AccentAdd => cfg.SpellAccentAdd,
+                FixKind.AccentMove => cfg.SpellAccentMove,
+                FixKind.Letters => cfg.SpellLetters,
+                _ => double.PositiveInfinity,
+            };
+            double over = scores[i] - scores[0] - margin - extra;
+            if (over > bestOver) { best = cands[i]; bestOver = over; }
+        }
+        return best;
+    }
 }

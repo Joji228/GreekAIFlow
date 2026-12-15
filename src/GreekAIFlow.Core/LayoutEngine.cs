@@ -43,7 +43,15 @@ public sealed record LayoutSettings
     public int MaxSpan { get; init; } = 4;
     /// <summary>Also fix Greek spelling and accents.</summary>
     public bool Spelling { get; init; }
-    public double SpellMargin { get; init; } = 5.0;
+    // Nats a spelling fix must win by, by kind of fix (tuned on the dev split with gaf/spelltune.py).
+    /// <summary>An accent on a word typed without one.</summary>
+    public double SpellAccentAdd { get; init; } = 3.5;
+    /// <summary>The accent moved to another vowel.</summary>
+    public double SpellAccentMove { get; init; } = 9.0;
+    /// <summary>A vowel sound spelled another way (ι/η/υ/ει/οι, ο/ω, ε/αι).</summary>
+    public double SpellLetters { get; init; } = 8.0;
+    /// <summary>Extra for a capitalised word in mid-sentence: probably a name.</summary>
+    public double SpellNameExtra { get; init; } = 3.0;
     /// <summary>Switch the window's keyboard after a fix, so the next words come out right.</summary>
     public bool SwitchKeyboard { get; init; } = true;
     /// <summary>Backspace twice right after a fix puts back what was typed, and remembers the word.</summary>
@@ -310,17 +318,20 @@ public sealed class LayoutEngine
         int start = 0, end = text.Length;
         while (start < end && !char.IsLetter(text[start])) start++;
         while (end > start && !char.IsLetter(text[end - 1])) end--;
-        List<string> cands = Spelling.Candidates(text[start..end]);
+        string core = text[start..end];
+        List<string> cands = Spelling.Candidates(core);
         if (cands.Count < 2) return null;
-        double typed = _model.LogProb(context, text + tail), best = double.NegativeInfinity;
-        string? bestText = null;
-        for (int i = 1; i < cands.Count; i++)
+        var scores = new double[cands.Count];
+        for (int i = 0; i < cands.Count; i++)
+            scores[i] = _model.LogProb(context, text[..start] + cands[i] + text[end..] + tail);
+        string prev = "";
+        if (_history.Count > 0)
         {
-            string t = text[..start] + cands[i] + text[end..];
-            double s = _model.LogProb(context, t + tail);
-            if (s > best) { best = s; bestText = t; }
+            string last = (_history[^1].Screen + _history[^1].Sep).TrimEnd(' ');
+            prev = last.Length == 0 ? "" : last[(last.LastIndexOf(' ') + 1)..];
         }
-        return best - typed > Settings.SpellMargin ? bestText : null;
+        string best = Spelling.Choose(core, cands, scores, Spelling.SentenceStart(prev), Settings);
+        return best == core ? null : text[..start] + best + text[end..];
     }
 
     /// <summary>

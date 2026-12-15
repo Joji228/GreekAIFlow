@@ -84,7 +84,11 @@ class LayoutSettings:
     max_span: int = 4
     context_chars: int = 200
     spelling: bool = False      # also fix Greek spelling and accents
-    spell_margin: float = 5.0   # nats a fix must win by
+    # Nats a spelling fix must win by, by kind of fix (tuned on the dev split with gaf/spelltune.py):
+    spell_accent_add: float = 3.5    # an accent on a word typed without one
+    spell_accent_move: float = 9.0   # the accent moved to another vowel
+    spell_letters: float = 8.0       # a vowel sound spelled another way (ι/η/υ/ει/οι, ο/ω, ε/αι)
+    spell_name_extra: float = 3.0    # more for a capitalised word in mid-sentence: probably a name
 
 class LayoutEngine:
     """Judges each finished word: is it the language of the layout it was typed in, or the other one?"""
@@ -197,12 +201,10 @@ class LayoutEngine:
         cands = spelling.candidates(core)
         if len(cands) < 2:
             return None
-        texts = [text[:start] + c + text[end:] + tail for c in cands]
-        scores = self.s.score(context, texts)
-        best = max(range(len(cands)), key=lambda i: scores[i])
-        if best != 0 and scores[best] - scores[0] > self.cfg.spell_margin:
-            return text[:start] + cands[best] + text[end:]
-        return None
+        scores = self.s.score(context, [text[:start] + c + text[end:] + tail for c in cands])
+        prev = context.rstrip(" ").rsplit(" ", 1)[-1] if context.strip() else ""
+        best = spelling.choose(core, cands, scores, spelling.sentence_start(prev), self.cfg)
+        return None if best == core else text[:start] + best + text[end:]
 
     def _push(self, word):
         self.history.append(word)

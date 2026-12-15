@@ -17,7 +17,10 @@ for (int i = 1; i < args.Length; i++)
         case "--spelling": settings = settings with { Spelling = true }; break;
         case "--margin": settings = settings with { Margin = double.Parse(args[++i]) }; break;
         case "--span_margin": settings = settings with { SpanMargin = double.Parse(args[++i]) }; break;
-        case "--spell_margin": settings = settings with { SpellMargin = double.Parse(args[++i]) }; break;
+        case "--spell_accent_add": settings = settings with { SpellAccentAdd = double.Parse(args[++i]) }; break;
+        case "--spell_accent_move": settings = settings with { SpellAccentMove = double.Parse(args[++i]) }; break;
+        case "--spell_letters": settings = settings with { SpellLetters = double.Parse(args[++i]) }; break;
+        case "--spell_name_extra": settings = settings with { SpellNameExtra = double.Parse(args[++i]) }; break;
         default: files.Add(args[i]); break;
     }
 }

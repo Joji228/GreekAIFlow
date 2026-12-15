@@ -91,13 +91,15 @@ def main():
     ap.add_argument("--beam", type=int, default=GreeklishSettings.beam)
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--spelling", action="store_true", help="spelling and accent fixes on")
-    ap.add_argument("--spell_margin", type=float, default=LayoutSettings.spell_margin)
+    for k in ("spell_accent_add", "spell_accent_move", "spell_letters", "spell_name_extra"):
+        ap.add_argument("--" + k, type=float, default=getattr(LayoutSettings, k))
     args = ap.parse_args()
     torch.set_num_threads(args.threads)
 
     model, vocab = load(args.model)
     scorer = Scorer(model, vocab)
-    layout = LayoutEngine(scorer, LayoutSettings(margin=args.margin, span_margin=args.span_margin, spelling=args.spelling, spell_margin=args.spell_margin))
+    layout = LayoutEngine(scorer, LayoutSettings(margin=args.margin, span_margin=args.span_margin, spelling=args.spelling,
+                                                 **{k: getattr(args, k) for k in ("spell_accent_add", "spell_accent_move", "spell_letters", "spell_name_extra")}))
     greeklish = GreeklishEngine(scorer, GreeklishSettings(beam=args.beam, keep_margin=args.keep_margin))
     name = args.out or f"gaf_{args.split}"
     out_path = ROOT / "data" / "results" / f"{name}.jsonl"

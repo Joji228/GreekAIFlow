@@ -384,7 +384,7 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
   - Updates to the owner only at 23:45, 02:00, 05:00 and 08:00 (the last one is a morning summary). After that, nothing until the owner is back.
   - **Standing permission from the owner:** if training goes wrong, restart or fix it without asking. If dev bpc rises again, halve that model's rate and restart.
   - Chart names: Big candidate 1 = 1024×3 (19M) and Big candidate 2 = 768×3 (11M). The better one becomes Epsilon 1 Big. Epsilon 1.1 is the small student trained from it afterwards.
-  - Charts: `big_chart.py LOG OUT.png` in the scratchpad. It reads the notebook's live log (`kg.py kernels logs -f`) and draws dev bpc, layout and accent against Epsilon 1.
+  - Charts: `tools/kaggle/big_chart.py LOG OUT.png`. It reads the notebook's live log (`kg.py kernels logs -f`) and draws dev bpc, layout and accent against Epsilon 1.
 
 **Lessons**
 - Speed test 1 ran both models at the same 11k characters a second. Random reads from Kaggle's input drive were the limit, not the GPU. `train.py` now loads the whole training array into memory on a GPU.

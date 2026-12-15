@@ -13,8 +13,8 @@ A machine restart kills running jobs, but files on disk survive: `data/`, `runs/
 - the C# bench with `--skip`
 
 **Fresh machine.** If the session moves to a new cloud machine, only what is on GitHub comes back.
-- The trained model is in the repo at `models/gru384.pt`; it is the best checkpoint, with weights only.
-  - Export it with `python3 -m gaf.export models/gru384.pt data/gru384.gafm`.
+- The trained model is in the repo: `models/gru384.pt` (weights only) and `models/gru384.gafm` (for C# and the app). Since 2026-12-15 both are the **fine-tuned** gru384 (run `ft2`, see step 4 below); the original is in git history.
+  - Copy it with `cp models/gru384.gafm data/gru384.gafm`, or export it again with `python3 -m gaf.export models/gru384.pt data/gru384.gafm`.
 - To rebuild `data/`, follow section 4. The test sets come out the same if the Wikipedia dumps have not changed, but `latest` dumps do change over time.
 - Results tables are kept in this file.
 
@@ -31,7 +31,11 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**State (2026-12-15, 15:50 Greek time):** no jobs running. Last finished:
+**State (2026-12-15, 17:05 Greek time):** no jobs running.
+- **Windows app preview** written (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds it (`.github/workflows/windows.yml`). It has never been run on real Windows yet: the owner is the first tester. Greeklish is not in the app yet.
+- **Fine-tuned model is the default** (step 4 below).
+
+Earlier the same day:
 - **C# check of decide-now spelling:** identical to Python on all 6,000 dev spelling sentences (spell_fix 57.25%, spell_ok 98.10%, el_ok 98.35%). That run used an older, unpruned build under full CPU load: 41 ms per word end, so ignore its speed.
 - **"Spelling one word later" is the default** in both engines (`spell_later` / `SpellLater` on, `spell_letters` 9). `docs/images/results.png` and the README show its numbers. Use `--spell_now` in `gaf.evaluate` or the C# test runner for the old behaviour.
 - **C# with the new default:** identical to Python on the first 100 spell_fix and 100 spell_ok sentences. 17 ms per word end on average, 165 ms at worst, with the CPU free. The 4 C# tests pass.
@@ -95,8 +99,40 @@ It restarts every unfinished job that is not running, marks finished ones with `
    - Speed is about 69 ms per word with the CPU fully loaded by other jobs; measure it again when the CPU is free.
    - Run it with the test runner's `--greeklish` option.
    - To do: an incremental context state, which would avoid re-reading 200 characters per word, and a keystroke-level Greeklish mode for the app.
-4. **Retrain with less unaccented Greek, or none** (`gaf/prepare.py`, currently 8%). Missing accents are the main spelling miss.
-5. **Windows tray app,** built by GitHub Actions. **Needs the owner's decision first:** reuse GreekReFlow's GPLv3 app shell, which makes this project GPLv3, or write a new one.
+4. **Done: fine-tune with less unaccented Greek.**
+   - Data: `python3 -m gaf.prepare 60 --unaccented 0.02 --caps 0.02 --out ft --keep_vocab --seed 8` (57M characters, `data/train_ft.bin`, `data/dev_ft.bin`).
+   - Training: `python3 -m gaf.train ft2 --init models/gru384.pt --data ft --chars 30 --lr 5e-4` (1,831 steps, 39 minutes).
+   - Check scores against the start: dev_ft 1.907 bpc (1.923), accent probe 97.00% (96.80%), layout 98.53% (98.33%).
+   - Full dev test with the C# engine, `runs/ft_eval.sh`, results in `data/results/ft/` (old model: Python results, which C# matches, plus a C# keyboard re-run):
+
+     | Set | Old | Fine-tuned |
+     |---|---|---|
+     | el_on_en | 99.60% | 99.60% |
+     | en_on_el | 99.15% | 99.20% |
+     | mixed | 74.20% | 73.90% |
+     | el_ok | 99.90% | 99.85% |
+     | en_ok | 99.60% | 99.75% |
+     | greeklish | 53.52% | 53.92% |
+     | spell_fix | 60.35% | **63.20%** |
+     | spell_ok | 98.15% | 98.30% |
+     | el_ok, spelling on | 98.20% | 97.80% |
+
+   - Most of the el_ok-with-spelling losses are accents added to unaccented chat text (ηθελα → ήθελα, Εχω → Έχω); about 3 are real mistakes (a name, αγριόχοιρου → αγριόχειρου, Ελίζα-Αννα → Ελίζα-Anna).
+   - The original model is kept as `data/gru384_base.gafm` on this machine and in git history.
+5. **Windows tray app: preview done, needs real-Windows testing.** The owner chose a **new app shell** (not GreekReFlow's), so the license is the owner's choice; MIT was suggested and is not decided yet (there is no LICENSE file).
+   - **Design:** a low-level keyboard hook on the UI thread runs every key through `InputPipeline` → `LayoutEngine`.
+     - Fixes are sent with `SendInput` (text as Unicode characters), marked with `dwExtraInfo` so the hook skips the app's own input.
+     - Keys pressed while sent input is still on its way are swallowed and sent again after it, so a fast typist's next letters do not land inside a fix. If Windows drops sent input (for example, to an elevated window), this gives up after 300 ms.
+     - A mouse click or a change of window resets the engine.
+     - Shift tapped twice swaps the last word.
+     - After a 1.2 s pause in typing, `Flush` judges the last word's spelling.
+     - The keyboard is switched with `WM_INPUTLANGCHANGEREQUEST`. For 500 ms after asking, the asked-for language counts as current.
+   - **Tests:** `tests/GreekAIFlow.Tests/InputPipelineTests.cs` covers key mapping, holding keys back, Shift twice, off mode, and a whole sentence typed key by key with the trained model.
+   - **To do:**
+     - Greeklish mode.
+     - Testing on real Windows, especially Chrome, Word, Windows Terminal and elevated windows.
+     - Whether spelling's worst case (about 165 ms) is safe inside the hook. Windows passes a key on if the hook takes too long.
+     - An icon file and an installer, maybe.
 
 ## 1. Goal
 

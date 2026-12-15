@@ -88,14 +88,14 @@ A sentence counts as right only if every character matches; one wrong word makes
 |---|---|---|
 | Greek typed on the English keyboard | **99.6%** | 98.7% |
 | English typed on the Greek keyboard | **99.2%** | 95.6% |
-| Greek and English in one sentence | **74.3%** | 55.2% |
+| Greek and English in one sentence | **73.9%** | 55.2% |
 | Greek typed correctly: must stay as typed | **99.9%** | 99.4% |
-| English typed correctly: must stay as typed | 99.6% | **99.7%** |
-| Greeklish to Greek | **53.5%** | 43.5% |
-| Greek with one spelling mistake (spelling fixes on) | **60.4%** | 0.0% |
-| Correct Greek: must stay (spelling fixes on) | 98.2% | **98.6%** |
+| English typed correctly: must stay as typed | **99.8%** | 99.7% |
+| Greeklish to Greek | **53.9%** | 43.5% |
+| Greek with one spelling mistake (spelling fixes on) | **63.2%** | 0.0% |
+| Correct Greek: must stay (spelling fixes on) | 98.3% | **98.6%** |
 
-<sub>Sentences exactly right, dev split.
+<sub>Sentences exactly right, dev split, measured with the C# engine that the app uses.
 
 - The words-right figures are in the chart above.
 - The two "spelling fixes on" rows use Greek Wikipedia sentences.
@@ -105,10 +105,9 @@ A sentence counts as right only if every character matches; one wrong word makes
 **What the numbers say**
 
 - **Mixed Greek and English is the biggest win.** A dictionary has to guess one word at a time, while the model reads the whole sentence.
-- **Wrong keyboard fixes are at least as good as GreekReFlow's,** with fewer false fixes in Greek.
-- **English typed correctly is the one place it is behind:** 99.6% against 99.7%. The misses are mostly unusual names at the start of a sentence.
-- **Greeklish is clearly better, but accents are still the weak point.** Ignoring accents, 95.2% of Greeklish words are right, against 92.0% for GreekReFlow.
-- **Spelling fixes are new; GreekReFlow has none.** They catch 60% of the mistakes and leave 98.2% of correct sentences untouched, close to GreekReFlow's 98.6%. Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, capitalised words in mid-sentence (probably names) get extra care, and each word is judged once the next word is typed, so pairs like της/τις and τον/των are read in context. Spelling fixes are still off by default.
+- **Wrong keyboard fixes are at least as good as GreekReFlow's,** with fewer false fixes in both Greek and English.
+- **Greeklish is clearly better, but accents are still the weak point.** Ignoring accents, 95.4% of Greeklish words are right, against 92.0% for GreekReFlow.
+- **Spelling fixes are new; GreekReFlow has none.** They catch 63% of the mistakes and leave 98.3% of correct sentences untouched, close to GreekReFlow's 98.6%. On casual Greek typed without accents they add the accents, which the tests count against them (97.8% left as typed). Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, capitalised words in mid-sentence (probably names) get extra care, and each word is judged once the next word is typed, so pairs like της/τις and τον/των are read in context. Spelling fixes are still off by default.
 
 ### Speed and size
 
@@ -155,14 +154,15 @@ The model never generates text freely. It only compares a few readings of what y
 | Size | 1,915,576 parameters; 7.7 MB as 32-bit floats |
 | Characters | 184 (Greek with all accents, Latin, digits, punctuation) |
 | Training text | 300M characters: Greek subtitles 30%, Greek Wikipedia 25%, English subtitles 25%, English Wikipedia 20% |
-| Training | 100M characters seen, 114 minutes on 4 CPU cores, no GPU |
-| Held-out score | 1.93 bits per character |
+| Training | 100M characters seen, 114 minutes on 4 CPU cores, no GPU; then fine-tuned on 30M more characters with fewer unaccented lines (39 minutes) |
+| Held-out score | 1.91 bits per character |
 
 ![Training progress](docs/images/training.png)
 
 **Training data choices**
 
-- 8% of the Greek training text has its accents removed and 2% is in capitals, so that casual typing does not surprise the model.
+- 8% of the Greek training text had its accents removed and 2% was in capitals, so that casual typing does not surprise the model.
+- The fine-tune lowered the unaccented share to 2%: the model had learned to accept missing accents too easily, and spelling fixes went from 60% to 63% with keyboard fixes unchanged.
 - Training, tuning and test text are split by a hash of the source line, so no test sentence is ever seen in training.
 
 ## Build and run it yourself

@@ -81,12 +81,21 @@ def main():
     ap.add_argument("--seq", type=int, default=256)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--eval_every", type=int, default=250)
+    ap.add_argument("--resume", action="store_true", help="continue runs/NAME from its last saved state")
     args = ap.parse_args()
 
     torch.manual_seed(0)
     torch.set_num_threads(4)
     run = ROOT / "runs" / args.name
     run.mkdir(parents=True, exist_ok=True)
+    resume = None
+    if args.resume:
+        saved = json.load(open(run / "config.json"))
+        for k in ("hidden", "layers", "chars", "batch", "seq", "lr", "eval_every"):
+            setattr(args, k, saved[k])
+        state_path = run / "state.pt" if (run / "state.pt").exists() else run / "model.pt"
+        resume = torch.load(state_path, map_location="cpu", weights_only=False)
+        print(f"resuming from step {resume['step']} ({state_path.name})", flush=True)
     vocab = Vocab()
     train = np.memmap(ROOT / "data" / "train.bin", dtype=np.uint16, mode="r")
     dev = np.fromfile(ROOT / "data" / "dev.bin", dtype=np.uint16)
@@ -95,21 +104,51 @@ def main():
     steps = int(args.chars * 1e6 / (args.batch * args.seq))
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     warmup = min(300, steps // 20)
-    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / warmup) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1, s / steps)))))
+    start_step, rewarm = 0, None
+    if resume:
+        model.load_state_dict(resume["model"])
+        start_step = resume["step"]
+        if "optimizer" in resume:
+            opt.load_state_dict(resume["optimizer"])
+        else:
+            rewarm = start_step   # only the weights were saved: Adam starts afresh, so ramp the rate up again
+    def rate(s):
+        r = min(1, (s + 1) / warmup) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1, s / steps))))
+        if rewarm is not None:
+            r *= min(1, (s - rewarm + 1) / 100)
+        return r
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, rate, last_epoch=-1)
+    for _ in range(start_step):
+        sched.step()
     task = probes(vocab)
-    json.dump({**vars(args), "params": params, "steps": steps, "vocab": len(vocab),
-               "probes": {k: len(v) for k, v in task.items()}}, open(run / "config.json", "w"), indent=1)
+    if not resume:
+        json.dump({**vars(args), "params": params, "steps": steps, "vocab": len(vocab),
+                   "probes": {k: len(v) for k, v in task.items()}}, open(run / "config.json", "w"), indent=1)
     print(f"{params/1e6:.2f}M parameters, {steps} steps, probes {[(k, len(v)) for k, v in task.items()]}", flush=True)
 
-    log = csv.writer(open(run / "log.csv", "w", newline="", buffering=1))
-    log.writerow(["step", "chars", "train_bpc", "lr", "chars_per_s"])
-    ev = csv.writer(open(run / "eval.csv", "w", newline="", buffering=1))
-    ev.writerow(["step", "chars", "dev_bpc", "layout_acc", "accent_acc", "minutes"])
-    rng = np.random.default_rng(1)
-    best = float("inf")
+    if resume:   # drop log rows written after the saved state
+        for name in ("log.csv", "eval.csv"):
+            lines = open(run / name).read().splitlines()
+            keep = [lines[0]] + [l for l in lines[1:] if l and int(l.split(",")[0]) <= start_step]
+            open(run / name, "w").write("\n".join(keep) + "\n")
+    mode = "a" if resume else "w"
+    log = csv.writer(open(run / "log.csv", mode, newline="", buffering=1))
+    ev = csv.writer(open(run / "eval.csv", mode, newline="", buffering=1))
+    if not resume:
+        log.writerow(["step", "chars", "train_bpc", "lr", "chars_per_s"])
+        ev.writerow(["step", "chars", "dev_bpc", "layout_acc", "accent_acc", "minutes"])
+    rng = np.random.default_rng(1 + start_step)   # new windows after a resume
+    best = resume.get("best", resume.get("dev_bpc", float("inf"))) if resume else float("inf")
+    if resume and best == float("inf"):
+        best = dev_bpc(model, dev)
+    elapsed_before = 0.0
+    if resume:
+        with open(run / "eval.csv") as f:
+            rows = list(csv.DictReader(f))
+        elapsed_before = float(rows[-1]["minutes"]) if rows else 0.0
     start = time.time()
     t0, running = time.time(), 0.0
-    for step in range(1, steps + 1):
+    for step in range(start_step + 1, steps + 1):
         idx = rng.integers(0, len(train) - args.seq - 1, args.batch)
         x = torch.from_numpy(np.stack([train[i:i + args.seq] for i in idx]).astype(np.int64))
         y = torch.from_numpy(np.stack([train[i + 1:i + args.seq + 1] for i in idx]).astype(np.int64))
@@ -132,13 +171,17 @@ def main():
             lay = task_accuracy(model, vocab, task["layout"])
             acc = task_accuracy(model, vocab, task["accent"])
             model.train()
-            minutes = (time.time() - start) / 60
+            minutes = elapsed_before + (time.time() - start) / 60
             ev.writerow([step, step * args.batch * args.seq, f"{bpc:.4f}", f"{lay:.4f}", f"{acc:.4f}", f"{minutes:.1f}"])
             print(f"step {step}/{steps}  dev {bpc:.3f} bpc  layout {lay:.2%}  accent {acc:.2%}  {minutes:.0f} min", flush=True)
             if bpc < best:
                 best = bpc
-                torch.save({"model": model.state_dict(), "config": model.config, "vocab": vocab.chars, "step": step},
+                torch.save({"model": model.state_dict(), "config": model.config, "vocab": vocab.chars, "step": step, "dev_bpc": bpc},
                            run / "model.pt")
+            # Everything needed to continue after an interruption.
+            torch.save({"model": model.state_dict(), "optimizer": opt.state_dict(), "step": step, "best": best,
+                        "config": model.config, "vocab": vocab.chars}, run / "state.pt.tmp")
+            (run / "state.pt.tmp").replace(run / "state.pt")
             t0 = time.time()
     print(f"done, best dev {best:.3f} bpc", flush=True)
 

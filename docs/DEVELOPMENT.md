@@ -1,0 +1,324 @@
+# Greek AI Flow: development notes
+
+This file records the project's state, its decisions and how to rebuild everything from a clean machine.
+Keep it current: update it whenever a result, setting or plan changes.
+
+## 1. Goal
+
+Greek AI Flow is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow). GreekReFlow is a Windows tray app built on dictionaries and rules, a GPLv3 fork of GreekFlow by Efstathios Tsasakos.
+
+Greek AI Flow does the same jobs with a tiny language model that runs locally on the CPU:
+
+1. **Keyboard-language fix.** Words typed with the wrong keyboard (Greek or English) are retyped. The keyboard then switches to the right language. Shift×2 swaps the last word. Backspace×2 undoes a fix.
+2. **Greeklish → Greek**, with accents.
+3. **Optional spelling and accent fixes** for Greek. These use the same model, so no extra model is needed.
+
+**Rule:** feature parity with GreekReFlow comes first. GreekReFlow is the baseline every result is compared against.
+
+## 2. How it works
+
+**Noisy channel.** Rules propose candidate readings and the model scores each one in its context. A fix happens only when the best candidate beats what was typed by a margin, measured in nats.
+
+**Model.** `CharLM` is a character-level GRU trained on Greek and English together.
+
+| Setting | Value |
+|---|---|
+| Run name | `gru384` |
+| Hidden size | 384 |
+| Layers | 2 |
+| Vocabulary | 184 characters |
+| Parameters | 1,915,576 (about 1.92M) |
+| Size as float32 | about 7.7 MB |
+| Structure | Embedding → GRU → Linear |
+
+**Keyboard fix**
+- Each word has exactly two readings: the US layout and the Windows Greek layout, dead keys included.
+- Earlier words in the same run (a "span", at most 4 words) can be fixed retroactively if the separators between them carry across layouts.
+- After a fix, the window's keyboard is switched.
+
+**Greeklish**
+- A beam search (beam 12) runs over a Latin → Greek options table, guided by the model.
+- At most one accent per word, and final σ becomes ς.
+- An English word is left as typed if it beats the best Greek reading by `keep_margin` (2 nats).
+
+**Spelling**
+- Candidates are every accent placement plus one vowel-sound swap from these groups:
+  - {ι, η, υ, ει, οι}
+  - {ο, ω}
+  - {ε, αι}
+- A fix needs a margin of 5 nats.
+
+**Windows Greek layout facts**
+- Letters map from `abcdefghijklmnopqrstuvwxyz` to `αβψδεφγηιξκλμνοπ;ρστθωςχυζ`. Upper case is `ΑΒΨΔΕΦΓΗΙΞΚΛΜΝΟΠ:ΡΣΤΘΩ_ΧΥΖ`; on the `w` key, `_` means no character, because Shift+W is a dead key.
+- Dead keys:
+  - `;` gives tonos (΄).
+  - Shift+`;` gives dialytika (¨).
+  - Shift+W gives dialytika with tonos (΅).
+- A dead key followed by Space shows the accent alone, and the Space types nothing.
+- The Greek question mark (;) is on the Q key.
+
+## 3. Repository map
+
+| Path | What it is |
+|---|---|
+| `gaf/keyboard.py` | Layouts, dead keys, `type_english` / `type_greek`, `keys_for`, `swap`, `render(keys, layout) -> (text, eats_space)` |
+| `gaf/greeklish.py` | `strip_accents`. `Person(rng).write(text)` writes realistic Greeklish with per-person habits (30% mixed). |
+| `gaf/data.py` | Splits by md5 bucket of the source line (0–1 test, 2–3 dev, 4–99 train). Builds the test sets in `data/sets/`, including the spelling sets. |
+| `gaf/score.py` | Per set: sentences exactly right, words right by position, and Greeklish words ignoring accents. Writes `.score.json` with up to 400 misses. |
+| `gaf/prepare.py` | Packs the training text into `data/train.bin` and `data/dev.bin` (uint16 ids) and writes `gaf/vocab.json` (committed). |
+| `gaf/model.py` | `CharLM`, `Vocab`, `load`, `score(model, vocab, context, candidates)` |
+| `gaf/train.py` | Training loop. Writes `runs/NAME/{config.json, log.csv, eval.csv, model.pt, state.pt, stdout.txt}`. Can continue with `--resume`. |
+| `gaf/plot.py` | Progress chart: two panels, with bits per character on one and the task checks on the other |
+| `gaf/engine.py` | Python reference engine: `Scorer`, `LayoutEngine` (+ spelling), `GreeklishEngine` |
+| `gaf/spelling.py` | Spelling candidates and the corrupter used for the spelling test sets |
+| `gaf/evaluate.py` | Text-box simulator. Runs the engine on a split and writes `data/results/NAME.jsonl` and `.score.json`. |
+| `gaf/export.py` | Converts a `.pt` checkpoint to `.gafm` for C# and can write parity cases |
+| `tools/extract_wiki.py`, `tools/extract_subs.py` | Corpus extraction |
+| `src/GreekAIFlow.Core/` | C# engine (net10.0, System.Numerics.Tensors): `CharModel`, `Keyboard`, `Spelling`, `LayoutEngine` |
+| `tests/` | Python tests (pytest) and C# tests (xunit), including Python/C# parity on a small model in `tests/GreekAIFlow.Tests/data/` |
+| `bench/GreekReFlowBench/` | Runs GreekReFlow on the same test sets. Needs a GreekReFlow checkout at `../joji228/greekreflow` relative to this repo's parent (see its `.csproj`). GPLv3. |
+| `bench/GreekAIFlowBench/` | Runs the C# engine on the test sets and reports ms per word |
+
+### The `.gafm` model file
+
+Fields in order, little-endian:
+
+1. The magic bytes `GAFM`.
+2. Version, as int32 (1).
+3. Header length, as int32.
+4. A UTF-8 JSON header holding the config, the vocab and the list of tensors with their shapes and offsets.
+5. The raw float32 data.
+
+### C# engine notes
+
+- **Input projection.** Layer 0's input projection is precomputed per character, because every input is a single character.
+- **State.** A `State` holds the hidden vectors after reading all text so far. Scoring a candidate starts from a `Clone`.
+- **Batching.** `AdvanceBatch` steps many states at once, for many spellings.
+- **Key actions:** `Swallow`, `Backspaces`, `Text`, `PressEnter`, `ReplayKey`, `SwitchTo`, `SendKeyFirst`.
+- **Guardrails, so nothing is changed:**
+  - Addresses: separators `@ / \ _`, and `. :` inside a word.
+  - Passwords: a fresh field ended by Enter or Tab, or a fresh field containing one of `@#$%^&*_+=|\/<>{}[]~`.
+- **Parity.** The Python and C# engines match on 220 of 220 cases with the small model.
+
+## 4. Data
+
+Downloads go to `data/raw/`, which git ignores:
+
+- `https://dumps.wikimedia.org/elwiki/latest/elwiki-latest-pages-articles.xml.bz2` (about 640 MB)
+- `https://dumps.wikimedia.org/enwiki/latest/enwiki-latest-pages-articles1.xml-p1p41242.bz2` (about 300 MB)
+- `https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/moses/el-en.txt.zip` (about 1.4 GB)
+
+Extraction to `data/text/`:
+
+```bash
+python3 tools/extract_wiki.py data/raw/elwiki-latest-pages-articles.xml.bz2 data/text/wiki_el.txt
+```
+```bash
+python3 tools/extract_wiki.py data/raw/enwiki-latest-pages-articles1.xml-p1p41242.bz2 data/text/wiki_en.txt 250000000
+```
+```bash
+python3 tools/extract_subs.py data/raw/el-en.txt.zip OpenSubtitles.el-en.el data/text/subs_el.txt 150000000
+```
+```bash
+python3 tools/extract_subs.py data/raw/el-en.txt.zip OpenSubtitles.el-en.en data/text/subs_en.txt 150000000
+```
+
+Notes on the extracted text:
+- The Greek Wikipedia extraction was stopped by hand at 1.35 GB (2,252,021 lines) and its partial last line removed. Running it to the end does no harm.
+- The `max_chars` limit in `extract_subs.py` counts characters, but the files are larger on disk because Greek letters take 2 bytes each in UTF-8.
+
+Test sets, about 2,000 sentences per set for dev and test (Greeklish 2,500), plus the spelling sets:
+
+```bash
+python3 -m gaf.data 2000
+```
+
+Training data: 300M characters. Shares: Greek subtitles 30%, Greek Wikipedia 25%, English subtitles 25%, English Wikipedia 20%. Of the Greek text, 8% is written without accents and 2% in upper case.
+
+```bash
+python3 -m gaf.prepare 300
+```
+
+This gives `data/train.bin` (296.7M characters) and `data/dev.bin` (4.0M characters).
+
+Test sets in `data/sets/{split}_{set}.jsonl`:
+
+| Set | Content |
+|---|---|
+| `el_on_en` | Greek typed on the English keyboard |
+| `en_on_el` | English typed on the Greek keyboard |
+| `mixed` | Both languages in one sentence |
+| `el_ok`, `en_ok` | Typed correctly: nothing may change |
+| `greeklish` | Greeklish from simulated writers |
+| `spell_fix` | Greek with one spelling or accent error per sentence (field `typed`) |
+| `spell_ok` | Correct Greek Wikipedia text: nothing may change with spelling mode on |
+
+## 5. Training
+
+Settings:
+- PyTorch on the CPU, 4 threads.
+- AdamW: lr 2e-3, weight decay 0.01.
+- Warmup 300 steps, then cosine decay down to 10%.
+- Batch 64 × 256 characters, gradient clipping at 1.0.
+- 6,103 steps, which is 100M characters.
+- Evaluation every 500 steps:
+  - dev bits per character;
+  - layout probe: does the real word beat its swapped reading? (1,500 cases)
+  - accent probe: does the accented word beat its unaccented form? (1,500 cases)
+- `model.pt` keeps the best checkpoint by dev bits per character. `state.pt` holds the latest weights and optimizer state, for resuming.
+
+```bash
+setsid nohup python3 -m gaf.train gru384 --hidden 384 --layers 2 --chars 100 --eval_every 500 > runs/gru384/stdout.txt 2>&1 < /dev/null &
+```
+```bash
+python3 -m gaf.plot gru384 runs/gru384/progress.png
+```
+
+Resume after an interruption. This reads the settings from `config.json` and uses `state.pt`, or `model.pt` if there is no `state.pt`:
+
+```bash
+setsid nohup python3 -m gaf.train gru384 --resume >> runs/gru384/stdout.txt 2>&1 < /dev/null &
+```
+
+**History**
+- The first run stopped at step about 3,600 because the machine restarted. That version saved only the best weights.
+- It was resumed from the step-3,500 weights with a fresh optimizer and a 100-step learning-rate ramp.
+- `state.pt` has been saved at every evaluation since then.
+
+Progress of `gru384`:
+
+| Step | dev bits/char | Layout probe | Accent probe |
+|---|---|---|---|
+| 500 | 2.3923 | 97.73% | 90.87% |
+| 1000 | 2.1913 | 98.00% | 94.67% |
+| 1500 | 2.1185 | 98.27% | 94.93% |
+| 2000 | 2.0766 | 98.07% | 95.00% |
+| 2500 | 2.0433 | 98.40% | 95.27% |
+| 3000 | 2.0195 | 98.33% | 96.07% |
+| 3500 | 1.9923 | 98.60% | 95.33% |
+
+## 6. Evaluation
+
+Python engine on a split, with the dev split for tuning and the test split once at the end:
+
+```bash
+python3 -m gaf.evaluate runs/gru384/model.pt dev --limit 300 --out ai_dev
+```
+```bash
+python3 -m gaf.evaluate runs/gru384/model.pt dev --limit 300 --sets spell_fix,spell_ok,el_ok --spelling --out ai_dev_spell
+```
+
+GreekReFlow on the same sets:
+
+```bash
+dotnet build -c Release bench/GreekReFlowBench
+```
+```bash
+dotnet bench/GreekReFlowBench/bin/Release/net10.0/GreekReFlowBench.dll data/sets/dev_*.jsonl > data/results/greekreflow_dev.jsonl
+```
+```bash
+python3 -m gaf.score dev data/results/greekreflow_dev.jsonl greekreflow_dev
+```
+
+C# engine:
+
+```bash
+python3 -m gaf.export runs/gru384/model.pt data/gru384.gafm
+```
+```bash
+dotnet build -c Release bench/GreekAIFlowBench
+```
+```bash
+dotnet bench/GreekAIFlowBench/bin/Release/net10.0/GreekAIFlowBench.dll data/gru384.gafm data/sets/dev_el_on_en.jsonl
+```
+
+Add `--spelling` or `--margin x` to the C# bench to change its settings. Greeklish cases are skipped in C# until Greeklish is ported.
+
+Tests:
+
+```bash
+python3 -m pytest -q tests
+```
+```bash
+dotnet test -c Release tests/GreekAIFlow.Tests
+```
+
+### GreekReFlow baseline: full dev split
+
+| Set | Sentences right | Words right |
+|---|---|---|
+| el_on_en | 98.70% | 99.82% |
+| en_on_el | 95.60% | 99.34% |
+| mixed | 55.15% | 94.77% |
+| el_ok | 99.40% | 99.92% |
+| en_ok | 99.70% | 99.94% |
+| greeklish | 43.48% | 87.29% (92.01% ignoring accents) |
+| spell_fix | 0% | 90.03% |
+| spell_ok | 98.55% | 99.88% |
+
+GreekReFlow takes about 0.015–0.03 ms per word.
+
+### Greek AI Flow so far: first 300 dev sentences per set
+
+| Set | Step 2500 (older engine) | Step 3500 (current engine) | GreekReFlow, same 300 |
+|---|---|---|---|
+| el_on_en | 98.33% | **100.00%** | 99.00% |
+| en_on_el | 98.67% | **99.33%** | 95.33% |
+| mixed | 62.33% | **65.67%** | 54.67% |
+| el_ok | 100.00% | 99.67% | 99.67% |
+| en_ok | 99.67% | 99.33% | 99.67% |
+| greeklish | 55.00% | **59.67%** (90.38% words) | 46.67% |
+| spell_fix (spelling on) | — | **51.00%** | 0% |
+| spell_ok (spelling on) | — | 91.67% | **98.33%** |
+
+With spelling on, el_ok was 96.00%.
+
+**Speed**
+- The Python engine takes about 9.7 ms per word.
+- The C# engine scored both readings of a word in 7.6 ms with the 384 model, measured while training was using the CPU.
+- On the small model, the C# bench averaged 0.7–0.8 ms per word end, with a worst case of about 37 ms.
+- A clean speed measurement, with no training running, is still to do.
+
+## 7. Known problems
+
+- **Spelling mode is too eager.**
+  - It changes names (Μερλιέ → Μέρλιε).
+  - It mangles χρηματοοικονομικά, because the vowel grouping splits οο+ι badly.
+  - Fix: a higher margin, skip capitalised words in mid-sentence, and repair the grouping.
+- **en_ok misses** are names at the start of a sentence: Apostolof → Αποστολοφ, "O heavens".
+- **mixed misses** are English names typed while Greek is active: Saber → Σαβερ, H.Q. → Η.:.
+- **Greeklish misses** are mostly accent placement and rare words.
+- **Benchmarks** must run in Release and with nothing else using the CPU.
+
+## 8. Next steps
+
+1. Finish the `gru384` run, then run the full dev evaluation (2,000 per set) against GreekReFlow and send the charts.
+2. Tune these on dev: layout `margin`, `span_margin`, `spell_margin`, `keep_margin`, `beam`. Then score the test split once.
+3. Port Greeklish to C#, keeping the Python reference in step with it.
+   - Idea: beam over unaccented spellings, then rescore accents.
+   - Use `AdvanceBatch` to reach about 50 ms per word or less.
+4. Make spelling mode safer (see Known problems).
+5. Measure C# latency with nothing else running.
+6. Ship the model: maybe an fp16 or int8 export, committed to the repo.
+7. Build a Windows tray app with GitHub Actions. **Open decision:** reuse GreekReFlow's GPLv3 app shell (this project then becomes GPLv3) or write a new one.
+8. Write a final head-to-head report against GreekReFlow.
+9. Maybe a larger final model trained on a free GPU, such as Kaggle through its official API. Keys go through the environment's secure credential form, never into chat or files.
+
+## 9. Working conventions
+
+- **Commits:** author `Joji228 <Joji228@users.noreply.github.com>`. Commit messages are plain, with no extra trailers. Set it per clone:
+  ```bash
+  git config user.name Joji228
+  ```
+  ```bash
+  git config user.email Joji228@users.noreply.github.com
+  ```
+- **Not committed:** `data/raw`, `data/text`, `data/sets`, `data/results`, `data/*.bin`, `runs/` and `*.gafm`. The one exception is the small test model in `tests/`.
+- **Charts:**
+  - Two panels, one measure each, never a dual axis.
+  - Series colours: `#257de0` and `#f47230`.
+  - Text: `#191919` and `#666666`. Grid: `#e6e6e6`.
+- **Machine setup:**
+  - .NET SDK 10.
+  - Python 3 with `torch` (the CPU build from PyPI works), `numpy`, `matplotlib`, `mwparserfromhell` and `pytest`.
+- **Long jobs:** run them with `setsid nohup … &` so they outlive the shell. A machine restart still kills them, so check `runs/NAME/stdout.txt` and resume with `--resume`.

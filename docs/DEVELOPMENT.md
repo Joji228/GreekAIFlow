@@ -501,6 +501,7 @@ With spelling on, el_ok was 96.00%.
 - **Commits** are authored as `Joji228 <Joji228@users.noreply.github.com>`, with no trailers. Never use the owner's personal e-mail.
 - **Pushing:** do not push after every small change. Push at a milestone (a finished result, a new default, a feature) or at most every 15 minutes or so. Commit locally in between.
 - **No secrets in chat.** If a GPU service such as Kaggle is used later, keys go through the environment's secure credential form, never into chat or files.
+- **GPU training:** if a bigger model or longer run is needed, the owner chose **Kaggle** (driven from the session with the Kaggle CLI; the owner makes a phone-verified account and API token, the session asks to allow www.kaggle.com and takes the token through the secure credential form). Not Colab (needs manual clicks) and not the owner's RX 5700 XT (no official ROCm support). Small fine-tunes stay on the cloud VM.
 - **Progress updates.** For long jobs the owner likes updates every 10–15 minutes: progress, percentage done, time left, and a chart when there is one.
   - **Times in Greek time** (Europe/Athens, EET in winter = UTC+2, EEST in summer = UTC+3), not UTC.
   - **Charts must be easy to read,** with no overlapping text. Put labels directly on the lines or bars instead of in legends, and use plain-language titles.

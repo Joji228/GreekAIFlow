@@ -31,7 +31,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**State (2026-12-15, 22:20 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 3, see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed (ask before pushing; likely v0.6.0): the Exceptions page redesign with an app picker, the "Remember words you undo" switch (off by default), a single tray click now does nothing, and a real updater (below).
+**State (2026-12-15, 22:30 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 4, a restart with lower learning rates; see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed (ask before pushing; likely v0.6.0): the Exceptions page redesign with an app picker, the "Remember words you undo" switch (off by default), a single tray click now does nothing, and a real updater (below).
 - **Windows app:** v0.5.0 is the latest release (15 Dec 2026): uninstall, versioned package and badge, Greek/English switch, custom pause shortcut, Epsilon 1 name (step 5 below). Before it: v0.4.0, the settings and welcome window. Push and release only when the owner says so. Earlier: a native 9.4 MB exe (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds and self-tests it (`.github/workflows/windows.yml`) and publishes releases on `v*` tags. The owner tests it on Windows 10 next. Greeklish is not in the app yet.
 - **Fine-tuned model is the default** (step 4 below).
 
@@ -378,7 +378,11 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
 
 **Runs**
 - Speed test 2 (8 minutes): 1024×3 ran at 108k characters a second (dev 1.976 bpc at step 1,498); 768×3 at 162k (dev 1.957 at step 2,212). These dev numbers are on `dev_big`, so they don't compare directly with Epsilon 1's 1.91.
-- **Version 3, started 21:52 on 15 Dec:** 1024×3 on 3,600M characters (about 3.3 passes over the data, about 9.5 h) and 768×3 on 4,000M (about 3.7 passes, about 7 h). Both stop by `MINUTES` 680 at the latest.
+- **Version 3, started 21:52 on 15 Dec (replaced):** 1024×3 on 3,600M characters (about 3.3 passes over the data, about 9.5 h) and 768×3 on 4,000M (about 3.7 passes, about 7 h). Both stop by `MINUTES` 680 at the latest.
+  - It went wrong: at learning rate 2e-3, dev bpc bottomed out at about step 2,000–3,000 (768×3: 1.956) and then rose every eval (2.112 by step 9,000; 1024×3: 2.139 by step 5,000). For scale, Epsilon 1 scores 1.928 on `dev_big`, with layout 98.5% and accent 97.0% on the same probes.
+- **Version 4, started 22:24 on 15 Dec:** the same, with lr 6e-4 (1024×3) and 8e-4 (768×3) and `--warmup 2000`. 768×3 should end about 05:30 and 1024×3 about 08:00; 680 minutes caps both at 09:45.
+  - Overnight (owner asleep from 00:00 to 08:30): checks at 23:20, 01:30, 04:30 and 07:30, and a final check at 10:00. The owner said to decide alone. If dev bpc rises again, halve that rate and restart.
+  - Charts: `big_chart.py LOG OUT.png` in the scratchpad. It reads the notebook's live log (`kg.py kernels logs -f`) and draws dev bpc, layout and accent against Epsilon 1.
 
 **Lessons**
 - Speed test 1 ran both models at the same 11k characters a second. Random reads from Kaggle's input drive were the limit, not the GPU. `train.py` now loads the whole training array into memory on a GPU.

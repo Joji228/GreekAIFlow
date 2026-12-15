@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs GreekReFlow's engine (GPLv3) on Greek AI Flow's test sets. Kept apart from Greek AI Flow:
+       it is a benchmark tool, licensed GPLv3 because it links GreekFlow.Core. Point GreekReFlowDir at a
+       checkout of https://github.com/Joji228/GreekReFlow. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GreekReFlowDir Condition="'$(GreekReFlowDir)' == ''">$(MSBuildThisFileDirectory)../../../joji228/greekreflow</GreekReFlowDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(GreekReFlowDir)/src/GreekFlow.Core/GreekFlow.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -68,7 +68,8 @@ class Person:
                 spelled = self.letter(one)
                 i += 1
             else:
-                out.append(plain[i])
+                # The Greek question mark is typed as ? in Greeklish.
+                out.append("?" if plain[i] in ";\u037e" else plain[i])
                 i += 1
                 continue
             if upper:

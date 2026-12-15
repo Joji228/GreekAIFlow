@@ -1,0 +1,99 @@
+"""Packs the training text into one array of character ids for training, plus a small dev array.
+
+Usage: python3 -m gaf.prepare [total_million_chars]
+
+Takes only lines of the train split (see data.py), in these shares:
+  Greek subtitles 30%, Greek Wikipedia 25%, English subtitles 25%, English Wikipedia 20%.
+Some Greek lines are added a second time without accents (8%) or in capitals (2%), because people type that way
+and the model must still recognize them as Greek. Lines are shuffled and joined with newlines.
+Writes data/train.bin and data/dev.bin (uint16 ids) and gaf/vocab.json.
+"""
+import json, random, sys
+from collections import Counter
+from pathlib import Path
+import numpy as np
+from .data import TEXT, split_of
+from .greeklish import strip_accents
+
+ROOT = Path(__file__).resolve().parent.parent
+SHARES = {"subs_el": .30, "wiki_el": .25, "subs_en": .25, "wiki_en": .20}
+MAX_LINE = 600
+VOCAB_MIN = 2000          # characters rarer than this (per ~400M) become <unk>
+UNK, NL = 0, 1
+
+def read(source, budget, split, rng):
+    """Lines of the split from one source, about `budget` characters, spread over the whole file."""
+    path = TEXT / f"{source}.txt"
+    size = path.stat().st_size
+    # Greek is 2 bytes per letter in UTF-8: estimate characters from a sample.
+    with open(path, encoding="utf-8") as f:
+        sample = f.read(1_000_000)
+    chars_total = size * len(sample) / len(sample.encode("utf-8"))
+    keep = min(1.0, budget / (chars_total * (0.96 if split == "train" else 0.02)))
+    out, got = [], 0
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")[:MAX_LINE]
+            if not line or split_of(line) != split or rng.random() > keep:
+                continue
+            out.append(line)
+            got += len(line) + 1
+            if got >= budget:
+                break
+    print(f"  {source}: {got/1e6:.1f}M chars, {len(out)} lines")
+    return out
+
+def augment(lines, rng):
+    extra = []
+    for line in lines:
+        r = rng.random()
+        if r < 0.08:
+            extra.append(strip_accents(line))
+        elif r < 0.10:
+            extra.append(strip_accents(line).upper())
+    return extra
+
+def build(split, total, rng):
+    lines = []
+    for source, share in SHARES.items():
+        part = read(source, total * share, split, rng)
+        if source.endswith("_el"):
+            part += augment(part, rng)
+        lines += part
+    rng.shuffle(lines)
+    return "\n".join(lines) + "\n"
+
+def encode(text, vocab):
+    """Character ids through a lookup table over code points (fast, and light on memory)."""
+    table = np.full(0x110000, UNK, dtype=np.uint16)
+    for i, c in enumerate(vocab):
+        if len(c) == 1:
+            table[ord(c)] = i
+    out = []
+    step = 20_000_000
+    for start in range(0, len(text), step):
+        points = np.frombuffer(text[start:start + step].encode("utf-32-le"), dtype=np.uint32)
+        out.append(table[points])
+    return np.concatenate(out)
+
+def main():
+    total = float(sys.argv[1]) * 1e6 if len(sys.argv) > 1 else 400e6
+    rng = random.Random(7)
+    print("train:")
+    train = build("train", total, rng)
+    print("dev:")
+    dev = build("dev", min(total / 50, 4e6), rng)
+    counts = Counter(train)
+    scale = len(train) / 400e6
+    chars = sorted(c for c, n in counts.items() if n >= VOCAB_MIN * scale and c != "\n")
+    vocab = ["<unk>", "\n"] + chars
+    json.dump(vocab, open(ROOT / "gaf" / "vocab.json", "w", encoding="utf-8"), ensure_ascii=False)
+    unk = sum(n for c, n in counts.items() if c not in set(vocab))
+    print(f"vocab {len(vocab)} characters, <unk> {unk/len(train):.4%} of text")
+    for name, text in (("train", train), ("dev", dev)):
+        arr = encode(text, vocab)
+        arr.tofile(ROOT / "data" / f"{name}.bin")
+        print(f"data/{name}.bin: {len(arr)/1e6:.1f}M chars")
+
+if __name__ == "__main__":
+    main()

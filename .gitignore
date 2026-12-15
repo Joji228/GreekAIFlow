@@ -7,3 +7,5 @@ obj/
 *.pyc
 data/sets/
 data/results/
+runs/
+data/*.bin

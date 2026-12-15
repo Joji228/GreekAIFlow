@@ -1,0 +1,146 @@
+"""Trains the character model on data/train.bin, logging progress for the charts.
+
+Usage: python3 -m gaf.train RUN_NAME [--hidden 384] [--layers 2] [--chars 100] (million characters)
+
+Writes runs/RUN_NAME/:
+  log.csv    step, characters seen, training loss (bits per character), learning rate, speed
+  eval.csv   step, dev bits per character, and two task checks on held-out sentences:
+             layout:  the real word beats the same keys read on the other layout (καλημέρα vs kalhm;era)
+             accent:  the accented word beats it without accents (καλημέρα vs καλημερα)
+  model.pt   the checkpoint with the best dev score
+"""
+import argparse, csv, json, math, random, time
+from pathlib import Path
+import numpy as np
+import torch
+import torch.nn.functional as F
+from .model import CharLM, Vocab, score
+from .keyboard import swap, ENGLISH, GREEK
+from .greeklish import strip_accents
+from .data import SETS, token_language
+
+ROOT = Path(__file__).resolve().parent.parent
+LN2 = math.log(2)
+
+def probes(vocab, limit=1500, seed=0):
+    """(context, right, wrong, kind) from the dev sets: a word, the text before it, and a wrong reading."""
+    rng = random.Random(seed)
+    out = {"layout": [], "accent": []}
+    for name in ("el_on_en", "en_on_el", "mixed"):
+        path = SETS / f"dev_{name}.jsonl"
+        if not path.exists():
+            continue
+        for line in open(path, encoding="utf-8"):
+            words = json.loads(line)["text"].split(" ")
+            i = rng.randrange(len(words))
+            word = words[i].strip(".,!?;:\"'()…")
+            lang = token_language(word)
+            if lang not in (GREEK, ENGLISH) or not word.isalpha():
+                continue
+            context = " ".join(words[:i]) + (" " if i else "")
+            wrong = swap(word, GREEK if lang == ENGLISH else ENGLISH)
+            if wrong and wrong != word:
+                out["layout"].append((context, word, wrong))
+            if lang == GREEK and strip_accents(word) != word:
+                out["accent"].append((context, word, strip_accents(word)))
+    for k in out:
+        rng.shuffle(out[k])
+        out[k] = out[k][:limit]
+    return out
+
+def task_accuracy(model, vocab, items):
+    if not items:
+        return float("nan")
+    right = 0
+    for context, good, bad in items:
+        a, b = score(model, vocab, context[-200:], [good, bad])
+        right += a > b
+    return right / len(items)
+
+@torch.no_grad()
+def dev_bpc(model, dev, T=256, batches=40, B=32):
+    model.eval()
+    rng = np.random.default_rng(0)
+    total = 0.0
+    for _ in range(batches):
+        idx = rng.integers(0, len(dev) - T - 1, B)
+        x = torch.from_numpy(np.stack([dev[i:i + T] for i in idx]).astype(np.int64))
+        y = torch.from_numpy(np.stack([dev[i + 1:i + T + 1] for i in idx]).astype(np.int64))
+        logits, _ = model(x)
+        total += F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1)).item()
+    model.train()
+    return total / batches / LN2
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("name")
+    ap.add_argument("--hidden", type=int, default=384)
+    ap.add_argument("--layers", type=int, default=2)
+    ap.add_argument("--chars", type=float, default=100, help="million characters to train on")
+    ap.add_argument("--batch", type=int, default=64)
+    ap.add_argument("--seq", type=int, default=256)
+    ap.add_argument("--lr", type=float, default=2e-3)
+    ap.add_argument("--eval_every", type=int, default=250)
+    args = ap.parse_args()
+
+    torch.manual_seed(0)
+    torch.set_num_threads(4)
+    run = ROOT / "runs" / args.name
+    run.mkdir(parents=True, exist_ok=True)
+    vocab = Vocab()
+    train = np.memmap(ROOT / "data" / "train.bin", dtype=np.uint16, mode="r")
+    dev = np.fromfile(ROOT / "data" / "dev.bin", dtype=np.uint16)
+    model = CharLM(len(vocab), args.hidden, args.layers)
+    params = sum(p.numel() for p in model.parameters())
+    steps = int(args.chars * 1e6 / (args.batch * args.seq))
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+    warmup = min(300, steps // 20)
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / warmup) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1, s / steps)))))
+    task = probes(vocab)
+    json.dump({**vars(args), "params": params, "steps": steps, "vocab": len(vocab),
+               "probes": {k: len(v) for k, v in task.items()}}, open(run / "config.json", "w"), indent=1)
+    print(f"{params/1e6:.2f}M parameters, {steps} steps, probes {[(k, len(v)) for k, v in task.items()]}", flush=True)
+
+    log = csv.writer(open(run / "log.csv", "w", newline=""))
+    log.writerow(["step", "chars", "train_bpc", "lr", "chars_per_s"])
+    ev = csv.writer(open(run / "eval.csv", "w", newline=""))
+    ev.writerow(["step", "chars", "dev_bpc", "layout_acc", "accent_acc", "minutes"])
+    rng = np.random.default_rng(1)
+    best = float("inf")
+    start = time.time()
+    t0, running = time.time(), 0.0
+    for step in range(1, steps + 1):
+        idx = rng.integers(0, len(train) - args.seq - 1, args.batch)
+        x = torch.from_numpy(np.stack([train[i:i + args.seq] for i in idx]).astype(np.int64))
+        y = torch.from_numpy(np.stack([train[i + 1:i + args.seq + 1] for i in idx]).astype(np.int64))
+        logits, _ = model(x)
+        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        sched.step()
+        running += loss.item()
+        if step % 25 == 0:
+            dt = time.time() - t0
+            log.writerow([step, step * args.batch * args.seq, f"{running / 25 / LN2:.4f}", f"{sched.get_last_lr()[0]:.2e}",
+                          f"{25 * args.batch * args.seq / dt:.0f}"])
+            running, t0 = 0.0, time.time()
+        if step % args.eval_every == 0 or step == steps:
+            model.eval()
+            bpc = dev_bpc(model, dev)
+            lay = task_accuracy(model, vocab, task["layout"])
+            acc = task_accuracy(model, vocab, task["accent"])
+            model.train()
+            minutes = (time.time() - start) / 60
+            ev.writerow([step, step * args.batch * args.seq, f"{bpc:.4f}", f"{lay:.4f}", f"{acc:.4f}", f"{minutes:.1f}"])
+            print(f"step {step}/{steps}  dev {bpc:.3f} bpc  layout {lay:.2%}  accent {acc:.2%}  {minutes:.0f} min", flush=True)
+            if bpc < best:
+                best = bpc
+                torch.save({"model": model.state_dict(), "config": model.config, "vocab": vocab.chars, "step": step},
+                           run / "model.pt")
+            t0 = time.time()
+    print(f"done, best dev {best:.3f} bpc", flush=True)
+
+if __name__ == "__main__":
+    main()

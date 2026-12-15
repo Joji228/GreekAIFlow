@@ -17,6 +17,7 @@ THE ρ IN THE TRAY
   Right-click     the menu
 
   Undo a fix: press Backspace twice right after it.
+  Greek or English: the switch at the bottom of the window's side bar.
 
 UPDATE
   Close the app (right-click the ρ, Exit), then run the new version.
@@ -53,6 +54,7 @@ Greek AI Flow {VERSION}
   Δεξί κλικ       το μενού
 
   Αναίρεση διόρθωσης: Backspace δύο φορές αμέσως μετά.
+  Ελληνικά ή αγγλικά: ο διακόπτης κάτω αριστερά στο παράθυρο.
 
 ΕΝΗΜΕΡΩΣΗ
   Κλείστε την εφαρμογή (δεξί κλικ στο ρ, Έξοδος) και ανοίξτε τη νέα

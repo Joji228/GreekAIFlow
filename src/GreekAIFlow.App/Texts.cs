@@ -2,11 +2,15 @@ using System.Globalization;
 
 namespace GreekAIFlow.App;
 
-/// <summary>Everything the app says, in Greek when Windows is in Greek, otherwise in English.</summary>
+/// <summary>Everything the app says, in Greek or English: the user's choice, or else the Windows language.</summary>
 internal static class Texts
 {
-    public static readonly bool Greek = (Win32.GetUserDefaultUILanguage() & 0x3FF) == 0x08;
-    public static readonly CultureInfo Culture = CultureInfo.GetCultureInfo(Greek ? "el-GR" : "en-US");
+    public static readonly bool WindowsIsGreek = (Win32.GetUserDefaultUILanguage() & 0x3FF) == 0x08;
+    public static bool Greek { get; private set; } = WindowsIsGreek;
+    public static CultureInfo Culture => CultureInfo.GetCultureInfo(Greek ? "el-GR" : "en-US");
+
+    /// <summary>"el" or "en" from the settings; anything else follows Windows.</summary>
+    public static void Use(string language) => Greek = language switch { "el" => true, "en" => false, _ => WindowsIsGreek };
 
     private static string T(string en, string el) => Greek ? el : en;
 

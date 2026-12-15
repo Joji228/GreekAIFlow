@@ -36,6 +36,8 @@ internal static partial class Ui
             y += 44;
         }
 
+        LanguageSwitch(c, 12, H - 64 - 44, Side - 24);
+
         // On / paused, at the bottom: a click toggles it
         var status = new RectF(12, H - 64, Side - 24, 48);
         float hs = HoverOf("status");
@@ -423,6 +425,7 @@ internal static partial class Ui
         c.Text(Texts.Name, 0, 166, WelcomeSide, Font.H2, Pal.Cream, Align.Center);
         c.Text(Texts.TaglineShort, 30, 190, WelcomeSide - 60, Font.Small, Pal.Stone, Align.Center);
 
+        LanguageSwitch(c, 40, H - 40 - 34, WelcomeSide - 80);
         string[] steps = Texts.WelcomeSteps;
         float y = 262;
         for (int i = 0; i < steps.Length; i++)

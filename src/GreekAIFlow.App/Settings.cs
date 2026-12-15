@@ -16,6 +16,8 @@ internal sealed class Settings
     /// <summary>With spelling on: only accents, never letters.</summary>
     public bool AccentsOnly;
     public long FixesTotal;
+    /// <summary>"el", "en", or empty to follow the Windows language.</summary>
+    public string Language = "";
     /// <summary>Programs where the app stays off, by file name ("keepass.exe").</summary>
     public SortedSet<string> OffIn = new(StringComparer.OrdinalIgnoreCase);
 
@@ -47,6 +49,7 @@ internal sealed class Settings
                     case "welcomed": s.Welcomed = flag; break;
                     case "sureness": if (int.TryParse(value, out int sure)) s.Sureness = Math.Clamp(sure, 0, 2); break;
                     case "accents_only": s.AccentsOnly = flag; break;
+                    case "language": s.Language = value is "el" or "en" ? value : ""; break;
                     case "fixes_total": if (long.TryParse(value, out long fixes)) s.FixesTotal = Math.Max(0, fixes); break;
                     case "off_in":
                         foreach (string app in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) s.OffIn.Add(app);
@@ -67,7 +70,7 @@ internal sealed class Settings
             static string B(bool b) => b ? "1" : "0";
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
-                $"hotkey={B(Hotkey)}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nfixes_total={FixesTotal}\n" +
+                $"hotkey={B(Hotkey)}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nfixes_total={FixesTotal}\nlanguage={Language}\n" +
                 $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }

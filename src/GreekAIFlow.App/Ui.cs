@@ -122,10 +122,44 @@ internal static unsafe partial class Ui
         Edit = Win32.CreateWindowEx(0, "EDIT", "", Win32.WS_CHILD | Win32.WS_TABSTOP | Win32.ES_AUTOHSCROLL, 0, 0, 10, 10, Handle, EditId, instance, 0);
         _editBrush = Win32.CreateSolidBrush(Pal.Ref(Pal.Field));
         SetEditFont();
-        fixed (char* cue = Texts.TryCue) Win32.SendMessage(Edit, Win32.EM_SETCUEBANNER, 1, (nint)cue);
+        SetCue();
 
         Win32.ShowWindow(Handle, Win32.SW_SHOW);
         Win32.SetForegroundWindow(Handle);
+    }
+
+    private static void SetCue()
+    {
+        fixed (char* cue = Texts.TryCue) Win32.SendMessage(Edit, Win32.EM_SETCUEBANNER, 1, (nint)cue);
+    }
+
+    public static void LanguageChanged()
+    {
+        if (Handle == 0) return;
+        SetCue();
+        Refresh();
+    }
+
+    /// <summary>Ελληνικά | English, each written in its own language.</summary>
+    private static void LanguageSwitch(Canvas c, float x, float y, float w)
+    {
+        var box = new RectF(x, y, w, 32);
+        c.Fill(box, 0xFF221C19, 9);
+        c.Stroke(box, Pal.Line, 9);
+        float sw = (w - 6) / 2;
+        float at = Anim("lang", Texts.Greek ? 0 : 1);
+        c.Fill(new RectF(x + 3 + at * sw, y + 3, sw, 26), 0xFF3A312B, 7);
+        string[] names = ["Ελληνικά", "English"], codes = ["el", "en"];
+        for (int i = 0; i < 2; i++)
+        {
+            string id = "lang:" + i, code = codes[i];
+            var r = new RectF(x + 3 + i * sw, y + 3, sw, 26);
+            bool on = Texts.Greek == (i == 0);
+            float hover = HoverOf(id);
+            c.Centered(names[i], r, on ? Font.SmallBold : Font.Small, on ? Pal.Cream : Pal.Mix(Pal.Stone, Pal.Text2, hover));
+            Hotspot(id, r, () => App.SetLanguage(code));
+            FocusRing(c, id, r, 7);
+        }
     }
 
     private static void SetIcons()

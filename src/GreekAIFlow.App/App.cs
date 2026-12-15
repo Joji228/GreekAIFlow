@@ -98,6 +98,14 @@ internal static unsafe class App
     /// <summary>Closes the app: removes the tray icon and ends.</summary>
     public static void Quit() => Win32.PostMessage(_window, Win32.WM_CLOSE, 0, 0);
 
+    public static void SetLanguage(string language)
+    {
+        Change(s => s.Language = language);
+        Texts.Use(language);
+        Ui.LanguageChanged();
+        ApplySettings();   // the tray tip
+    }
+
     public static void FlipStartup()
     {
         try { Settings.StartsWithWindows = !StartsWithWindows; } catch (Exception e) { Log(e); }
@@ -137,6 +145,7 @@ internal static unsafe class App
         ModelLoadMs = loadMs;
         ModelFromFile = fromFile;
         _settings = Settings.Load();
+        Texts.Use(_settings.Language);
         Settings.MoveStartupHere();
         StartsWithWindows = Settings.StartsWithWindows;
         _engine = new LayoutEngine(model);

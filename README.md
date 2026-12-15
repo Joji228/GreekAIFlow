@@ -94,7 +94,7 @@ A small tray app that fixes text as you type, in any program. **One 9 MB file, n
 | **Backspace twice** right after a fix | Puts back what you typed; that word is left alone from then on |
 
 - **Needs** the Greek and the US English keyboards in Windows (Settings › Time & language › Language).
-- **The window and menus** are in Greek when Windows is in Greek.
+- **Greek or English:** the switch at the bottom of the window's side bar (and on the welcome) changes the window, menu and tips at once. Until you choose, it follows the Windows language.
 - **Settings,** the words left alone and the error log are in `%AppData%\GreekAIFlow`.
 - **Updating:** close the old version (right-click the ρ → Exit) and run the new exe; settings carry over, and "Start with Windows" moves to the new exe.
 - **Uninstall:** double-click the ρ → About → **Uninstall**. It deletes the `%AppData%\GreekAIFlow` folder and the start-with-Windows entry and closes the app; then delete the exe's folder. Run the exe again instead and it starts fresh from the welcome.

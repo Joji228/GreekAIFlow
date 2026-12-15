@@ -31,7 +31,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**State (2026-12-15, 17:05 Greek time):** no jobs running.
+**State (2026-12-15, 21:52 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 3, see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed: the Exceptions page redesign, the "Remember words you undo" switch (off by default), and a single tray click now does nothing.
 - **Windows app:** v0.5.0 is the latest release (15 Dec 2026): uninstall, versioned package and badge, Greek/English switch, custom pause shortcut, Epsilon 1 name (step 5 below). Before it: v0.4.0, the settings and welcome window. Push and release only when the owner says so. Earlier: a native 9.4 MB exe (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds and self-tests it (`.github/workflows/windows.yml`) and publishes releases on `v*` tags. The owner tests it on Windows 10 next. Greeklish is not in the app yet.
 - **Fine-tuned model is the default** (step 4 below).
 
@@ -347,6 +347,41 @@ Progress of `gru384`:
 | 2500 | 2.0433 | 98.40% | 95.27% |
 | 3000 | 2.0195 | 98.33% | 96.07% |
 | 3500 | 1.9923 | 98.60% | 95.33% |
+
+### 5b. Training on Kaggle: Epsilon 1 Big (from 2026-12-15)
+
+Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app model. **Epsilon 1 Big** = the teacher trained on Kaggle's GPUs. Its student for the app is **Epsilon 1.1**, or **Epsilon 2** if it is a big jump (the owner's naming).
+
+**Access**
+- Cloud environment **GreekAIFlow** (personal, for this repository). Hosts: `www.kaggle.com`, `kaggle.com`, `www.kaggleusercontent.com` (notebook outputs), plus the data hosts.
+- The Kaggle API token is a network secret on that environment, for `www.kaggle.com` and `api.kaggle.com` (Authorization: Bearer). Nothing is in files or variables. Never ask for the key in chat.
+- `tools/kaggle/kg.py` runs the kaggle CLI (`pip install kaggle six`). The proxy fills in the token header, but the CLI first checks the token by sending it in a request body, which the proxy cannot fill. The wrapper skips that check and takes the account name from `KAGGLE_USER`.
+  - The owner's Kaggle username is not written in this public repository. `kg.py datasets list --mine` shows it in the dataset refs.
+- The account is phone-verified: 2× Tesla T4.
+
+**On Kaggle (all private)**
+- Dataset `greek-ai-flow-training-text`: `train_big.bin` (1,090.5M characters, 2.2 GB) and `dev_big.bin`, plus an old copy of the code.
+  - Built with `python3 -m gaf.prepare 1200 --unaccented 0.02 --caps 0.02 --out big --keep_vocab --extra`.
+  - `--extra` adds `data/text/subs_{el,en}_b.txt`, made by `tools/extract_subs.py ... 12` (offset 12: other subtitle runs). Lines that hold a dev or test sentence are dropped: 17,604 Greek and 61,013 English.
+  - It stays private: the subtitle text is not ours to republish. Wikipedia alone would be fine.
+- Dataset `greek-ai-flow-code`: `code/gaf` and `code/data/sets/dev_*.jsonl`. Re-upload it with `kg.py datasets version -p DIR -m MSG --dir-mode zip` when `gaf/` changes, so the 2 GB never needs re-uploading.
+- Notebook **Epsilon 1 Big** (`epsilon-1-big`), made from `tools/kaggle/epsilon_1_big.py`. Fill in `CHARS_1024` and `CHARS_768`, then add a `kernel-metadata.json` with:
+  - `enable_gpu` true, `machine_shape` "NvidiaTeslaT4"
+  - both datasets as `dataset_sources`
+  - from the second session on, its own slug in `kernel_sources`, so a run resumes from the last output.
+  - It trains one candidate per GPU, `eps1big-1024x3` (19.3M parameters) and `eps1big-768x3` (10.9M), batch 128 × 256, and stops itself after `MINUTES` (680).
+- Commands:
+  - `kg.py kernels push -p DIR`
+  - `kg.py kernels status USER/epsilon-1-big`
+  - `kg.py kernels output USER/epsilon-1-big -p OUT`: gives `runs/<name>/{log,eval}.csv`, `model.pt`, `state.pt` and `<name>.out`.
+
+**Runs**
+- Speed test 2 (8 minutes): 1024×3 ran at 108k characters a second (dev 1.976 bpc at step 1,498); 768×3 at 162k (dev 1.957 at step 2,212). These dev numbers are on `dev_big`, so they don't compare directly with Epsilon 1's 1.91.
+- **Version 3, started 21:52 on 15 Dec:** 1024×3 on 3,600M characters (about 3.3 passes over the data, about 9.5 h) and 768×3 on 4,000M (about 3.7 passes, about 7 h). Both stop by `MINUTES` 680 at the latest.
+
+**Lessons**
+- Speed test 1 ran both models at the same 11k characters a second. Random reads from Kaggle's input drive were the limit, not the GPU. `train.py` now loads the whole training array into memory on a GPU.
+- `train.py` on a GPU uses fp16 autocast with GradScaler, `--minutes` (stop and save), `--runs`, `--data_dir` and `--resume_from` (copies a read-only earlier run in before `--resume`).
 
 ## 6. Evaluation
 

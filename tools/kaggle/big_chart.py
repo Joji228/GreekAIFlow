@@ -39,10 +39,9 @@ for ax, (title, col, key, note, scale) in zip(axes, panels):
         ends.append((ys[-1], xs[-1], color, f"{ys[-1]:.3f}" if scale == 1 else f"{ys[-1]:.1f}%"))
     refv = ref[key] * scale
     ax.axhline(refv, color="#6b6b6b", lw=1.8, ls=(0, (5, 4)))
-    ax.text(0.99, refv, f"Epsilon 1, in your app now: {refv:.3f}" if scale == 1 else f"Epsilon 1, in your app now: {refv:.1f}%",
-            transform=ax.get_yaxis_transform(), va="bottom", ha="right", fontsize=9.5, color=TEXT2)
-    ax.set_title(title, loc="left", fontsize=12.5, fontweight="bold", pad=22)
-    ax.text(0, 1.02, note, transform=ax.transAxes, fontsize=9.5, color=TEXT2)
+    ax.set_title(title, loc="left", fontsize=12.5, fontweight="bold", pad=38)
+    reftxt = f"{refv:.3f}" if scale == 1 else f"{refv:.1f}%"
+    ax.text(0, 1.02, f"{note}\ndashed line = Epsilon 1, in your app now ({reftxt})", transform=ax.transAxes, fontsize=9.5, color=TEXT2)
     ax.set_xlabel("hours of training")
     # end values, nudged apart so they never overlap
     lo, hi = ax.get_ylim(); gap = (hi - lo) * 0.07

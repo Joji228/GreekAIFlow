@@ -74,8 +74,8 @@ A sentence counts as right only if every character matches; one wrong word makes
 | Greek typed correctly: must stay as typed | **99.9%** | 99.4% |
 | English typed correctly: must stay as typed | 99.6% | **99.7%** |
 | Greeklish to Greek | **53.5%** | 43.5% |
-| Greek with one spelling mistake (spelling fixes on) | **57.4%** | 0.0% |
-| Correct Greek: must stay (spelling fixes on) | 90.7% | **98.6%** |
+| Greek with one spelling mistake (spelling fixes on) | **57.3%** | 0.0% |
+| Correct Greek: must stay (spelling fixes on) | 98.1% | **98.6%** |
 
 <sub>Sentences exactly right, dev split.
 
@@ -90,7 +90,7 @@ A sentence counts as right only if every character matches; one wrong word makes
 - **Wrong keyboard fixes are at least as good as GreekReFlow's,** with fewer false fixes in Greek.
 - **English typed correctly is the one place it is behind:** 99.6% against 99.7%. The misses are mostly unusual names at the start of a sentence.
 - **Greeklish is clearly better, but accents are still the weak point.** Ignoring accents, 95.2% of Greeklish words are right, against 92.0% for GreekReFlow.
-- **Spelling fixes are new; GreekReFlow has none.** They catch 57% of the mistakes, but they also change about 1 in 11 correct sentences, mostly names and rare words. They stay off by default until that is fixed (see [Roadmap](#roadmap)).
+- **Spelling fixes are new; GreekReFlow has none.** They catch 57% of the mistakes and leave 98.1% of correct sentences untouched, close to GreekReFlow's 98.6%. Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, and capitalised words in mid-sentence (probably names) get extra care. Spelling fixes are still off by default.
 
 ### Speed and size
 
@@ -231,7 +231,8 @@ The downloaded text, training data and trained models are not in the repository;
 - [x] Train the model; beat GreekReFlow on keyboard fixes and Greeklish
 - [x] C# engine: keyboard fix, auto-switch, undo, swap, spelling, guardrails
 - [ ] Greeklish in the C# engine (Python only so far)
-- [ ] Tune every threshold; make spelling fixes leave names alone
+- [x] Tune spelling fixes: a margin per kind of fix, extra care with names
+- [ ] Tune the remaining thresholds; spelling fixes that wait for the next word
 - [ ] Windows tray app, built automatically on GitHub
 - [ ] Smaller model file (16-bit or 8-bit weights)
 - [ ] Final head-to-head on the held-out test split

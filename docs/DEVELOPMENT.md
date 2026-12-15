@@ -31,15 +31,21 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**In progress (2026-12-15):** checking the tuned spelling mode end to end.
-- Python on the dev spelling sets: done.
-- C# (`data/results/cs_tuned_spell.jsonl`, 6,000 cases): running.
+**In progress (2026-12-15):** checking the tuned spelling mode in the C# engine.
+- Python on the dev spelling sets is done. `docs/images/results.png` and the README show those numbers.
+- The C# run was about 1,700 of 6,000 sentences in when this session hit its time limit, with matching numbers so far.
 
-When it finishes:
-1. Compare Python and C# with `gaf.score`.
-2. Redraw `docs/images/results.png`. Pass `--ai_spell data/results/tuned_dev_spell_all.jsonl` to `gaf.compare`.
-3. Update the README tables and section 6 below.
-4. Commit and push.
+**On a new machine:**
+1. Install the requirements (section 9).
+2. Export the model: `python3 -m gaf.export models/gru384.pt data/gru384.gafm`.
+3. Rebuild `data/` (section 4) and the GreekReFlow baseline (section 6).
+4. Run the C# bench with `--spelling` on `dev_spell_fix`, `dev_spell_ok` and `dev_el_ok`, and compare with the Python numbers in section 6.
+
+**Then:**
+- Decide spelling one word later.
+- Batch the C# spelling scoring with `AdvanceBatch`, because it is slow now.
+- Port Greeklish to C#.
+- Build the Windows app. The app shell decision is still open: reuse GreekReFlow's GPLv3 code or write a new one.
 
 ## 1. Goal
 

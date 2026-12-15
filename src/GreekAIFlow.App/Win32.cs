@@ -22,6 +22,8 @@ internal static unsafe partial class Win32
     public const uint NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4, NIF_INFO = 0x10, NIF_SHOWTIP = 0x80;
     public const uint NIIF_INFO = 1, NIIF_WARNING = 2, NIIF_LARGE_ICON = 0x20, NIIF_USER = 4;
     public const uint NOTIFYICON_VERSION_4 = 4, NIN_SELECT = 0x0400, NIN_KEYSELECT = 0x0401;
+    public const uint NIN_BALLOONUSERCLICK = 0x0405, WM_POWERBROADCAST = 0x0218;
+    public const nint PBT_APMRESUMESUSPEND = 7, PBT_APMRESUMEAUTOMATIC = 0x12;
 
     // Menus
     public const uint MF_STRING = 0, MF_CHECKED = 8, MF_GRAYED = 1, MF_SEPARATOR = 0x800, MF_POPUP = 0x10;

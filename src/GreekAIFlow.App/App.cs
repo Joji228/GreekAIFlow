@@ -16,12 +16,16 @@ internal static unsafe class App
     public const uint OpenMessage = Win32.WM_APP + 2;
     public const string TrayClass = "GreekAIFlow.Tray";
     private const int HotkeyId = 1;
-    private const nuint FlushTimer = 1;
+    private const nuint FlushTimer = 1, UpdateTimer = 2;
+    private const uint MainMessage = Win32.WM_APP + 3;   // work handed back to this thread (see OnMain)
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<Action> MainWork = new();
+    private static DateTime _nextUpdateCheck = DateTime.MaxValue;
+    private static string? _balloonFor;   // what a click on the shown notification does: "update" or null
     private const int PauseBeforeFlushMs = 1200;
     /// <summary>Marks the app's own input, so the hook can tell it from the user's.</summary>
     private const nuint Mark = 0x47414631;
 
-    private enum Cmd { Open = 1, Toggle, OffHere, Spelling, SwitchKeyboard, DoubleShift, Hotkey, Startup, Exit }
+    private enum Cmd { Open = 1, Toggle, OffHere, Spelling, SwitchKeyboard, DoubleShift, Hotkey, Startup, Update, Exit }
 
     private static Settings _settings = null!;
     private static LayoutEngine _engine = null!;
@@ -98,6 +102,52 @@ internal static unsafe class App
 
     /// <summary>Closes the app: removes the tray icon and ends.</summary>
     public static void Quit() => Win32.PostMessage(_window, Win32.WM_CLOSE, 0, 0);
+
+    /// <summary>Runs an action on the app's own thread (from the updater's background work).</summary>
+    public static void OnMain(Action action)
+    {
+        MainWork.Enqueue(action);
+        if (_window != 0) Win32.PostMessage(_window, MainMessage, 0, 0);
+    }
+
+    /// <summary>A notification by the clock; a click on it installs the update it announces.</summary>
+    public static void Notify(string title, string text)
+    {
+        Balloon(title, text, Win32.NIIF_INFO);
+        _balloonFor = "update";
+    }
+
+    /// <summary>Starts the new version and quits; the new copy waits for this one to exit, then removes this exe.</summary>
+    public static void RestartInto(string exe)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(exe)!,
+                ArgumentList = { "--updated-from", Environment.ProcessPath ?? "" },
+            });
+            Quit();
+        }
+        catch (Exception e) { Log(e); }
+    }
+
+    /// <summary>Called by the new copy after an update.</summary>
+    public static string? UpdatedFrom;
+
+    /// <summary>The next daily check: today at 10:00 if that is still ahead, else tomorrow.</summary>
+    private static DateTime NextTen()
+    {
+        DateTime ten = DateTime.Today.AddHours(10);
+        return DateTime.Now < ten ? ten : ten.AddDays(1);
+    }
+
+    private static void ScheduleCheck(TimeSpan after)
+    {
+        DateTime at = DateTime.Now + after;
+        if (at < _nextUpdateCheck) _nextUpdateCheck = at;
+    }
 
     public static void SetLanguage(string language)
     {
@@ -191,6 +241,10 @@ internal static unsafe class App
         }
         if (_settings.Hotkey) RegisterHotkey();
         Win32.SetTimer(_window, FlushTimer, 200, 0);
+        Win32.SetTimer(_window, UpdateTimer, 30_000, 0);
+        _nextUpdateCheck = NextTen();
+        ScheduleCheck(TimeSpan.FromSeconds(60));   // on start, once the network is likely up
+        if (UpdatedFrom != null) { Updater.RemoveOld(UpdatedFrom); Balloon(Texts.UpdatedTitle(Version), Texts.UpdatedBody, Win32.NIIF_INFO); }
 
         if (!_settings.Welcomed) Ui.Open(Page.Home, onboarding: true);   // first run: the welcome steps
         else if (open != null) Ui.Open(open.Value);
@@ -237,7 +291,13 @@ internal static unsafe class App
                     uint ev = (uint)(lParam & 0xFFFF);
                     if (ev == Win32.WM_CONTEXTMENU) ShowMenu();
                     else if (ev == Win32.NIN_KEYSELECT) Ui.Open(Page.Home);
-                    else if (ev == Win32.WM_LBUTTONDBLCLK) Ui.Open(Page.Home);   // a single click does nothing, so it never pauses by accident
+                    else if (ev == Win32.WM_LBUTTONDBLCLK) Ui.Open(Page.Home);
+                    else if (ev == Win32.NIN_BALLOONUSERCLICK && _balloonFor == "update")
+                    {
+                        _balloonFor = null;
+                        Ui.Open(Page.About);
+                        Updater.Install();
+                    }   // a single click does nothing, so it never pauses by accident
                     return 0;
                 case OpenMessage:
                     Ui.Open(Page.Home);
@@ -247,7 +307,18 @@ internal static unsafe class App
                     return 0;
                 case Win32.WM_TIMER:
                     if (wParam == (nint)FlushTimer) FlushWhenPaused();
+                    else if (wParam == (nint)UpdateTimer && DateTime.Now >= _nextUpdateCheck)
+                    {
+                        _nextUpdateCheck = NextTen();
+                        Updater.Check(manual: false);
+                    }
                     return 0;
+                case MainMessage:
+                    while (MainWork.TryDequeue(out Action? work)) work();
+                    return 0;
+                case Win32.WM_POWERBROADCAST:
+                    if (wParam is Win32.PBT_APMRESUMEAUTOMATIC or Win32.PBT_APMRESUMESUSPEND) ScheduleCheck(TimeSpan.FromSeconds(60));   // woke from sleep
+                    break;
                 case Win32.WM_CLOSE:
                     Win32.DestroyWindow(hwnd);
                     return 0;
@@ -296,6 +367,7 @@ internal static unsafe class App
 
     private static void Balloon(string title, string text, uint kind)
     {
+        _balloonFor = null;
         var data = TrayData();
         data.uFlags = Win32.NIF_INFO;
         data.dwInfoFlags = kind;
@@ -322,6 +394,7 @@ internal static unsafe class App
         Win32.AppendMenu(options, Check(StartsWithWindows), (nuint)Cmd.Startup, Texts.Startup);
         Win32.AppendMenu(menu, Win32.MF_POPUP, (nuint)options, Texts.Options);
         Win32.AppendMenu(menu, Win32.MF_SEPARATOR, 0, null);
+        if (Updater.Now == Updater.State.Available) Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.Update, Texts.UpdateTo(Updater.Latest));
         Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.Exit, Texts.Exit);
 
         Win32.POINT p;
@@ -347,6 +420,7 @@ internal static unsafe class App
             case Cmd.DoubleShift: _settings.SwapOnDoubleShift = !_settings.SwapOnDoubleShift; break;
             case Cmd.Hotkey: Change(s => s.Hotkey = !s.Hotkey); return;
             case Cmd.Startup: FlipStartup(); return;
+            case Cmd.Update: Ui.Open(Page.About); Updater.Install(); return;
             case Cmd.Exit: Win32.DestroyWindow(_window); return;
         }
         _settings.Save();

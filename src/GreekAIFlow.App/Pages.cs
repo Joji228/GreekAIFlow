@@ -16,7 +16,15 @@ internal static partial class Ui
         c.Line(Side - 0.5f, 0, Side - 0.5f, H, 0xFF2A231F);
         Mark(c, 22, 24, 38, S.On ? IconArt.On : IconArt.Paused, S.On ? 0 : 1);
         c.Text(Texts.Name, 70, 26, 140, Font.H2, Pal.Cream);
-        c.Text("v" + App.Version, 70, 47, 140, Font.Small, Pal.Stone);
+        if (Updater.Now == Updater.State.Available)
+        {
+            // A new version: the version line turns into a link to About, where the update button is.
+            var line = new RectF(66, 44, 146, 22);
+            float hover = HoverOf("side:update");
+            c.Line($"v{App.Version} · {Texts.UpdateBadge}", new RectF(70, 46, 140, 20), Font.Small, Pal.Mix(Pal.ClayHi, 0xFFF6A47A, hover));
+            Hotspot("side:update", line, () => Go(Page.About), focusable: false);
+        }
+        else c.Text("v" + App.Version, 70, 47, 140, Font.Small, Pal.Stone);
 
         string[] names = Texts.Pages;
         float y = 104;
@@ -487,15 +495,40 @@ internal static partial class Ui
         c.Text(Texts.VersionLine(App.Version), X0, 180, CW, Font.Small, Pal.Stone, Align.Center);
         c.Text(Texts.Tagline, X0, 202, CW, Font.Body, Pal.Text2, Align.Center);
 
-        string[] labels = [Texts.GitHubPage, Texts.Updates, Texts.Report];
+        var state = Updater.Now;
+        string update = state switch
+        {
+            Updater.State.Checking => Texts.Checking,
+            Updater.State.Available => Texts.UpdateTo(Updater.Latest),
+            Updater.State.Downloading => Texts.Downloading(Updater.Percent),
+            Updater.State.Restarting => Texts.Restarting,
+            _ => Texts.Updates,
+        };
+        bool busy = state is Updater.State.Checking or Updater.State.Downloading or Updater.State.Restarting;
+        string[] labels = [Texts.GitHubPage, update, Texts.Report];
         Action[] actions =
         [
             () => App.Open(App.RepoUrl),
-            () => App.Open(App.RepoUrl + "/releases/latest"),
+            () =>
+            {
+                if (Updater.Now == Updater.State.Available) Updater.Install();
+                else if (!busy) Updater.Check(manual: true);
+            },
             () => App.Open(App.RepoUrl + "/issues/new"),
         ];
-        float total = labels.Sum(l => ButtonWidth(c, l)) + 20, bx = cx - total / 2;
-        for (int i = 0; i < 3; i++) bx = ButtonAt(c, "about:" + i, bx, 240, labels[i], i == 1, actions[i]);
+        // The update button keeps one width while its text changes, so the row does not jump.
+        float updW = new[] { Texts.Updates, Texts.UpdateTo("0.00.0"), Texts.Downloading(100), Texts.Checking }.Max(l => ButtonWidth(c, l));
+        float[] widths = [ButtonWidth(c, labels[0]), updW, ButtonWidth(c, labels[2])];
+        float bx = cx - (widths.Sum() + 20) / 2;
+        for (int i = 0; i < 3; i++)
+        {
+            Button(c, "about:" + i, new RectF(bx, 240, widths[i], 36), labels[i], i == 1 && !busy, actions[i]);
+            if (i == 1 && state == Updater.State.Downloading)   // progress along the button's bottom edge
+                c.Fill(new RectF(bx + 6, 240 + 31, (widths[i] - 12) * Updater.Percent / 100f, 2.5f), Pal.Clay, 1.25f);
+            bx += widths[i] + 10;
+        }
+        c.Text(Texts.UpdateStatus(state, Updater.Latest), X0, 282, CW, Font.Small,
+            state is Updater.State.Available ? Pal.ClayHi : state is Updater.State.Failed ? Pal.Ochre : Pal.Stone, Align.Center);
 
         float y = 304;
         (string Label, string Value, string? Link)[] rows =

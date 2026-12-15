@@ -9,7 +9,17 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args.Length >= 2 && args[0] == "--selftest") return SelfTest(args[1]);
+        int feed = Array.IndexOf(args, "--update-feed");
+        if (feed >= 0 && feed + 1 < args.Length) Updater.FeedOverride = args[feed + 1];
+        int from = Array.IndexOf(args, "--updated-from");
+        if (from >= 0 && from + 1 < args.Length) App.UpdatedFrom = args[from + 1];
         using var single = new Mutex(true, @"Local\GreekAIFlow", out bool first);
+        if (!first && App.UpdatedFrom != null)
+        {
+            // Started by the old version's update: wait for it to exit.
+            try { first = single.WaitOne(TimeSpan.FromSeconds(20)); }
+            catch (AbandonedMutexException) { first = true; }
+        }
         if (!first)
         {
             // Already running: started again from the exe or the Start menu, so show the running copy's window.

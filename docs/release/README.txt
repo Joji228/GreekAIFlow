@@ -20,9 +20,12 @@ THE ρ IN THE TRAY
   Undo a fix: press Backspace twice right after it.
   Greek or English: the switch at the bottom of the window's side bar.
 
-UPDATE
-  Close the app (right-click the ρ, Exit), then run the new version.
-  Your settings carry over.
+UPDATES
+  The app checks for a new version when it starts, when the PC wakes
+  and every day at 10:00. When one is out, click the note by the clock,
+  or Update in the menu or in About: it downloads, checks and restarts
+  by itself. Settings carry over. Only the release info is read from
+  GitHub; nothing you type is sent.
 
 UNINSTALL
   Double-click the ρ, open About, press Uninstall. It deletes your settings
@@ -58,9 +61,13 @@ Greek AI Flow {VERSION}
   Αναίρεση διόρθωσης: Backspace δύο φορές αμέσως μετά.
   Ελληνικά ή αγγλικά: ο διακόπτης κάτω αριστερά στο παράθυρο.
 
-ΕΝΗΜΕΡΩΣΗ
-  Κλείστε την εφαρμογή (δεξί κλικ στο ρ, Έξοδος) και ανοίξτε τη νέα
-  έκδοση. Οι ρυθμίσεις σας μεταφέρονται.
+ΕΝΗΜΕΡΩΣΕΙΣ
+  Η εφαρμογή ψάχνει νέα έκδοση όταν ανοίγει, όταν ο υπολογιστής
+  ξυπνά και κάθε μέρα στις 10:00. Όταν βγει, πατήστε την ειδοποίηση
+  δίπλα στο ρολόι ή την Ενημέρωση στο μενού ή στα Σχετικά: κατεβαίνει,
+  ελέγχεται και ξεκινά μόνη της. Οι ρυθμίσεις μεταφέρονται. Από το
+  GitHub διαβάζονται μόνο οι πληροφορίες της έκδοσης· τίποτα από όσα
+  γράφετε δεν στέλνεται.
 
 ΑΠΕΓΚΑΤΑΣΤΑΣΗ
   Διπλό κλικ στο ρ, Σχετικά, Απεγκατάσταση. Διαγράφονται οι ρυθμίσεις

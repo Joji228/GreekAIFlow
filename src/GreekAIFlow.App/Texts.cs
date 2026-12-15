@@ -238,6 +238,24 @@ internal static class Texts
     public static string TaglineShort => T("Type in Greek or English.\nThe keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά.\nΤο πληκτρολόγιο ακολουθεί.");
     public static string GitHubPage => T("GitHub page", "Σελίδα στο GitHub");
     public static string Updates => T("Check for updates", "Έλεγχος για ενημερώσεις");
+    public static string Checking => T("Checking…", "Έλεγχος…");
+    public static string UpdateTo(string v) => T($"Update to {v}", $"Ενημέρωση σε {v}");
+    public static string Downloading(int p) => T($"Downloading… {p}%", $"Λήψη… {p}%");
+    public static string Restarting => T("Restarting…", "Επανεκκίνηση…");
+    public static string UpdateStatus(Updater.State s, string latest) => s switch
+    {
+        Updater.State.UpToDate => T("You have the latest version.", "Έχετε την τελευταία έκδοση."),
+        Updater.State.Available => T($"Version {latest} is ready. Your settings stay as they are.", $"Η έκδοση {latest} είναι έτοιμη. Οι ρυθμίσεις σας μένουν ίδιες."),
+        Updater.State.Failed => T("Could not reach GitHub. Check the connection and try again.", "Δεν ήταν δυνατή η σύνδεση με το GitHub. Ελέγξτε τη σύνδεση και ξαναδοκιμάστε."),
+        Updater.State.Downloading or Updater.State.Restarting => T("It restarts by itself when ready.", "Θα κάνει επανεκκίνηση μόλις είναι έτοιμο."),
+        _ => T("Checks by itself when it starts, after sleep, and daily at 10:00.", "Ελέγχει μόνο του στην εκκίνηση, μετά την αναστολή και κάθε μέρα στις 10:00."),
+    };
+    public static string UpdateReadyTitle(string v) => T($"Greek AI Flow {v} is ready", $"Το Greek AI Flow {v} είναι έτοιμο");
+    public static string UpdateReadyBody => T("Click here to update. It takes a few seconds and keeps your settings.",
+        "Κάντε κλικ εδώ για ενημέρωση. Παίρνει λίγα δευτερόλεπτα και κρατά τις ρυθμίσεις σας.");
+    public static string UpdatedTitle(string v) => T($"Updated to {v}", $"Ενημερώθηκε σε {v}");
+    public static string UpdatedBody => T("Greek AI Flow is running again, with your settings.", "Το Greek AI Flow τρέχει ξανά, με τις ρυθμίσεις σας.");
+    public static string UpdateBadge => T("update ready", "νέα έκδοση");
     public static string Report => T("Report a problem", "Αναφορά προβλήματος");
     public static string MadeBy => T("Made by", "Δημιουργός");
     public static string InspiredBy => T("Inspired by", "Έμπνευση");

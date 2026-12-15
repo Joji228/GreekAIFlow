@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Type in Greek or English. The keyboard catches up.</b><br>
-  <sub>Epsilon 1, a tiny AI model on your own PC · no internet · one 9 MB file · open source</sub>
+  <sub>Epsilon 1, a tiny AI model on your own PC · works offline · one 9 MB file · open source</sub>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
 </p>
 
 Greek AI Flow fixes words typed on the wrong keyboard language, turns Greeklish into Greek and, if you want, fixes Greek accents and spelling, as you type.
-Instead of dictionaries it uses **Epsilon 1**, a tiny language model (1.9M parameters) made for it. It runs on your own CPU, with no internet and no cloud.
+Instead of dictionaries it uses **Epsilon 1**, a tiny language model (1.9M parameters) made for it. It runs on your own CPU. Nothing you type leaves your PC; the only time the app goes online is to check GitHub for a new version.
 
 It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dictionary-based engine, and is measured against it on the same test sentences. GreekReFlow is based on [GreekFlow](https://github.com/Tsasa2002/GreekFlow), the original app by Efstathios Tsasakos.
 
@@ -50,7 +50,7 @@ It has the same features as GreekReFlow, with an AI engine in place of the dicti
 - **When it acts:** the word is retyped when it ends, and the keyboard switches for you so the rest of the sentence comes out right.
 - **Mixed text:** English words inside Greek text stay English, for example *Πήγα στο meeting με τον Γιώργο*.
 - **Shift twice** swaps the last word to the other language.
-- **Backspace twice** undoes a fix, and the word is remembered so it is not fixed again.
+- **Backspace twice** undoes a fix. With *Remember words you undo* on (in Typing), that word is never fixed again.
 
 ### 2. Greeklish to Greek, with accents
 
@@ -69,7 +69,7 @@ Missing accents and common vowel mix-ups (ι/η/υ/ει/οι, ο/ω, ε/αι) ar
 
 - Passwords.
 - Web and e-mail addresses.
-- Words you have undone once.
+- Words in your Exceptions list.
 
 These rules are plain code, never left to the model.
 
@@ -91,12 +91,12 @@ A small tray app that fixes text as you type, in any program. **One 9 MB file, n
 | **How sure before fixing** | Careful, Balanced (the tested default) or Eager |
 | **Fix Greek spelling and accents** | Optional, off at first: accents only, or accents and spelling |
 | **Exceptions** | Apps where it stays off, such as a game or a password manager (the ρ dims there), and words it never changes |
-| **Backspace twice** right after a fix | Puts back what you typed; that word is left alone from then on |
+| **Backspace twice** right after a fix | Puts back what you typed. Turn on *Remember words you undo* in Typing to have that word left alone from then on |
 
 - **Needs** the Greek and the US English keyboards in Windows (Settings › Time & language › Language).
 - **Greek or English:** the switch at the bottom of the window's side bar (and on the welcome) changes the window, menu and tips at once. Until you choose, it follows the Windows language.
 - **Settings,** the words left alone and the error log are in `%AppData%\GreekAIFlow`.
-- **Updating:** close the old version (right-click the ρ → Exit) and run the new exe; settings carry over, and "Start with Windows" moves to the new exe.
+- **Updates:** the app looks for a new version when it starts, when the PC wakes from sleep and every day at 10:00. When one is out, a note pops up by the clock and the menu and About show **Update to …**. One click downloads it from this repo's Releases, checks it against the release's SHA-256, puts the new exe next to the old one and restarts into it. Settings, exceptions and "Start with Windows" carry over, and the old exe is removed. The check only reads the latest release from GitHub; nothing about you or your typing is sent.
 - **Uninstall:** double-click the ρ → About → **Uninstall**. It deletes the `%AppData%\GreekAIFlow` folder and the start-with-Windows entry and closes the app; then delete the exe's folder. Run the exe again instead and it starts fresh from the welcome.
 - **Not yet:** Greeklish mode. Programs running as administrator are skipped unless the app runs as administrator too.
 

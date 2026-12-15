@@ -381,7 +381,9 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
 - **Version 3, started 21:52 on 15 Dec (replaced):** 1024×3 on 3,600M characters (about 3.3 passes over the data, about 9.5 h) and 768×3 on 4,000M (about 3.7 passes, about 7 h). Both stop by `MINUTES` 680 at the latest.
   - It went wrong: at learning rate 2e-3, dev bpc bottomed out at about step 2,000–3,000 (768×3: 1.956) and then rose every eval (2.112 by step 9,000; 1024×3: 2.139 by step 5,000). For scale, Epsilon 1 scores 1.928 on `dev_big`, with layout 98.5% and accent 97.0% on the same probes.
 - **Version 4, started 22:24 on 15 Dec:** the same, with lr 6e-4 (1024×3) and 8e-4 (768×3) and `--warmup 2000`. 768×3 should end about 05:30 and 1024×3 about 08:00; 680 minutes caps both at 09:45.
-  - Overnight (owner asleep from 00:00 to 08:30): checks at 23:20, 01:30, 04:30 and 07:30, and a final check at 10:00. The owner said to decide alone. If dev bpc rises again, halve that rate and restart.
+  - Updates to the owner only at 23:45, 02:00, 05:00 and 08:00 (the last one is a morning summary). After that, nothing until the owner is back.
+  - **Standing permission from the owner:** if training goes wrong, restart or fix it without asking. If dev bpc rises again, halve that model's rate and restart.
+  - Chart names: Big candidate 1 = 1024×3 (19M) and Big candidate 2 = 768×3 (11M). The better one becomes Epsilon 1 Big. Epsilon 1.1 is the small student trained from it afterwards.
   - Charts: `big_chart.py LOG OUT.png` in the scratchpad. It reads the notebook's live log (`kg.py kernels logs -f`) and draws dev bpc, layout and accent against Epsilon 1.
 
 **Lessons**

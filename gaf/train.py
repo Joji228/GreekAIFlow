@@ -1,6 +1,8 @@
 """Trains the character model on data/train.bin, logging progress for the charts.
 
 Usage: python3 -m gaf.train RUN_NAME [--hidden 384] [--layers 2] [--chars 100] (million characters)
+Fine-tune: python3 -m gaf.train RUN_NAME --init models/gru384.pt --data ft --chars 30 --lr 5e-4
+  (starts from the checkpoint's weights and trains on data/train_ft.bin, scoring on data/dev_ft.bin)
 
 Writes runs/RUN_NAME/:
   log.csv    step, characters seen, training loss (bits per character), learning rate, speed
@@ -82,6 +84,8 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--eval_every", type=int, default=250)
     ap.add_argument("--resume", action="store_true", help="continue runs/NAME from its last saved state")
+    ap.add_argument("--init", default="", help="start from this checkpoint's weights (fine-tuning)")
+    ap.add_argument("--data", default="", help="train on data/train_DATA.bin and score on data/dev_DATA.bin")
     args = ap.parse_args()
 
     torch.manual_seed(0)
@@ -91,15 +95,21 @@ def main():
     resume = None
     if args.resume:
         saved = json.load(open(run / "config.json"))
-        for k in ("hidden", "layers", "chars", "batch", "seq", "lr", "eval_every"):
-            setattr(args, k, saved[k])
+        for k in ("hidden", "layers", "chars", "batch", "seq", "lr", "eval_every", "init", "data"):
+            setattr(args, k, saved.get(k, ""))
         state_path = run / "state.pt" if (run / "state.pt").exists() else run / "model.pt"
         resume = torch.load(state_path, map_location="cpu", weights_only=False)
         print(f"resuming from step {resume['step']} ({state_path.name})", flush=True)
     vocab = Vocab()
-    train = np.memmap(ROOT / "data" / "train.bin", dtype=np.uint16, mode="r")
-    dev = np.fromfile(ROOT / "data" / "dev.bin", dtype=np.uint16)
+    suffix = f"_{args.data}" if args.data else ""
+    train = np.memmap(ROOT / "data" / f"train{suffix}.bin", dtype=np.uint16, mode="r")
+    dev = np.fromfile(ROOT / "data" / f"dev{suffix}.bin", dtype=np.uint16)
     model = CharLM(len(vocab), args.hidden, args.layers)
+    if args.init and not resume:
+        init = torch.load(ROOT / args.init, map_location="cpu", weights_only=False)
+        assert init["vocab"] == vocab.chars, "the checkpoint's vocabulary differs from gaf/vocab.json"
+        model.load_state_dict(init["model"])
+        print(f"starting from {args.init} (dev {init.get('dev_bpc', float('nan')):.3f} bpc on its own data)", flush=True)
     params = sum(p.numel() for p in model.parameters())
     steps = int(args.chars * 1e6 / (args.batch * args.seq))
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)

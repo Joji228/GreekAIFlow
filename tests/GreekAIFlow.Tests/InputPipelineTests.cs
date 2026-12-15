@@ -1,0 +1,163 @@
+using System.Text;
+using GreekAIFlow;
+using Xunit;
+
+namespace GreekAIFlow.Tests;
+
+public class InputPipelineTests
+{
+    private static readonly CharModel Small = CharModel.Load(Path.Combine(AppContext.BaseDirectory, "data", "parity.gafm"));
+
+    /// <summary>The trained model, if the repository has it (models/gru384.gafm).</summary>
+    private static CharModel? Trained()
+    {
+        for (DirectoryInfo? d = new(AppContext.BaseDirectory); d != null; d = d.Parent)
+        {
+            string path = Path.Combine(d.FullName, "models", "gru384.gafm");
+            if (File.Exists(path)) return CharModel.Load(path);
+        }
+        return null;
+    }
+
+    [Fact]
+    public void MapsWindowsKeys()
+    {
+        Assert.Equal(new Key('a', true), InputPipeline.ToKey(0x41, shift: false, capsLock: true));
+        Assert.Equal(new Key('a', false), InputPipeline.ToKey(0x41, shift: true, capsLock: true));
+        Assert.Equal(new Key(';', false), InputPipeline.ToKey(0xBA, false, false));
+        Assert.Null(InputPipeline.ToKey(0x25, false, false));   // left arrow
+        Assert.Equal(KeyKind.Other, InputPipeline.ToEvent(new RawKey(0x43, true, Layout.English, Shortcut: true)).Kind);
+        Assert.Equal(KeyKind.Other, InputPipeline.ToEvent(new RawKey(0x25, true, Layout.English)).Kind);
+        Assert.Equal(KeyKind.Space, InputPipeline.ToEvent(new RawKey(0x20, true, Layout.Greek)).Kind);
+    }
+
+    [Fact]
+    public void KeysPressedWhileAFixIsOnItsWayAreSentAgainAfterIt()
+    {
+        long now = 0;
+        var p = new InputPipeline(new LayoutEngine(Small), () => now);
+        var send = new List<Output>();
+        p.Sent(4);
+        Assert.True(p.OnKey(new RawKey(0x41, true, Layout.English), send));
+        Assert.Equal([Output.KeyPress(0x41, 'a')], send);
+        Assert.True(p.OnKey(new RawKey(0x41, false, Layout.English), send));   // its release is held back too
+        Assert.True(p.OnKey(new RawKey(0x41, true, Layout.Greek, Shift: true), send));
+        Assert.Equal([Output.KeyPress(0x41, 'Α')], send);
+        p.Delivered(); p.Delivered(); p.Delivered(); p.Delivered();
+        Assert.False(p.OnKey(new RawKey(0x42, true, Layout.English), send));
+        p.Sent(2);
+        now += 1000;   // Windows dropped the input: stop waiting for it
+        Assert.False(p.OnKey(new RawKey(0x43, true, Layout.English), send));
+    }
+
+    [Fact]
+    public void AccentKeysAreSentAgainAsKeys()
+    {
+        Assert.Equal(Output.KeyPress(0xBA), InputPipeline.Replay(new RawKey(0xBA, true, Layout.Greek)));
+        Assert.Equal(Output.KeyPress(0xBA, ';'), InputPipeline.Replay(new RawKey(0xBA, true, Layout.English)));
+    }
+
+    [Fact]
+    public void ShiftTwiceAsksForASwap()
+    {
+        long now = 0;
+        var p = new InputPipeline(new LayoutEngine(Small), () => now);
+        var send = new List<Output>();
+        void Tap() { p.OnKey(new RawKey(0xA0, true, Layout.English), send); now += 50; p.OnKey(new RawKey(0xA0, false, Layout.English), send); now += 100; }
+        Tap();
+        Assert.False(p.PendingSwap);
+        Tap();
+        Assert.True(p.PendingSwap);
+        p.Swap(Layout.English, send);
+        Assert.False(p.PendingSwap);
+        // Shift used for a capital letter is not a tap.
+        p.OnKey(new RawKey(0xA0, true, Layout.English), send);
+        p.OnKey(new RawKey(0x41, true, Layout.English, Shift: true), send);
+        p.OnKey(new RawKey(0xA0, false, Layout.English), send);
+        Tap();
+        Assert.False(p.PendingSwap);
+    }
+
+    [Fact]
+    public void OffMeansEveryKeyGoesThrough()
+    {
+        var p = new InputPipeline(new LayoutEngine(Small)) { Enabled = false };
+        var send = new List<Output>();
+        foreach (int vk in new[] { 0x4B, 0x41, 0x4C, 0x20, 0x0D })
+            Assert.False(p.OnKey(new RawKey(vk, true, Layout.English), send));
+    }
+
+    /// <summary>Types Greek on the English keyboard, key by key, into a pretend window, as the app would.</summary>
+    [Fact]
+    public void FixesGreekTypedOnTheEnglishKeyboard()
+    {
+        if (Trained() is not CharModel model) return;
+        var screen = new Screen(new InputPipeline(new LayoutEngine(model)), Layout.English);
+        screen.Type("ua se p;arv thl;efvno a;yrio to prv;i ");
+        Assert.Equal("θα σε πάρω τηλέφωνο αύριο το πρωί ", screen.Text);
+        Assert.Equal(Layout.Greek, screen.Layout);
+    }
+
+    /// <summary>A window that applies keys as Windows would, plus whatever the pipeline sends.</summary>
+    private sealed class Screen(InputPipeline pipeline, Layout layout)
+    {
+        private readonly StringBuilder _text = new();
+        private readonly List<Output> _send = new();
+        private Key? _dead;
+        public Layout Layout = layout;
+        public string Text => _text.ToString();
+
+        public void Type(string keys)
+        {
+            foreach (char c in keys)
+            {
+                int vk = c switch
+                {
+                    ' ' => 0x20,
+                    ';' => 0xBA,
+                    >= 'a' and <= 'z' => 0x41 + c - 'a',
+                    >= '0' and <= '9' => 0x30 + c - '0',
+                    _ => throw new ArgumentException(c.ToString()),
+                };
+                var down = new RawKey(vk, true, Layout);
+                if (!pipeline.OnKey(down, _send)) Physical(down);
+                Apply();
+                pipeline.OnKey(down with { Down = false }, _send);
+            }
+        }
+
+        private void Apply()
+        {
+            int events = 0;
+            foreach (Output o in _send)
+            {
+                switch (o.Kind)
+                {
+                    case OutputKind.Backspaces: _text.Length -= Math.Min(o.Count, _text.Length); events += 2 * o.Count; break;
+                    case OutputKind.Text: _text.Append(o.Text); events += 2 * o.Text.Length; break;
+                    case OutputKind.Key when o.Char != '\0': _text.Append(o.Char); events += 2; break;
+                    case OutputKind.Key: Physical(new RawKey(o.Vk, true, Layout)); events += 2; break;
+                    case OutputKind.SwitchLayout: Layout = o.Layout; break;
+                }
+            }
+            pipeline.Sent(events);
+            for (int i = 0; i < events; i++) pipeline.Delivered();
+        }
+
+        private void Physical(RawKey k)
+        {
+            if (k.Vk == 0x20)
+            {
+                if (_dead != null) { _text.Append('΄'); _dead = null; return; }
+                _text.Append(' ');
+                return;
+            }
+            Key key = InputPipeline.ToKey(k.Vk, k.Shift, k.CapsLock)!.Value;
+            if (Layout == Layout.English) { _text.Append(Keyboard.English(key)); return; }
+            if (Keyboard.IsDeadKey(key) && _dead == null) { _dead = key; return; }
+            Key[] keys = _dead != null ? [_dead.Value, key] : [key];
+            _dead = null;
+            _text.Append(Keyboard.Type(keys, Layout.Greek));
+        }
+    }
+}

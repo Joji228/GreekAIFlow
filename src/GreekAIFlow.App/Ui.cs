@@ -40,6 +40,9 @@ internal static unsafe partial class Ui
     private static float _scale = 1;
     private static bool _registered;
 
+    private enum Dialog { None, ConfirmUninstall, Removed }
+    private static Dialog _dialog;
+    private static bool _removedOk;
     private static Page _page;
     private static bool _onboarding;
     private static int _step;
@@ -153,6 +156,8 @@ internal static unsafe partial class Ui
         _tracking = false;
         if (_onboarding) App.FinishWelcome();
         _onboarding = false;
+        if (_dialog == Dialog.Removed) App.Quit();
+        _dialog = Dialog.None;
     }
 
     public static void Close()
@@ -277,7 +282,9 @@ internal static unsafe partial class Ui
     {
         switch (vk)
         {
-            case Win32.VK_ESCAPE: Close(); return true;
+            case Win32.VK_ESCAPE:
+                if (_dialog == Dialog.ConfirmUninstall) { _dialog = Dialog.None; Refresh(); } else Close();
+                return true;
             case Win32.VK_TAB:
             {
                 var focusable = Hots.Where(h => h.Focusable).ToList();
@@ -330,6 +337,12 @@ internal static unsafe partial class Ui
         {
             c.Clear(Pal.Bg);
             if (_onboarding) DrawWelcome(c); else { DrawSidebar(c); DrawPage(c); }
+            if (_dialog != Dialog.None)
+            {
+                Hots.Clear();   // the page behind is not clickable
+                _editAt = null;
+                DrawDialog(c);
+            }
             DrawChrome(c);
         }
         Win32.BitBlt(dc, 0, 0, w, h, mem, 0, 0, Win32.SRCCOPY);
@@ -467,11 +480,16 @@ internal static unsafe partial class Ui
 
     private static float ButtonWidth(Canvas c, string text) => c.Measure(text, Font.BodyBold).W + 34;
 
-    private static void Button(Canvas c, string id, RectF r, string text, bool primary, Action click)
+    private static void Button(Canvas c, string id, RectF r, string text, bool primary, Action click, bool danger = false)
     {
         float hover = HoverOf(id);
         bool down = Pressed(id);
-        if (primary)
+        if (danger)
+        {
+            c.Fill(r, down ? 0xFFA33A24 : Pal.Mix(Pal.Close, 0xFFD5553A, hover), 9);
+            c.Centered(text, r, Font.BodyBold, 0xFFFFFFFF);
+        }
+        else if (primary)
         {
             uint fill = Pal.Mix(Pal.Clay, Pal.ClayHi, hover);
             if (down) fill = Pal.ClayLow;

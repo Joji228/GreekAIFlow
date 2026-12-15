@@ -221,6 +221,20 @@ internal static class Texts
     public static string TheMark => T("The ρ", "Το ρ");
     public static string TheMarkValue => T("stands for ροή, flow. Colours of red-figure pottery.", "από τη λέξη ροή. Χρώματα ερυθρόμορφων αγγείων.");
     public static string YourSettings => T("Your settings", "Οι ρυθμίσεις σας");
+    public static string Uninstall => T("Uninstall…", "Απεγκατάσταση…");
+    public static string UninstallHint => T("Removes your settings and lists from this PC.", "Διαγράφει τις ρυθμίσεις και τις λίστες σας από τον υπολογιστή.");
+    public static string UninstallTitle => T("Uninstall Greek AI Flow?", "Απεγκατάσταση του Greek AI Flow;");
+    public static string UninstallBody(string exe) => T(
+        $"This deletes your settings, the words left alone and the error log, stops it starting with Windows, and closes the app. Nothing else on your PC is touched.\n\n{exe} itself stays where it is: delete it, or run it again to start fresh from the welcome.",
+        $"Διαγράφονται οι ρυθμίσεις, οι λέξεις που δεν αλλάζουν και το αρχείο σφαλμάτων, σταματά η εκκίνηση με τα Windows και η εφαρμογή κλείνει. Τίποτα άλλο στον υπολογιστή δεν αλλάζει.\n\nΤο {exe} μένει εκεί που είναι: διαγράψτε το, ή ανοίξτε το ξανά για να ξεκινήσετε από την αρχή.");
+    public static string UninstallConfirm => T("Uninstall", "Απεγκατάσταση");
+    public static string Cancel => T("Cancel", "Άκυρο");
+    public static string RemovedTitle => T("Greek AI Flow is removed", "Το Greek AI Flow αφαιρέθηκε");
+    public static string RemovedPartlyTitle => T("Mostly removed", "Αφαιρέθηκε σχεδόν πλήρως");
+    public static string RemovedBody(string exe) => T(
+        $"Nothing of it is left on this PC except {exe}. You can delete it now, or run it again to start from the welcome.",
+        $"Δεν έμεινε τίποτα στον υπολογιστή εκτός από το {exe}. Μπορείτε να το διαγράψετε τώρα, ή να το ανοίξετε ξανά για να ξεκινήσετε από την αρχή.");
+    public static string CloseApp => T("Close", "Κλείσιμο");
 
     // ------------------------------------------------------------------ welcome
 

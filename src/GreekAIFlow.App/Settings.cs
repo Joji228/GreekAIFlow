@@ -60,6 +60,7 @@ internal sealed class Settings
 
     public void Save()
     {
+        if (App.Uninstalled) return;
         try
         {
             Directory.CreateDirectory(Folder);
@@ -80,6 +81,7 @@ internal sealed class Settings
 
     public static void AddKeptWord(string word)
     {
+        if (App.Uninstalled) return;
         try
         {
             Directory.CreateDirectory(Folder);
@@ -89,6 +91,18 @@ internal sealed class Settings
     }
 
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    /// <summary>After an update (a new exe with the version in its name), "start with Windows" moves to this exe.</summary>
+    public static void MoveStartupHere()
+    {
+        try
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+            if (key?.GetValue("GreekAIFlow") is string path && !path.Trim('"').Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                key.SetValue("GreekAIFlow", $"\"{Environment.ProcessPath}\"");
+        }
+        catch (Exception e) { App.Log(e); }
+    }
 
     public static bool StartsWithWindows
     {

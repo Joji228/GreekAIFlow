@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip"><img src="https://img.shields.io/badge/Download-Windows_10_%26_11-E2703A?style=for-the-badge&logo=windows&logoColor=white&labelColor=1F1A17" alt="Download Greek AI Flow for Windows"></a>
+  <a href="https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip"><img src="https://img.shields.io/github/v/release/Joji228/GreekAIFlow?style=for-the-badge&label=Download%20Greek%20AI%20Flow&logo=windows&logoColor=white&color=E2703A&labelColor=1F1A17" alt="Download Greek AI Flow for Windows (latest version)"></a>
 </p>
 
 Greek AI Flow fixes words typed on the wrong keyboard language, turns Greeklish into Greek and, if you want, fixes Greek accents and spelling, as you type.
@@ -78,7 +78,7 @@ These rules are plain code, never left to the model.
 A small tray app that fixes text as you type, in any program. **One 9 MB file, nothing to install, no .NET needed:** the model is inside the exe. Windows 10 and 11, 64-bit.
 
 1. **[Download GreekAIFlow-win-x64.zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip)** (or pick a version from [Releases](https://github.com/Joji228/GreekAIFlow/releases)).
-2. Unzip it anywhere and run **`GreekAIFlow.exe`**. If Windows says the publisher is unknown (the exe is not signed): **More info → Run anyway**.
+2. Unzip it anywhere. In the folder **`GreekAIFlow-<version>`**, run **`GreekAIFlow-<version>.exe`** (a short `README.txt` sits next to it). If Windows says the publisher is unknown (the exe is not signed): **More info → Run anyway**.
 3. A short welcome checks your keyboards and shows you around. Then the **ρ** waits in the tray. Just type.
 
 <p align="center"><img src="docs/images/app.png" width="760" alt="The Greek AI Flow window: on/off, words fixed, speed, and a box to try it"></p>
@@ -96,6 +96,8 @@ A small tray app that fixes text as you type, in any program. **One 9 MB file, n
 - **Needs** the Greek and the US English keyboards in Windows (Settings › Time & language › Language).
 - **The window and menus** are in Greek when Windows is in Greek.
 - **Settings,** the words left alone and the error log are in `%AppData%\GreekAIFlow`.
+- **Updating:** close the old version (right-click the ρ → Exit) and run the new exe; settings carry over, and "Start with Windows" moves to the new exe.
+- **Uninstall:** double-click the ρ → About → **Uninstall**. It deletes the `%AppData%\GreekAIFlow` folder and the start-with-Windows entry and closes the app; then delete the exe's folder. Run the exe again instead and it starts fresh from the welcome.
 - **Not yet:** Greeklish mode. Programs running as administrator are skipped unless the app runs as administrator too.
 
 ## Results

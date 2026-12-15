@@ -366,6 +366,49 @@ internal static partial class Ui
                 FocusRing(c, id, r.Inflate(-2), 10);
             }
         }
+
+        // uninstall, last and quiet
+        float uy = card.Bottom + 18;
+        float uw = ButtonWidth(c, Texts.Uninstall);
+        c.Line(Texts.UninstallHint, new RectF(X0, uy, CW - uw - 16, 36), Font.Small, Pal.Stone);
+        Button(c, "uninstall", new RectF(X0 + CW - uw, uy, uw, 36), Texts.Uninstall, false, () => { _dialog = Dialog.ConfirmUninstall; _focus = "dlg:cancel"; Refresh(); });
+    }
+
+    /// <summary>Asks before uninstalling, then says it is done. Drawn over the page, which is dimmed.</summary>
+    private static void DrawDialog(Canvas c)
+    {
+        c.Fill(new RectF(0, 0, W, H), 0xC0100C0A);
+        const float dw = 460;
+        bool confirm = _dialog == Dialog.ConfirmUninstall;
+        string title = confirm ? Texts.UninstallTitle : _removedOk ? Texts.RemovedTitle : Texts.RemovedPartlyTitle;
+        string body = confirm ? Texts.UninstallBody(App.ExeName) : Texts.RemovedBody(App.ExeName);
+        string[] paragraphs = body.Split("\n\n");
+        float th = c.Measure(title, Font.H2, dw - 56).H, bh = paragraphs.Sum(p => c.Measure(p, Font.Body, dw - 56).H + 10) - 10;
+        float dh = 28 + th + 12 + bh + 28 + 36 + 24;
+        var box = new RectF((W - dw) / 2, (H - dh) / 2, dw, dh);
+        c.Fill(box, Pal.Card, 14);
+        c.Stroke(box, confirm ? 0x99C4452B : Pal.Line, 14);
+        float y = box.Y + 28;
+        y += c.Text(title, box.X + 28, y, dw - 56, Font.H2, Pal.Cream) + 12;
+        foreach (string p in paragraphs) y += c.Text(p, box.X + 28, y, dw - 56, Font.Body, Pal.Text2) + 10;
+        float by = box.Bottom - 24 - 36;
+        if (confirm)
+        {
+            float uw = ButtonWidth(c, Texts.UninstallConfirm), cw = ButtonWidth(c, Texts.Cancel);
+            Button(c, "dlg:uninstall", new RectF(box.Right - 28 - uw, by, uw, 36), Texts.UninstallConfirm, false, () =>
+            {
+                _removedOk = App.Uninstall();
+                _dialog = Dialog.Removed;
+                _focus = "dlg:close";
+                Refresh();
+            }, danger: true);
+            Button(c, "dlg:cancel", new RectF(box.Right - 28 - uw - 10 - cw, by, cw, 36), Texts.Cancel, false, () => { _dialog = Dialog.None; Refresh(); });
+        }
+        else
+        {
+            float w = ButtonWidth(c, Texts.CloseApp);
+            Button(c, "dlg:close", new RectF(box.Right - 28 - w, by, w, 36), Texts.CloseApp, true, Close);
+        }
     }
 
     // ------------------------------------------------------------------ welcome

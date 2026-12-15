@@ -8,7 +8,7 @@ namespace GreekAIFlow.App;
 /// </summary>
 internal static unsafe class App
 {
-    public const string Version = "0.4.0";
+    public const string Version = "0.4.1";
     public const string RepoUrl = "https://github.com/Joji228/GreekAIFlow";
 
     private const uint TrayMessage = Win32.WM_APP + 1;
@@ -74,6 +74,30 @@ internal static unsafe class App
         ApplySettings();
     }
 
+    /// <summary>Set once the user uninstalls: from then on nothing is written to disk.</summary>
+    public static bool Uninstalled { get; private set; }
+
+    /// <summary>The exe's own file name, such as "GreekAIFlow-0.4.1.exe".</summary>
+    public static string ExeName => Path.GetFileName(Environment.ProcessPath) ?? "GreekAIFlow.exe";
+
+    /// <summary>
+    /// Removes everything the app keeps on this PC: its folder in %AppData% (settings, words left alone, error log)
+    /// and the start-with-Windows entry. The exe stays; run again, it starts from the welcome.
+    /// </summary>
+    public static bool Uninstall()
+    {
+        Uninstalled = true;
+        _pipeline.Enabled = false;
+        bool ok = true;
+        try { Settings.StartsWithWindows = false; } catch { ok = false; }
+        try { if (Directory.Exists(Settings.Folder)) Directory.Delete(Settings.Folder, true); } catch { ok = false; }
+        StartsWithWindows = false;
+        return ok;
+    }
+
+    /// <summary>Closes the app: removes the tray icon and ends.</summary>
+    public static void Quit() => Win32.PostMessage(_window, Win32.WM_CLOSE, 0, 0);
+
     public static void FlipStartup()
     {
         try { Settings.StartsWithWindows = !StartsWithWindows; } catch (Exception e) { Log(e); }
@@ -113,6 +137,7 @@ internal static unsafe class App
         ModelLoadMs = loadMs;
         ModelFromFile = fromFile;
         _settings = Settings.Load();
+        Settings.MoveStartupHere();
         StartsWithWindows = Settings.StartsWithWindows;
         _engine = new LayoutEngine(model);
         _keptWords = Settings.LoadKeptWords().ToList();
@@ -346,7 +371,7 @@ internal static unsafe class App
             SpellLetters = _settings.AccentsOnly ? double.PositiveInfinity : Tested.SpellLetters,
         };
         _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app) && (Ui.Handle == 0 || _foreground != Ui.Handle);
-        _pipeline.Enabled = _settings.On && !_offHere;
+        _pipeline.Enabled = _settings.On && !_offHere && !Uninstalled;
         _pipeline.SwapOnDoubleShift = _settings.SwapOnDoubleShift;
         _pipeline.Reset();
         nint icon = CurrentIcon();
@@ -427,7 +452,7 @@ internal static unsafe class App
         {
             _foreground = window;
             string app = Win32.ProcessName(window);
-            if (app.Length > 0 && !app.Equals("GreekAIFlow.exe", StringComparison.OrdinalIgnoreCase))
+            if (app.Length > 0 && !app.Equals(ExeName, StringComparison.OrdinalIgnoreCase))
             {
                 _app = app;
                 Recent.RemoveAll(a => a.Equals(app, StringComparison.OrdinalIgnoreCase));
@@ -541,6 +566,7 @@ internal static unsafe class App
 
     public static void Log(Exception e)
     {
+        if (Uninstalled) return;
         try
         {
             Directory.CreateDirectory(Settings.Folder);

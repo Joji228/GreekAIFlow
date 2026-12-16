@@ -397,6 +397,27 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
 - Speed test 1 ran both models at the same 11k characters a second. Random reads from Kaggle's input drive were the limit, not the GPU. `train.py` now loads the whole training array into memory on a GPU.
 - `train.py` on a GPU uses fp16 autocast with GradScaler, `--minutes` (stop and save), `--runs`, `--data_dir` and `--resume_from` (copies a read-only earlier run in before `--resume`).
 
+**Results of Epsilon 1 Big (16 Dec)**
+- Final dev: 1024×3 1.593 bpc (109,863 steps, 617 min), 768×3 1.620 (122,070 steps, 434 min). Winner and teacher: 1024×3. Local copy: `runs/kaggle_v4/` (git-ignored); private Kaggle dataset `eps1big-runs` keeps both runs.
+- C# engine, first 500 dev sentences per set (sentences exactly right):
+
+  | Set | Epsilon 1 | 768×3 | 1024×3 |
+  |---|---|---|---|
+  | el_on_en | 100.0% | 99.8% | 100.0% |
+  | en_on_el | 99.4% | 99.8% | 99.6% |
+  | mixed | 73.6% | **82.0%** | 81.4% |
+  | el_ok | 99.8% | 100.0% | 99.8% |
+  | en_ok | 99.6% | 99.8% | 99.8% |
+  | spell_fix (spelling on) | 63.2% | 79.6% | **80.6%** |
+  | spell_ok (spelling on) | 98.4% | 98.4% | 98.6% |
+
+- Speed (JIT, three runs sharing the CPU, so rough): keyboard fix per word 4.0 ms (Epsilon 1), 22.6 ms (768×3), 41.3 ms (1024×3). Too slow for the app, hence the students.
+- **Published:** public Kaggle Model "Epsilon 1 Big" (`epsilon-1-big`, instance PyTorch/1024x3, CC BY-SA 4.0) with `.pt`, `.gafm`, `config.json`, `eval.csv` and a model card. The training text stays private (subtitles).
+
+**Epsilon 1.1 (students, from 16 Dec 08:50)**
+- Notebook `epsilon-1-1` from `tools/kaggle/epsilon_1_1.py`: 512×3 on GPU 0, 512×2 and 384×2 sharing GPU 1; 1,500M characters each (45,776 steps), teacher 1024×3, `--kd 0.7 --kd_temp 1.0`, cap 400 min. Chart: `python3 tools/kaggle/big_chart.py LOG OUT.png` (student mode when the log names `eps11-*`).
+- After 50 minutes all three beat Epsilon 1 on dev bpc; 512×3 was at 1.760.
+
 ## 6. Evaluation
 
 Python engine on a split, with the dev split for tuning and the test split once at the end:

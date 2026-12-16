@@ -438,11 +438,12 @@ One core, AOT build as in the app (no AVX2), 500-sentence sets (`eval/` in the s
 | Model | Keyboard fix: avg / 99% / worst | Spelling (60 ms limit): avg, checks skipped of 6,656 words | spell_fix with the limit |
 |---|---|---|---|
 | Epsilon 1 (gru384) | 4.17 / 13.9 / 33.5 ms | 19.8 ms, 321 | 60.4% (63.2% without) |
-| Small (384×2) | 4.19 / 14.2 / 42.3 ms | 17.4 ms, 115 | |
+| Small (384×2) | 4.19 / 14.2 / 42.3 ms | 17.4 ms, 115 | 74.2% (75.2% without) |
 | **Epsilon 1.1 (512×2)** | 7.16 / 25.0 / 60.3 ms | 30.3 ms, 818 | 66.0% (75.6% without) |
-| Large (512×3) | 12.13 / 41.7 / 108.7 ms | 42.6 ms, 1,866 | |
+| Large (512×3) | 12.13 / 41.7 / 108.7 ms | 42.6 ms, 1,866 | 42.8% (78.8% without) |
 
 - Even on one slow core with the limit, Epsilon 1.1 fixes more spelling than Epsilon 1. On a faster laptop core fewer checks are skipped. Raising `SpellBudgetMs` (now 60) would recover some, at the cost of short pauses; not changed without the owner.
+- On that slow core Small fixes the most spelling with the limit (74.2%), because it is fast enough to skip almost nothing; on a faster core Epsilon 1.1 should catch up. Chart: `docs/charts/speed_one_core.png` (local, from `speed_chart.py` in the scratchpad).
 - Small is the fallback for very slow PCs: as fast as Epsilon 1, better at mixed text and spelling, but leaves less correct Greek alone (97.2% spell_ok on 500).
 
 ## 6. Evaluation

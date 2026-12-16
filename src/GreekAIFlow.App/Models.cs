@@ -26,6 +26,7 @@ internal static class Models
 {
     public const string BuiltInResource = "epsilon-1.1.gafm";
     private const string Release = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.1/";
+    private const string SpellRelease = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.3/";
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GreekAIFlow", "models");
 
@@ -44,6 +45,14 @@ internal static class Models
         new("epsilon-1.gafm", "Epsilon 1", 7_663_944, Release + "gru384.gafm",
             "8ab5f1733e94d41c7a15c81f57368927dfbb459d5ee7cb3a96983525e6f35538", 73.6, 63.2, 98.4, 4.2),
     ];
+
+    /// <summary>
+    /// The spellcheck model: a second model, used next to the keyboard model when spelling is on. It is not in the
+    /// list of keyboard models; the Spelling page downloads, switches and deletes it.
+    /// </summary>
+    public static readonly ModelInfo Speller = new("epsilon-1-spellcheck.gafm", "Epsilon 1 Spellcheck", 14_973_771,
+        SpellRelease + "epsilon-1-spellcheck.gafm", "700231e30125f04c3792e16ef0494730b32c55f53780aedf27d7886933d79193",
+        double.NaN, double.NaN, double.NaN, double.NaN);
 
     /// <summary>The model in use now.</summary>
     public static ModelInfo Current { get; private set; } = BuiltIn;
@@ -71,7 +80,8 @@ internal static class Models
                 foreach (string file in Directory.GetFiles(Folder, "*.gafm").Order(StringComparer.OrdinalIgnoreCase))
                 {
                     string id = Path.GetFileName(file);
-                    if (Catalog.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))) continue;
+                    if (Catalog.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+                        || id.Equals(Speller.Id, StringComparison.OrdinalIgnoreCase)) continue;
                     list.Add(new(id, Path.GetFileNameWithoutExtension(file), new FileInfo(file).Length, "", "",
                         double.NaN, double.NaN, double.NaN, double.NaN));
                 }
@@ -179,9 +189,15 @@ internal static class Models
                 await using (var file = File.OpenRead(part))
                     actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
                 if (actual != m.Sha256) throw new InvalidDataException("The download does not match the release (SHA-256).");
-                CharModel.Load(part);   // make sure it opens before it is offered
+                if (m == Speller) SpellModel.Load(part);   // make sure it opens before it is offered
+                else CharModel.Load(part);
                 File.Move(part, PathOf(m), true);
-                App.OnMain(() => { Downloads.Remove(m.Id); Ui.Refresh(); });
+                App.OnMain(() =>
+                {
+                    Downloads.Remove(m.Id);
+                    if (m == Speller) App.SpellerDownloaded();
+                    Ui.Refresh();
+                });
             }
             catch (Exception e)
             {
@@ -201,6 +217,7 @@ internal static class Models
     public static void Delete(ModelInfo m)
     {
         if (m.BuiltIn || m == Current || Switching == m) return;
+        if (m == Speller) App.DropSpeller();
         try { File.Delete(PathOf(m)); }
         catch (Exception e) { App.Log(e); Error = e.Message; }
         Failed.Remove(m.Id);

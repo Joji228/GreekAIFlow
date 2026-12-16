@@ -1,6 +1,10 @@
 // Runs Greek AI Flow's C# engine on the test sets, typing each case into a simulated text box the same way the
 // GreekReFlow benchmark runner and gaf/evaluate.py do. Writes {"id", "got"} per case.
-// Usage: dotnet run -c Release -- MODEL.gafm [--spelling] [--margin 3] [--skip DONE.jsonl] SET.jsonl... > results.jsonl
+// Usage: dotnet run -c Release -- MODEL.gafm [--spelling] [--speller SPELL.gafm] [--margin 3] [--skip DONE.jsonl] SET.jsonl... > results.jsonl
+// --speller: judge spelling with Epsilon 1 Spellcheck (--spell_sure, --spell_name_sure, --spell_context_chars,
+// --spell_wait: no accents at once, --one_core: the spellcheck model on one core).
+// --stream N: type N cases one after another into the same text box, without starting over (long texts).
+// --key_times FILE: the engine's time for every key, one "ms word_end(0/1)" per line (for typing-speed checks).
 // --skip: cases whose id is already in DONE.jsonl are not run again (to continue an interrupted run with >>).
 using System.Diagnostics;
 using System.Text;
@@ -10,8 +14,11 @@ using GreekAIFlow;
 Console.OutputEncoding = new UTF8Encoding(false);
 CharModel model = CharModel.Load(args[0]);
 LayoutSettings settings = new LayoutSettings();
+SpellModel? speller = null;
 List<string> files = new();
 HashSet<string> skip = new();
+int stream = 1;
+string? keyTimes = null;
 for (int i = 1; i < args.Length; i++)
 {
     switch (args[i])
@@ -30,6 +37,25 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_budget": settings = settings with { SpellBudgetMs = double.Parse(args[++i]) }; break;
         case "--spell_prune": settings = settings with { SpellPrune = double.Parse(args[++i]) }; break;
         case "--spell_name_extra": settings = settings with { SpellNameExtra = double.Parse(args[++i]) }; break;
+        case "--speller": speller = SpellModel.Load(args[++i]); break;
+        case "--one_core": if (speller != null) speller.TwoCores = false; break;
+        case "--spell_sure": settings = settings with { SpellSure = double.Parse(args[++i]) }; break;
+        case "--spell_name_sure": settings = settings with { SpellNameSure = double.Parse(args[++i]) }; break;
+        case "--spell_context_chars": settings = settings with { SpellContextChars = int.Parse(args[++i]) }; break;
+        case "--spell_wait": settings = settings with { SpellAccentsNow = false }; break;
+        case "--time_speller":
+            // ms for one look at a window of N letters, on one core
+            int n = int.Parse(args[++i]);
+            string w = string.Concat(Enumerable.Repeat("Θα σε παρω τηλεφωνο αυριο το πρωι ", 10))[..n];
+            speller!.TwoCores = false;
+            for (int k = 0; k < 20; k++) speller.Probabilities(w, 0, 8);
+            var clock = Stopwatch.StartNew();
+            for (int k = 0; k < 200; k++) speller.Probabilities(w, 0, 8);
+            Console.Error.WriteLine($"{n} letters: {clock.Elapsed.TotalMilliseconds / 200:F2} ms");
+            return;
+        case "--respelled_margin": settings = settings with { RespelledMargin = double.Parse(args[++i]) }; break;
+        case "--stream": stream = int.Parse(args[++i]); break;
+        case "--key_times": keyTimes = args[++i]; break;
         case "--skip":
             string done = args[++i];
             if (File.Exists(done))
@@ -42,6 +68,7 @@ for (int i = 1; i < args.Length; i++)
 long words = 0, wordEnds = 0, dropped = 0;
 Stopwatch engineTime = new();
 double worst = 0;
+var cases = new List<(string Id, string Text, string Typed, Layout Start)>();
 foreach (string path in files)
     foreach (string line in File.ReadLines(path))
     {
@@ -52,23 +79,37 @@ foreach (string path in files)
         if (c.TryGetProperty("input", out _)) continue;   // Greeklish cases: that mode was dropped
         string text = c.GetProperty("text").GetString()!;
         string typed = c.TryGetProperty("typed", out JsonElement t) ? t.GetString()! : text;
-        Layout start = c.GetProperty("start").GetString() == "el" ? Layout.Greek : Layout.English;
-        LayoutEngine engine = new LayoutEngine(model, settings);
-        Box box = new Box(engine, start);
-        box.TypeText(typed);
-        box.Flush();
-        words += text.Split(' ').Length;
-        wordEnds += box.WordEnds;
-        dropped += engine.SpellChecksDropped;
-        worst = Math.Max(worst, box.Worst);
-        engineTime.Elapsed.Add(box.Time);
-        Console.WriteLine(Row(c.GetProperty("id").GetString(), box.Text.TrimEnd(' ')));
+        cases.Add((c.GetProperty("id").GetString()!, text, typed, c.GetProperty("start").GetString() == "el" ? Layout.Greek : Layout.English));
     }
+for (int first = 0; first < cases.Count; first += stream)
+{
+    var group = cases.Skip(first).Take(stream).ToList();
+    LayoutEngine engine = new LayoutEngine(model, settings) { Speller = speller };
+    Box box = new Box(engine, group[0].Start);
+    // One long text: each case's words follow the last case's, as if typed in one go.
+    box.TypeText(string.Join(" ", group.Select(g => g.Typed)));
+    box.Flush();
+    string[] all = box.Text.TrimEnd(' ').Split(' ');
+    int at = 0;
+    foreach (var g in group)
+    {
+        int n = g.Typed.Split(' ').Length;
+        string got = at + n <= all.Length ? string.Join(" ", all[at..(at + n)]) : string.Join(" ", all[Math.Min(at, all.Length)..]);
+        at += n;
+        words += g.Text.Split(' ').Length;
+        Console.WriteLine(Row(g.Id, got));
+    }
+    wordEnds += box.WordEnds;
+    dropped += engine.SpellChecksDropped;
+    worst = Math.Max(worst, box.Worst);
+}
+if (keyTimes != null) File.WriteAllLines(keyTimes, Box.KeyTimes.Select(k => $"{k.Ms:F3} {(k.End ? 1 : 0)}"));
 Box.Times.Sort();
 double Pct(double q) => Box.Times.Count == 0 ? 0 : Box.Times[Math.Min(Box.Times.Count - 1, (int)(q * Box.Times.Count))];
 Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordEnds):F2} ms per word end on average, " +
                         $"99% under {Pct(0.99):F1} ms, 99.9% under {Pct(0.999):F1} ms, worst {worst:F1} ms" +
-                        (dropped > 0 ? $"; {dropped} spelling checks dropped for time" : ""));
+                        (dropped > 0 ? $"; {dropped} spelling checks dropped for time" : "") +
+                        (speller != null ? $"; spellcheck model ran {speller.Runs / (double)Math.Max(1, wordEnds):F2} times per word end" : ""));
 
 /// <summary>One output line, {"id", "got"} (written by hand so the bench also builds ahead of time).</summary>
 static string Row(string id, string got)
@@ -89,6 +130,7 @@ sealed class Box(LayoutEngine engine, Layout active)
     public string Text => _text.ToString();
     public static double TotalMs;
     public static readonly List<double> Times = new();
+    public static readonly List<(double Ms, bool End)> KeyTimes = new();
     public double Worst;
     public long WordEnds;
     public TimeSpan Time;
@@ -127,6 +169,7 @@ sealed class Box(LayoutEngine engine, Layout active)
         KeyAction a = engine.Process(e);
         double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
         if (ends) { WordEnds++; TotalMs += ms; Times.Add(ms); Worst = Math.Max(Worst, ms); }
+        KeyTimes.Add((ms, ends));
         if (!a.Swallow) { Apply(e); return; }
         if (a.SendKeyFirst) Apply(e);
         _dead = null;

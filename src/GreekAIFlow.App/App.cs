@@ -39,6 +39,9 @@ internal static unsafe class App
     private static bool _offHere;
     private static bool _capsLock;
     private static long _lastKeyAt, _flushedFor = -1;
+    /// <summary>When the keyboard hook was last set again (see <see cref="RenewHookWhenIdle"/>).</summary>
+    private static long _hookSetAt;
+    private static bool _renewHook;
     private static readonly List<Output> Send = new();
     private static Win32.INPUT[] _inputs = new Win32.INPUT[64];
     private static int _inputCount;
@@ -183,10 +186,58 @@ internal static unsafe class App
 
     private static void MakeEngine(CharModel model)
     {
-        _engine = new LayoutEngine(model);
+        _engine = new LayoutEngine(model) { Speller = _settings.Spellcheck ? Speller : null };
         _engine.ReplaceKeptWords(_keptWords);
         _engine.WordKeptAsTyped += word => { Settings.AddKeptWord(word); _keptWords.Add(word.Trim()); Ui.Refresh(); };
         _pipeline = new InputPipeline(_engine);
+    }
+
+    /// <summary>The spellcheck model, once loaded (null: not downloaded, switched off, or still loading).</summary>
+    public static SpellModel? Speller { get; private set; }
+    public static bool SpellerLoading { get; private set; }
+    public static string? SpellerError { get; private set; }
+
+    /// <summary>Loads the spellcheck model in the background when it is downloaded and switched on.</summary>
+    public static void LoadSpeller()
+    {
+        var info = Models.Speller;
+        if (Speller != null || SpellerLoading || !_settings.Spellcheck || !Models.Installed(info)) return;
+        SpellerLoading = true;
+        SpellerError = null;
+        Task.Run(() =>
+        {
+            try
+            {
+                var speller = SpellModel.Load(Models.PathOf(info));
+                OnMain(() =>
+                {
+                    SpellerLoading = false;
+                    if (!_settings.Spellcheck || !Models.Installed(info)) return;
+                    Speller = speller;
+                    _engine.Speller = speller;
+                    _pipeline.Reset();
+                    Ui.Refresh();
+                });
+            }
+            catch (Exception e)
+            {
+                OnMain(() => { Log(e); SpellerLoading = false; SpellerError = e.Message; Ui.Refresh(); });
+            }
+        });
+    }
+
+    public static void SpellerDownloaded()
+    {
+        if (_settings.Spellcheck) LoadSpeller();
+        else Change(s => s.Spellcheck = true);   // loads it
+    }
+
+    /// <summary>Stops using the spellcheck model and frees its memory (switched off or deleted).</summary>
+    public static void DropSpeller()
+    {
+        Speller = null;
+        _engine.Speller = null;
+        _pipeline.Reset();
     }
 
     /// <summary>Switches to another model while running (from the Models page): a new engine, the same settings.</summary>
@@ -321,7 +372,7 @@ internal static unsafe class App
                     if (wParam == HotkeyId) Toggle();
                     return 0;
                 case Win32.WM_TIMER:
-                    if (wParam == (nint)FlushTimer) FlushWhenPaused();
+                    if (wParam == (nint)FlushTimer) { FlushWhenPaused(); RenewHookWhenIdle(); }
                     else if (wParam == (nint)UpdateTimer && DateTime.Now >= _nextUpdateCheck)
                     {
                         _nextUpdateCheck = NextTen();
@@ -459,9 +510,10 @@ internal static unsafe class App
             SwitchKeyboard = _settings.SwitchKeyboard,
             RememberUndoneWords = _settings.RememberUndone,
             Margin = _settings.Sureness switch { 0 => 4.5, 2 => 2.0, _ => Tested.Margin },   // the margins tested for each choice
-            SpellLetters = _settings.AccentsOnly ? double.PositiveInfinity : Tested.SpellLetters,
             SpellBudgetMs = 60,   // a slower check is dropped (the word stays as typed), so typing never stalls
         };
+        if (!_settings.Spellcheck && Speller != null) DropSpeller();
+        else if (_settings.Spellcheck && Speller == null) LoadSpeller();
         _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app) && (Ui.Handle == 0 || _foreground != Ui.Handle);
         _pipeline.Enabled = _settings.On && !_offHere && !Uninstalled;
         _pipeline.SwapOnDoubleShift = _settings.SwapOnDoubleShift;
@@ -601,7 +653,13 @@ internal static unsafe class App
         var raw = new RawKey(vk, down, _keyboards.Current(window), Win32.Down(InputPipeline.VkShift), _capsLock, shortcut);
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         bool swallow = _pipeline.OnKey(raw, Send);
-        if (down && _pipeline.Enabled) { _keyTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0; _keyCount++; }
+        if (down && _pipeline.Enabled)
+        {
+            long took = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+            _keyTicks += took;
+            _keyCount++;
+            if (took > System.Diagnostics.Stopwatch.Frequency / 5) _renewHook = true;   // over 200 ms: see RenewHookWhenIdle
+        }
         Emit(window);
         if (_pipeline.PendingSwap)
         {
@@ -619,6 +677,23 @@ internal static unsafe class App
             try { _pipeline.Reset(); } catch (Exception e) { Log(e); }   // the caret may have moved
         }
         return Win32.CallNextHookEx(_mouseHook, code, wParam, lParam);
+    }
+
+    /// <summary>
+    /// Windows silently removes a keyboard hook that once takes too long on a key (LowLevelHooksTimeout), and the app
+    /// would then stop fixing anything without a sign. So the hook is set again once typing pauses: after a slow key,
+    /// and every minute anyway. Hooks run on this thread, so no key can arrive while the two are swapped here.
+    /// </summary>
+    private static void RenewHookWhenIdle()
+    {
+        long now = Environment.TickCount64;
+        if (_keyHook == 0 || now - _lastKeyAt < 1000 || !_renewHook && now - _hookSetAt < 60_000) return;
+        nint fresh = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, &KeyProc, Win32.GetModuleHandle(null), 0);
+        if (fresh == 0) return;   // keep the old one; try again next time
+        Win32.UnhookWindowsHookEx(_keyHook);
+        _keyHook = fresh;
+        _hookSetAt = now;
+        _renewHook = false;
     }
 
     /// <summary>With spelling on, the last word is judged when the next one ends, or here, once typing pauses.</summary>

@@ -64,6 +64,8 @@ Two kinds of fixes, both as you type, both decided by the model.
 
 Missing accents and common vowel mix-ups (ι/η/υ/ει/οι, ο/ω, ε/αι) are corrected, but only when the model is confident. A word is checked when you finish the next one, so the fix can use what comes after it (της ομάδας, τις ομάδες). This mode is off by default.
 
+From v0.6.3 you can download **Epsilon 1 Spellcheck** (15 MB) on the Spelling page: a second, smaller model trained only on Greek spelling. With it, a missing accent is added as soon as the word ends, and other fixes come after the next word.
+
 ### Never touched
 
 - Passwords.
@@ -90,7 +92,7 @@ A small tray app that fixes text as you type, in any program. **One 19 MB file, 
 | **Ctrl+Alt+G**, or **Pause** in the menu | Pause and resume (the ρ turns stone grey). Pick other keys for the shortcut, or turn it off, in Typing. A single click on the ρ does nothing, so it never pauses by accident |
 | **Right-click the ρ** | The menu |
 | **How sure before fixing** | Careful, Balanced (the tested default) or Eager |
-| **Fix Greek spelling and accents** | Optional, off at first: accents only, or accents and spelling |
+| **Fix Greek spelling and accents** | Optional, off at first. On the Spelling page you can also download the **Epsilon 1 Spellcheck** model (15 MB) for better accent and spelling fixes, and switch it on or off |
 | **Models** | Switch the model while the app runs, download the others (Large, Small, the older Epsilon 1) or delete them, or keep only the one in use |
 | **Exceptions** | Apps where it stays off, such as a game or a password manager (the ρ dims there), and words it never changes |
 | **Backspace twice** right after a fix | Puts back what you typed. Turn on *Remember words you undo* in Typing to have that word left alone from then on |
@@ -127,6 +129,17 @@ A sentence counts as right only if every character matches; one wrong word makes
 - GreekReFlow has no spelling-fix mode; its spelling-row numbers are its normal behaviour on the same text.
 - The test split is kept back for one final measurement.</sub>
 
+**With the Epsilon 1 Spellcheck model (v0.6.3, a download on the Spelling page)**, on the first 500 sentences of each spelling test, against v0.6.2 on the same sentences:
+
+| Test (spelling fixes on) | v0.6.2 | v0.6.3 with Epsilon 1 Spellcheck |
+|---|---|---|
+| Greek typed with no accents at all: words given their accents | 80.9% | **94.1%** |
+| Greek with one spelling mistake | 74.4% | **76.8%** |
+| Correct Greek: must stay | 98.2% | **98.6%** |
+| Everyday Greek (subtitles): must stay | 97.8% | **98.0%** |
+
+<p align="center"><img src="docs/images/spellcheck-app.png" width="900" alt="Epsilon 1 Spellcheck in the app against v0.6.2 and Epsilon 1"></p>
+
 **What the numbers say**
 
 - **Mixed Greek and English is the biggest win.** A dictionary has to guess one word at a time, while the model reads the whole sentence.
@@ -141,6 +154,7 @@ A sentence counts as right only if every character matches; one wrong word makes
 | What it needs | Epsilon 1.1, a 13 MB model, inside the exe | 20.6 MB of word lists |
 | Time per word, keyboard fix | about 7 ms on average; 99 words in 100 under 25 ms | about 0.02 ms |
 | Time per word, spelling check | about 30 ms on average; a check is never allowed more than 60 ms | none (no spelling mode) |
+| Time per word, with Epsilon 1 Spellcheck | about 24 ms on average on one core (18 ms on two); no check skipped | none |
 | Runs on | CPU, plain C#, no extra runtime | CPU, C# |
 
 - The speeds were measured on **one core** of a 2.1 GHz cloud CPU, with the same native build as the app and no AVX2, so they hold for cheap laptops too. Most laptop cores are as fast or faster.
@@ -182,6 +196,7 @@ The model never generates text freely. It only compares a few readings of what y
 | Epsilon 1.1 Large | download in Models | 4.9M, 20 MB | 78.8% | **78.8%** | 12.1 ms |
 | Epsilon 1.1 Small | download in Models | 1.9M, 8 MB | 77.0% | 75.2% | 4.2 ms |
 | Epsilon 1 | download in Models (built in until v0.6.0) | 1.9M, 8 MB | 73.6% | 63.2% | 4.2 ms |
+| Epsilon 1 Spellcheck | download on the Spelling page (from v0.6.3); used next to the model above, for spelling only | 3.7M, 15 MB | – | 76.8%, and 94.1% of words typed with no accents | about 24 ms (spelling, per word) |
 | Epsilon 1 Big | not in the app (too slow); published on Kaggle Models | 19M, 77 MB | 81.4% | 80.6% | about 40 ms |
 
 <sub>The same 500 held-out sentences per test for every model, in the app's own engine. Speed: average time per word on one core of a 2.1 GHz cloud CPU, with the same native build as the app.</sub>
@@ -310,6 +325,7 @@ The downloaded text and training data are not in the repository; the steps above
 - [x] Epsilon 1 Big: a 19M teacher model trained on Kaggle's GPUs
 - [x] Epsilon 1.1: a small app model taught by Epsilon 1 Big, for better spelling and mixed text
 - [x] Models page: switch, download and delete models in the app
+- [x] Epsilon 1 Spellcheck: a separate model just for Greek spelling, downloadable in the app
 - [ ] Final head-to-head on the held-out test split
 
 ## Design

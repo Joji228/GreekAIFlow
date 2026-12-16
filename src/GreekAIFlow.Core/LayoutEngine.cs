@@ -74,6 +74,19 @@ public sealed record LayoutSettings
     /// Negative: off.
     /// </summary>
     public double SpellContextMargin { get; init; } = 0.0;
+    // With the spellcheck model (LayoutEngine.Speller), these replace the margins above.
+    /// <summary>A Greek word is kept (not retyped as English) when the spellcheck model's spelling of it reads better
+    /// than the English by this many nats.</summary>
+    public double RespelledMargin { get; init; } = 3.0;
+    /// <summary>The spellcheck model must give every change in a word at least this probability.</summary>
+    public double SpellSure { get; init; } = 0.9;
+    /// <summary>The same for a capitalised word in mid-sentence (probably a name), except for adding a missing accent.</summary>
+    public double SpellNameSure { get; init; } = 0.98;
+    /// <summary>Letters of text before the word the spellcheck model reads (more changes nothing in tests).</summary>
+    public int SpellContextChars { get; init; } = 24;
+    /// <summary>With the spellcheck model: a missing accent on a word of two syllables or more is added as soon as the
+    /// word ends; everything else waits for the next word.</summary>
+    public bool SpellAccentsNow { get; init; } = true;
     /// <summary>Switch the window's keyboard after a fix, so the next words come out right.</summary>
     public bool SwitchKeyboard { get; init; } = true;
     /// <summary>Backspace twice right after a fix puts back what was typed.</summary>
@@ -102,6 +115,7 @@ public sealed class LayoutEngine
         public bool SepPortable = true;
         public bool Settled;
         public bool Locked;                       // kept as typed on purpose: never retyped later
+        public bool NoSpell;                      // part of an address, a word left alone, perhaps a password: no spelling fixes either
         public double Lead;                       // how much better the other layout read when it was decided (nats)
         public required CharModel.State After;   // the model's state after Screen (not Sep)
     }
@@ -121,8 +135,13 @@ public sealed class LayoutEngine
     private UndoInfo? _undo;
     private string? _spellGuess;            // set by Spell: the spelling the model likes best, when not good enough to show
     private Word? _pending;                 // SpellLater: the word whose spelling is judged when the next word ends
+    private Word? _nowPrev;                 // spellcheck model: the waiting word, while the word after it ends
+    private string? _nowRaw;                // spellcheck model: that word's letters as typed, when its accent was checked
 
     public LayoutSettings Settings { get; set; }
+
+    /// <summary>Epsilon 1 Spellcheck: when set, Greek spelling is judged by it instead of by candidates and margins.</summary>
+    public SpellModel? Speller { get; set; }
 
     /// <summary>Raised when the user undoes a fix or swaps a word back, with the word as typed.</summary>
     public event Action<string>? WordKeptAsTyped;
@@ -173,6 +192,7 @@ public sealed class LayoutEngine
 
     // ------------------------------------------------------------------ ending a word
 
+    private static readonly char[] Punctuation = ".,;:!?·«»\"'()[]".ToCharArray();
     private static bool AddressSeparator(string s) => s is "@" or "/" or "\\" or "_";
     private static bool Joiner(string s) => s is "." or ":";
     /// <summary>Symbols that suggest a password or code rather than text, right after the first word in a box.</summary>
@@ -186,6 +206,7 @@ public sealed class LayoutEngine
     {
         Word? prev = _pending;
         _pending = null;
+        _nowRaw = null;
         if (prev == null) return EndWordCore(boundary);
         if (_history.Count == 0 || _history[^1] != prev) return EndWordCore(boundary);
         if (_keys.Count == 0)
@@ -206,9 +227,13 @@ public sealed class LayoutEngine
         int pi = _history.Count - 1;
         CharModel.State prevBefore = StateBefore(pi);
         string prevToken = TokenBefore(pi), prevScreen = prev.Screen;
+        // Now: ending the word below may drop the oldest word from the history, which moves every index by one.
+        string prevLeft = Speller != null ? TextBefore(pi) : "";
         var (shown, eats) = Keyboard.Render(_keys, _wordLayout);
         Layout active = boundary.Layout;
-        KeyAction action = EndWordCore(boundary);
+        _nowPrev = prev;
+        KeyAction action;
+        try { action = EndWordCore(boundary); } finally { _nowPrev = null; }
         if (shown == null || eats || action.SendKeyFirst || prev.Layout != Layout.Greek || prev.Screen != prevScreen) return action;
         if (action.Swallow && action.Backspaces != shown.Length) return action;   // it retyped words before it too
 
@@ -234,7 +259,7 @@ public sealed class LayoutEngine
         string tail = boundary.Kind == KeyKind.Space ? " " : "";
         // A next word typed without accents would pull the model towards none here: judge the word without it then.
         string after = Spelling.LacksAccent(curWord) ? prev.Sep : prev.Sep + curWord + tail;
-        string? fixedPrev = Spell(prevBefore, prevScreen, after, prevToken);
+        string? fixedPrev = Spell(prevBefore, prevScreen, after, prevToken, prevLeft, prev.Sep + (_nowRaw ?? curWord));
         string? read = fixedPrev ?? _spellGuess;
         if (read == null) return action;
 
@@ -268,7 +293,7 @@ public sealed class LayoutEngine
         if (p == null || _history.Count == 0 || _history[^1] != p || _keys.Count > 0) return KeyAction.PassThrough;
         int pi = _history.Count - 1;
         CharModel.State before = StateBefore(pi);
-        string? fixedWord = Spell(before, p.Screen, "", TokenBefore(pi));
+        string? fixedWord = Spell(before, p.Screen, "", TokenBefore(pi), TextBefore(pi), "");
         if (fixedWord == null)
         {
             if (_spellGuess != null) { p.After = before.Clone(); _model.Read(p.After, _spellGuess); }
@@ -345,7 +370,8 @@ public sealed class LayoutEngine
         string tail = sep == " " ? " " : "";
 
         CharModel.State context = ContextState();
-        Word word = new Word { Keys = keys, TypedIn = typedIn, Layout = typedIn, Screen = screen, After = context };
+        Word word = new Word { Keys = keys, TypedIn = typedIn, Layout = typedIn, Screen = screen, After = context,
+            NoSpell = keepAsTyped || _kept.Contains(screen) || _kept.Contains(screen.Trim(Punctuation)) };
         Layout target = Keyboard.Other(typedIn);
         string? alt = keepAsTyped || _kept.Contains(screen) ? null : Retype(keys, target, sep);
 
@@ -357,6 +383,12 @@ public sealed class LayoutEngine
         }
 
         double a = _model.LogProb(context, screen + tail), b = _model.LogProb(context, alt + tail);
+        // A misspelled Greek word can read worse than its keys on the English keyboard ("δαιν" and "dain"): with the
+        // spellcheck model, read it as the model would spell it before deciding it was English.
+        if (b - a >= Settings.Margin && Speller != null && Settings.Spelling && typedIn == Layout.Greek
+            && SpellerSpelling(screen) is string respelled
+            && _model.LogProb(context, respelled + tail) - b > Settings.RespelledMargin)
+            a = b;   // the respelled Greek reads clearly better than the English: keep it Greek
         word.Lead = b - a;
         if (b - a < Settings.Margin)
         {
@@ -415,15 +447,22 @@ public sealed class LayoutEngine
 
     private KeyAction Keep(Word word, CharModel.State context, string sep, bool portable, bool lineEnds, string tail, Layout typedIn)
     {
-        if (typedIn == Layout.Greek && Settings.Spelling && Settings.SpellLater && !lineEnds && sep.Length > 0)
+        _spellGuess = null;   // set again below by a spelling check, if one runs
+        if (typedIn == Layout.Greek && Settings.Spelling && Settings.SpellLater && !lineEnds && sep.Length > 0 && !word.NoSpell)
         {
+            // With the spellcheck model, a missing accent is added now; the rest waits for the next word.
+            string? now = null;
+            string read = word.Screen;
+            if (Speller != null && Settings.SpellAccentsNow) { now = AccentNow(word.Screen); read = now ?? _spellGuess ?? word.Screen; }
             word.After = context.Clone();
-            _model.Read(word.After, word.Screen);
+            _model.Read(word.After, read);
+            string old = word.Screen;
+            if (now != null) word.Screen = now;
             AddToHistory(word, sep, portable, lineEnds);
             _pending = word;   // judged when the next word ends, or at Flush
-            return KeyAction.PassThrough;
+            return now == null ? KeyAction.PassThrough : new KeyAction(true, old.Length, now + sep);
         }
-        if (typedIn == Layout.Greek && Spell(context, word.Screen, tail) is string better)
+        if (typedIn == Layout.Greek && !word.NoSpell && Spell(context, word.Screen, tail) is string better)
         {
             string old = word.Screen;
             word.Screen = better;
@@ -509,14 +548,68 @@ public sealed class LayoutEngine
         return t.Length > 0 && t[^1] is '.' or '!' or '?';
     }
 
-    /// <summary>A better spelling of a Greek word (punctuation stuck to it kept), or null.</summary>
-    private string? Spell(CharModel.State context, string text, string tail, string? prevToken = null)
+    /// <summary>
+    /// With the spellcheck model, when a word ends: the word with a missing accent added (a word of two syllables or
+    /// more, nothing else changed), or null. Uses only the text before the word.
+    /// </summary>
+    private string? AccentNow(string text)
+    {
+        _spellGuess = null;
+        int start = 0, end = text.Length;
+        while (start < end && !char.IsLetter(text[start])) start++;
+        while (end > start && !char.IsLetter(text[end - 1])) end--;
+        string core = text[start..end];
+        if (!SpellRules.Touchable(core) || SpellRules.Strip(core) != core || SpellRules.Syllables(core) < 2) return null;
+        if (!SpellRules.Allowed(text, start, end, core)) return null;   // an abbreviation ("επιμ.")
+        // The same text the word before it is judged on in a moment (see EndWord), so the model runs once.
+        string left;
+        if (_nowPrev != null && _history.Count > 0 && _history[^1] == _nowPrev)
+            left = Cut(TextBefore(_history.Count - 1)) + _nowPrev.Screen + _nowPrev.Sep;
+        else left = Cut(TextBefore(_history.Count));
+        _nowRaw = core;
+        var (fix, guess) = Speller!.Judge(left + core, left.Length, left.Length + core.Length, Settings.SpellSure, Settings.SpellNameSure);
+        if (guess != core) _spellGuess = text[..start] + guess + text[end..];
+        return SpellRules.AddsAccentOnly(core, fix) ? text[..start] + fix + text[end..] : null;
+    }
+
+    /// <summary>The spellcheck model's spelling of a Greek word (punctuation kept), whatever its certainty; null
+    /// when it would not change it.</summary>
+    private string? SpellerSpelling(string text)
+    {
+        int start = 0, end = text.Length;
+        while (start < end && !char.IsLetter(text[start])) start++;
+        while (end > start && !char.IsLetter(text[end - 1])) end--;
+        string core = text[start..end];
+        if (!SpellRules.Touchable(core)) return null;
+        string left = Cut(TextBefore(_history.Count));
+        var (_, guess) = Speller!.Judge(left + core, left.Length, left.Length + core.Length, Settings.SpellSure, Settings.SpellNameSure);
+        return guess == core ? null : text[..start] + guess + text[end..];
+    }
+
+    private string Cut(string left) => left.Length > Settings.SpellContextChars ? left[^Settings.SpellContextChars..] : left;
+
+    /// <summary>The text on screen before history[index] (only its end: the spellcheck model reads a few words).</summary>
+    private string TextBefore(int index)
+    {
+        var sb = new StringBuilder();
+        for (int i = index - 1; i >= 0 && sb.Length < 2 * Settings.SpellContextChars; i--)
+            sb.Insert(0, _history[i].Screen + _history[i].Sep);
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// A better spelling of a Greek word (punctuation stuck to it kept), or null. With the spellcheck model it reads
+    /// <paramref name="left"/> (text before the word) and <paramref name="right"/> (what follows it, up to the end of
+    /// the next word); otherwise it scores candidates after <paramref name="context"/> followed by <paramref name="tail"/>.
+    /// </summary>
+    private string? Spell(CharModel.State context, string text, string tail, string? prevToken = null, string? left = null, string? right = null)
     {
         _spellGuess = null;
         if (!Settings.Spelling) return null;
         int start = 0, end = text.Length;
         while (start < end && !char.IsLetter(text[start])) start++;
         while (end > start && !char.IsLetter(text[end - 1])) end--;
+        if (Speller != null) return SpellWithModel(text, start, end, left ?? TextBefore(_history.Count), right ?? tail);
         string core = text[start..end];
         List<string> cands = Spelling.Candidates(core);
         if (cands.Count < 2) return null;
@@ -535,6 +628,20 @@ public sealed class LayoutEngine
             if (top > 0 && scores[top] - scores[0] > Settings.SpellContextMargin) _spellGuess = text[..start] + cands[top] + text[end..];
         }
         return best == core ? null : text[..start] + best + text[end..];
+    }
+
+    private string? SpellWithModel(string text, int start, int end, string left, string right)
+    {
+        string core = text[start..end];
+        if (!SpellRules.Touchable(core)) return null;
+        left = Cut(left);
+        int last = right.Length;
+        while (last > 0 && !char.IsLetter(right[last - 1])) last--;
+        string window = left + text + right[..last];
+        int at = left.Length + start;
+        var (fix, guess) = Speller!.Judge(window, at, at + core.Length, Settings.SpellSure, Settings.SpellNameSure);
+        if (guess != core) _spellGuess = text[..start] + guess + text[end..];
+        return fix == core ? null : text[..start] + fix + text[end..];
     }
 
     /// <summary>

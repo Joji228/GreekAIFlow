@@ -98,6 +98,33 @@ public class InputPipelineTests
         Assert.Equal(Layout.Greek, screen.Layout);
     }
 
+    private static string? RepoFile(string name)
+    {
+        for (DirectoryInfo? d = new(AppContext.BaseDirectory); d != null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "models", name))) return Path.Combine(d.FullName, "models", name);
+        return null;
+    }
+
+    /// <summary>
+    /// With the spellcheck model, deep into a long sentence (past the words the engine keeps): accents are added and
+    /// τις is fixed to της from the word after it. Before the fix, once the oldest word was dropped, the model was
+    /// shown the word it judged twice ("τις τις οικογένειας") and left it.
+    /// </summary>
+    [Fact]
+    public void SpellcheckModelKeepsWorkingInLongSentences()
+    {
+        if (RepoFile("epsilon-1.1.gafm") is not string kb || RepoFile("epsilon-1-spellcheck.gafm") is not string sp) return;
+        var engine = new LayoutEngine(CharModel.Load(kb)) { Speller = SpellModel.Load(sp) };
+        engine.Settings = engine.Settings with { Spelling = true };
+        var p = new InputPipeline(engine);
+        var screen = new Screen(p, Layout.Greek);
+        // η μαρια ηταν η νεοτερη απο τα τεσσερα παιδια τις οικογενειας και μενει στην αθηνα (τις: the 10th word)
+        screen.Type("h maria htan h neoterh apo ta tessera paidia tiw oikogeneiaw kai menei sthn auhna ");
+        var send = new List<Output>();
+        p.Flush(send);
+        Assert.Contains("παιδιά της οικογένειας και", screen.Text);
+    }
+
     /// <summary>A window that applies keys as Windows would, plus whatever the pipeline sends.</summary>
     private sealed class Screen(InputPipeline pipeline, Layout layout)
     {

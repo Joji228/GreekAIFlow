@@ -15,8 +15,8 @@ internal sealed class Settings
     public bool Welcomed;
     /// <summary>How sure the model must be before retyping a word: 0 careful, 1 balanced (tested default), 2 eager.</summary>
     public int Sureness = 1;
-    /// <summary>With spelling on: only accents, never letters.</summary>
-    public bool AccentsOnly;
+    /// <summary>With spelling on: use the spellcheck model when it is downloaded.</summary>
+    public bool Spellcheck = true;
     /// <summary>Undoing a fix adds the word to the words left alone (off: only that one word stays as typed).</summary>
     public bool RememberUndone;
     public long FixesTotal;
@@ -62,7 +62,7 @@ internal sealed class Settings
                     }
                     case "welcomed": s.Welcomed = flag; break;
                     case "sureness": if (int.TryParse(value, out int sure)) s.Sureness = Math.Clamp(sure, 0, 2); break;
-                    case "accents_only": s.AccentsOnly = flag; break;
+                    case "spellcheck_model": s.Spellcheck = flag; break;
                     case "remember_undone": s.RememberUndone = flag; break;
                     case "language": s.Language = value is "el" or "en" ? value : ""; break;
                     case "fixes_total": if (long.TryParse(value, out long fixes)) s.FixesTotal = Math.Max(0, fixes); break;
@@ -86,7 +86,7 @@ internal sealed class Settings
             static string B(bool b) => b ? "1" : "0";
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
-                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\nmodel={Model}\n" +
+                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\nspellcheck_model={B(Spellcheck)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\nmodel={Model}\n" +
                 $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }

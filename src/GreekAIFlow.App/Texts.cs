@@ -127,28 +127,20 @@ internal static class Texts
     public static string SpellingDesc => T("Each Greek word is checked once the next one is typed, or after a short pause.",
         "Κάθε ελληνική λέξη ελέγχεται μόλις γραφτεί η επόμενη ή μετά από μια μικρή παύση.");
     public static string SpellingShort => T("Missing accents and common misspellings in Greek.", "Τόνοι που λείπουν και συχνά ορθογραφικά λάθη.");
-    public static string SpellWhat => T("What to fix", "Τι διορθώνει");
-    public static string[] SpellModes => Greek ? ["Μόνο τόνους", "Τόνους και ορθογραφία"] : ["Accents only", "Accents and spelling"];
-    public static string[] SpellModeDesc => Greek
-        ?
-        [
-            "Βάζει τόνους που λείπουν και διορθώνει τόνους σε λάθος συλλαβή· τα γράμματα δεν αλλάζουν. Το πιο προσεκτικό: στις δοκιμές άφησε όπως ήταν το 98,7% των σωστών προτάσεων.",
-            "Επίσης γράμματα που ακούγονται ίδια: ι, η, υ, ει, οι · ο και ω · ε και αι. Στις δοκιμές διόρθωσε το 74% των προτάσεων με λάθη, και 8 στις 10 λέξεις γραμμένες χωρίς κανέναν τόνο.",
-        ]
-        :
-        [
-            "Adds missing accents and moves misplaced ones; letters never change. The most careful: in tests it left 98.7% of correct sentences as they were.",
-            "Also letters that sound the same: ι, η, υ, ει, οι · ο and ω · ε and αι. In tests it fixed 74% of misspelled sentences, and 8 in 10 words typed with no accents at all.",
-        ];
+    public static string SpellerLabel => T("Spellcheck model", "Μοντέλο ορθογραφίας");
+    public static string SpellerDesc => T(
+        "A second AI model, trained only on Greek spelling. Accents are added as soon as a word ends. In tests it fixed 94% of words typed with no accents (81% without it).",
+        "Ένα δεύτερο μοντέλο AI, μόνο για την ελληνική ορθογραφία. Οι τόνοι μπαίνουν μόλις τελειώσει η λέξη. Στις δοκιμές διόρθωσε το 94% των λέξεων χωρίς τόνους (81% χωρίς αυτό).");
+    public static string TagNew => T("New", "Νέο");
     public static string Examples => T("Examples", "Παραδείγματα");
     /// <summary>Checked with the engine: each is fixed in a short sentence.</summary>
-    public static (string Typed, string Fixed, string Kind, bool LettersOnly)[] SpellExamples =>
+    public static (string Typed, string Fixed, string Kind)[] SpellExamples =>
     [
-        ("ειναι", "είναι", T("accent", "τόνος"), false),
-        ("ομορφη", "όμορφη", T("accent", "τόνος"), false),
-        ("πεδιά", "παιδιά", "ε → αι", true),
-        ("σπήτι", "σπίτι", "η → ι", true),
-        ("ευχαριστο", "ευχαριστώ", T("ο → ω, accent", "ο → ω, τόνος"), true),
+        ("ειναι", "είναι", T("accent", "τόνος")),
+        ("ομορφη", "όμορφη", T("accent", "τόνος")),
+        ("πεδιά", "παιδιά", "ε → αι"),
+        ("σπήτι", "σπίτι", "η → ι"),
+        ("ευχαριστο", "ευχαριστώ", T("ο → ω, accent", "ο → ω, τόνος")),
     ];
     public static string SpellNote => T(
         "A word starting with a capital in mid-sentence is taken for a name, so it needs more evidence before it changes.",

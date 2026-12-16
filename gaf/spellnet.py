@@ -217,7 +217,7 @@ def label_probs(model, vocab, texts):
     p = torch.softmax(model(batch, lengths).float(), -1).numpy()
     return [p[k, :len(t)] for k, t in enumerate(texts)]
 
-TONOS = {c for c in ACCENTED if c not in "ϊϋΪΫ"}
+MARKED = {c for c in ACCENTED if c not in "ϊϋΪΫ"}   # letters with a tonos
 SENTENCE_END = set(".!?;·\n")
 
 def fix_span(text, probs, start, end, sure=0.5, name_sure=0.98):
@@ -243,7 +243,7 @@ def fix_span(text, probs, start, end, sure=0.5, name_sure=0.98):
         return word
     if word.lower() in NO_ACCENT_NEEDED and strip(fixed) == word:
         return word
-    if sum(c in TONOS for c in fixed) > 1:
+    if sum(c in MARKED for c in fixed) > 1:
         return word
     return fixed
 

@@ -225,11 +225,8 @@ internal static partial class Ui
         float y = Header(c, Texts.SpellTitle, Texts.SpellSub);
         y = Rows(c, y, [("s:on", Texts.Spelling, Texts.SpellingDesc, S.Spelling, () => App.Change(s => s.Spelling = !s.Spelling))]) + 18;
 
-        y = Label(c, Texts.SpellWhat, X0, y);
-        Segmented(c, "spellmode", X0, y, CW, Texts.SpellModes, S.AccentsOnly ? 0 : 1,
-            k => App.Change(s => { s.AccentsOnly = k == 0; s.Spelling = true; }));
-        y += 38 + 10;
-        y += c.Text(S.AccentsOnly ? Texts.SpellModeDesc[0] : Texts.SpellModeDesc[1], X0 + 2, y, CW, Font.Small, Pal.Text2) + 16;
+        y = Label(c, Texts.SpellerLabel, X0, y);
+        y = SpellerCard(c, y) + 18;
 
         y = Label(c, Texts.Examples, X0, y);
         var ex = Texts.SpellExamples;
@@ -237,9 +234,9 @@ internal static partial class Ui
         var card = new RectF(X0, y, CW, ex.Length * rowH + 10);
         Card(c, card);
         float ry = y + 5;
-        foreach (var (typed, fixedText, kind, lettersOnly) in ex)
+        foreach (var (typed, fixedText, kind) in ex)
         {
-            bool active = S.Spelling && (!lettersOnly || !S.AccentsOnly);
+            bool active = S.Spelling;
             c.Line(typed, new RectF(X0 + 20, ry, 150, rowH), Font.Body, Pal.Stone);
             c.Line("→", new RectF(X0 + 176, ry, 30, rowH), Font.Body, active ? Pal.Clay : Pal.Stone);
             c.Line(fixedText, new RectF(X0 + 210, ry, 180, rowH), Font.BodyBold, active ? Pal.Cream : Pal.Stone);
@@ -248,6 +245,58 @@ internal static partial class Ui
         }
         y = card.Bottom + 14;
         Tip(c, y, Texts.SpellNote);
+    }
+
+    /// <summary>
+    /// The spellcheck model: download it, then a switch to use it (and a button to delete it). The whole row flips
+    /// the switch, as in the other cards.
+    /// </summary>
+    private static float SpellerCard(Canvas c, float y)
+    {
+        var info = Models.Speller;
+        bool installed = Models.Installed(info);
+        int? progress = Models.Progress(info);
+        string download = Models.DownloadFailed(info) ? Texts.TryAgain : Texts.DownloadSize(info.Bytes);
+        float deleteW = c.Measure(Texts.Delete, Font.SmallBold).W + 30;
+        float rightW = installed ? 60 + 14 + deleteW : progress != null ? 160 : ButtonWidth(c, download) - 6 + 18;
+        float tw = CW - 18 - rightW - 16;
+        string desc = App.SpellerError is { } error ? Texts.ModelFailed(error)
+            : installed && App.SpellerLoading ? Texts.Loading
+            : Texts.SpellerDesc;
+        float titleH = c.Measure(info.Name, Font.BodyBold, tw).H, descH = c.Measure(desc, Font.Small, tw).H;
+        float h = MathF.Max(64, 16 + titleH + 6 + descH + 16);
+        var row = new RectF(X0, y, CW, h);
+        Card(c, row);
+        const string id = "s:speller";
+        bool on = installed && S.Spellcheck;
+        if (installed)
+        {
+            float hover = HoverOf(id);
+            if (hover > 0) c.Fill(row.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
+            Toggle(c, id, X0 + CW - 60, y + h / 2 - 12, on, hover);
+            Hotspot(id, row, () => App.Change(s => { s.Spellcheck = !s.Spellcheck; if (s.Spellcheck) s.Spelling = true; }));
+            FocusRing(c, id, row.Inflate(-2), 9);
+            QuietButton(c, id + ":delete", X0 + CW - 60 - 14, y + h / 2 - 16, Texts.Delete, () => Models.Delete(info));
+        }
+        else if (progress is int p)
+        {
+            float right = X0 + CW - 18;
+            var track = new RectF(right - 150, y + h / 2 - 2, 110, 4);
+            c.Fill(track, Pal.OffTrack, 2);
+            c.Fill(new RectF(track.X, track.Y, track.W * p / 100f, 4), Pal.Clay, 2);
+            c.Text($"{p}%", right - 34, y + h / 2 - 9, 34, Font.SmallBold, Pal.Cream, Align.Far);
+        }
+        else
+        {
+            float dw = ButtonWidth(c, download) - 6;
+            Button(c, id + ":get", new RectF(X0 + CW - 18 - dw, y + h / 2 - 16, dw, 32), download, true, () => Models.Download(info));
+        }
+        float ty = y + (h - titleH - 6 - descH) / 2;
+        float nw = c.Measure(info.Name, Font.BodyBold).W;
+        c.Line(info.Name, new RectF(X0 + 18, ty, MathF.Min(nw + 4, tw), titleH), Font.BodyBold, on ? Pal.ClayHi : Pal.Cream);
+        if (nw + 4 + 80 < tw) Tag(c, Texts.TagNew, X0 + 18 + nw + 12, ty + titleH / 2 - 9, Pal.ClayHi);
+        c.Text(desc, X0 + 18, ty + titleH + 6, tw, Font.Small, App.SpellerError != null ? Pal.Ochre : Pal.Stone);
+        return row.Bottom;
     }
 
     // ------------------------------------------------------------------ δʹ exceptions

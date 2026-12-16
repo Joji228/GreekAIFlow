@@ -85,7 +85,7 @@ for n in STYLE:
     if n not in runs: continue
     r = runs[n]; last = max(r["rows"])
     lines.append(f"{STYLE[n][1].split(' (')[0]}:  {last/r['total']:.0%} done  (step {last:,} of {r['total']:,})  ·  {eta(r)}")
-fig.suptitle((f"Epsilon 1.1: three small students learning from Epsilon 1 Big · {now}, Greek time" if STUDENTS else f"Choosing Epsilon 1 Big: two big candidates training on Kaggle · {now}, Greek time"), x=0.01, ha="left", fontsize=15, fontweight="bold", y=0.995)
+fig.suptitle((f"Epsilon 1.1: three small students learning from Epsilon 1 Big · {now}, Greek time" if STUDENTS else (f"Epsilon 1 Big: final results of the two big candidates (both finished) · {now}, Greek time" if all(eta(r) == "finished" for r in runs.values()) else f"Choosing Epsilon 1 Big: two big candidates training on Kaggle · {now}, Greek time")), x=0.01, ha="left", fontsize=15, fontweight="bold", y=0.995)
 fig.text(0.01, 0.935, "\n".join(lines), fontsize=12, color=TEXT, va="top", linespacing=1.6)
 fig.tight_layout(rect=(0, 0, 1, 0.86), w_pad=3)
 fig.savefig(out, dpi=150, facecolor=SURF)

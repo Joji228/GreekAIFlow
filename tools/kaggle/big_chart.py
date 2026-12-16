@@ -21,8 +21,8 @@ plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 11, "axes.edgeco
                      "xtick.color": TEXT2, "ytick.color": TEXT2, "text.color": TEXT})
 fig, axes = plt.subplots(1, 3, figsize=(16, 6.2), facecolor=SURF)
 panels = [("How well it predicts text", 1, "dev_bpc", "lower is better (bits per letter)", 1),
-          ("Wrong-keyboard words fixed right", 2, "layout", "higher is better", 100),
-          ("Greek accents picked right", 3, "accent", "higher is better", 100)]
+          ("Wrong-keyboard words fixed right", 2, "layout", "higher is better · average of the last 5 checks", 100),
+          ("Greek accents picked right", 3, "accent", "higher is better · average of the last 5 checks", 100)]
 hours_max = 0
 for ax, (title, col, key, note, scale) in zip(axes, panels):
     ax.set_facecolor(SURF)
@@ -34,6 +34,9 @@ for ax, (title, col, key, note, scale) in zip(axes, panels):
         rows = [runs[name]["rows"][k] for k in sorted(runs[name]["rows"])]
         xs = [r[0] for r in rows]; ys = [r[col] for r in rows]
         hours_max = max(hours_max, xs[-1])
+        if scale == 100:   # the word tests jump around: show the average of the last 5 checks, the raw values faint
+            ax.plot(xs, ys, color=color, lw=1, alpha=0.25)
+            ys = [sum(ys[max(0, i - 4):i + 1]) / len(ys[max(0, i - 4):i + 1]) for i in range(len(ys))]
         ax.plot(xs, ys, color=color, lw=2, label=label, solid_capstyle="round")
         ax.plot(xs[-1:], ys[-1:], "o", color=color, ms=8, mec=SURF, mew=2)
         ends.append((ys[-1], xs[-1], color, f"{ys[-1]:.3f}" if scale == 1 else f"{ys[-1]:.1f}%"))

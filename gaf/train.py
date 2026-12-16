@@ -89,6 +89,9 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--eval_every", type=int, default=250)
     ap.add_argument("--warmup", type=int, default=0, help="steps to ramp the learning rate up (0: min(300, steps/20))")
+    ap.add_argument("--teacher", default="", help="distillation: also learn this model's next-character guesses (a model.pt)")
+    ap.add_argument("--kd", type=float, default=0.7, help="with --teacher: weight of the teacher's guesses (the rest is the real text)")
+    ap.add_argument("--kd_temp", type=float, default=1.0, help="with --teacher: softening of the teacher's guesses")
     ap.add_argument("--resume", action="store_true", help="continue runs/NAME from its last saved state")
     ap.add_argument("--init", default="", help="start from this checkpoint's weights (fine-tuning)")
     ap.add_argument("--data", default="", help="train on data/train_DATA.bin and score on data/dev_DATA.bin")
@@ -112,8 +115,8 @@ def main():
     resume = None
     if args.resume:
         saved = json.load(open(run / "config.json"))
-        for k in ("hidden", "layers", "chars", "batch", "seq", "lr", "eval_every", "init", "data", "warmup"):
-            setattr(args, k, saved.get(k, 0 if k == "warmup" else ""))
+        for k in ("hidden", "layers", "chars", "batch", "seq", "lr", "eval_every", "init", "data", "warmup", "teacher", "kd", "kd_temp"):
+            setattr(args, k, saved.get(k, {"warmup": 0, "kd": 0.7, "kd_temp": 1.0}.get(k, "")))
         state_path = run / "state.pt" if (run / "state.pt").exists() else run / "model.pt"
         resume = torch.load(state_path, map_location="cpu", weights_only=False)
         print(f"resuming from step {resume['step']} ({state_path.name})", flush=True)
@@ -130,6 +133,17 @@ def main():
         model.load_state_dict(init["model"])
         print(f"starting from {args.init} (dev {init.get('dev_bpc', float('nan')):.3f} bpc on its own data)", flush=True)
     model.to(device)
+    teacher = None
+    if args.teacher:   # distillation: the student learns the teacher's whole guess for each next character
+        t = torch.load(args.teacher, map_location="cpu", weights_only=False)
+        assert t["vocab"] == vocab.chars, "the teacher's vocabulary differs from gaf/vocab.json"
+        teacher = CharLM(**t["config"])
+        teacher.load_state_dict(t["model"])
+        teacher.to(device).eval()
+        for p in teacher.parameters():
+            p.requires_grad_(False)
+        print(f"teacher {args.teacher}: {sum(p.numel() for p in teacher.parameters())/1e6:.2f}M parameters, "
+              f"dev {t.get('dev_bpc', float('nan')):.3f} bpc; kd {args.kd}, temperature {args.kd_temp}", flush=True)
     scaler = torch.amp.GradScaler("cuda", enabled=gpu)
     params = sum(p.numel() for p in model.parameters())
     steps = int(args.chars * 1e6 / (args.batch * args.seq))
@@ -187,7 +201,18 @@ def main():
         y = torch.from_numpy(np.stack([train[i + 1:i + args.seq + 1] for i in idx]).astype(np.int64)).to(device, non_blocking=True)
         with torch.autocast(device.type, dtype=torch.float16, enabled=gpu):
             logits, _ = model(x)
-        loss = F.cross_entropy(logits.float().reshape(-1, logits.size(-1)), y.reshape(-1))
+            if teacher is not None:
+                with torch.no_grad():
+                    t_logits, _ = teacher(x)
+        flat = logits.float().reshape(-1, logits.size(-1))
+        text_loss = F.cross_entropy(flat, y.reshape(-1))
+        if teacher is None:
+            loss = text_loss
+        else:
+            T = args.kd_temp
+            soft = F.softmax(t_logits.float().reshape(-1, flat.size(-1)) / T, -1)
+            kd_loss = -(soft * F.log_softmax(flat / T, -1)).sum(-1).mean() * T * T
+            loss = (1 - args.kd) * text_loss + args.kd * kd_loss
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
         scaler.unscale_(opt)
@@ -195,7 +220,7 @@ def main():
         scaler.step(opt)
         scaler.update()
         sched.step()
-        running += loss.item()
+        running += text_loss.item()   # logged train bpc is always on the real text
         if step % 25 == 0:
             dt = time.time() - t0
             log.writerow([step, step * args.batch * args.seq, f"{running / 25 / LN2:.4f}", f"{sched.get_last_lr()[0]:.2e}",

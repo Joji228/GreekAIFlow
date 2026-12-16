@@ -16,8 +16,6 @@
 Greek AI Flow fixes words typed on the wrong keyboard language, in Greek, English or both mixed, and, if you want, fixes Greek accents and spelling, as you type.
 Instead of dictionaries it uses **Epsilon 1**, a tiny language model (1.9M parameters) made for it. It runs on your own CPU. Nothing you type leaves your PC; the only time the app goes online is to check GitHub for a new version.
 
-It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dictionary-based engine, and is measured against it on the same test sentences. GreekReFlow is based on [GreekFlow](https://github.com/Tsasa2002/GreekFlow), the original app by Efstathios Tsasakos.
-
 > **Status: engine and model work; the Windows app is a preview (see the latest release above).**
 > On the same test sentences it beats GreekReFlow on wrong-keyboard fixes and mixed Greek/English, and is level on leaving correct text alone.
 > The [Windows tray app](#windows-app-preview) is an early preview: one 9 MB exe; keyboard fixes and spelling work.
@@ -48,7 +46,7 @@ Greek AI Flow is free and open source: GPL-3.0 for the code, CC BY-SA 4.0 for th
 
 ## What it does
 
-It does GreekReFlow's typing fixes with an AI model in place of the dictionaries, and adds Greek spelling and accent fixes.
+Two kinds of fixes, both as you type, both decided by the model.
 
 ### 1. Wrong keyboard language, fixed as you type
 
@@ -311,5 +309,5 @@ The look comes from Greek **red-figure pottery**: figures left in the colour of 
 
 ## Credits
 
-- [GreekReFlow](https://github.com/Joji228/GreekReFlow), and [GreekFlow](https://github.com/Tsasa2002/GreekFlow) by Efstathios Tsasakos on which it is based: the baseline and the inspiration.
+- The idea comes from [GreekFlow](https://github.com/Tsasa2002/GreekFlow) by Efstathios Tsasakos. Thank you.
 - Text from [Wikipedia](https://dumps.wikimedia.org/) (CC BY-SA) and from [OpenSubtitles](https://www.opensubtitles.org/) through [OPUS](https://opus.nlpl.eu/) (P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*).

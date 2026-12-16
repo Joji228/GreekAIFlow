@@ -170,6 +170,8 @@ The model never generates text freely. It only compares a few readings of what y
 
 ## The models: Epsilon
 
+<img src="docs/images/epsilon.png" width="72" align="right" alt="The Epsilon mark">
+
 **Epsilon** is the line of models made for Greek AI Flow: small enough to run on any CPU as you type.
 
 | Model | In the app | Size | Mixed text | Spelling fixed | Keyboard fix, per word |

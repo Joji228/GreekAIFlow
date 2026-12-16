@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Epsilon</title>
+  <rect width="512" height="512" rx="112.64" fill="#1F1A17"/>
+  <path d="M 336.51 345.42 A 120.32 120.32 0 1 1 336.51 166.58" fill="none" stroke="#E2703A" stroke-width="53.76" stroke-linecap="round"/>
+  <line x1="161.28" y1="256.0" x2="299.52" y2="256.0" stroke="#E2703A" stroke-width="53.76" stroke-linecap="round"/>
+  <circle cx="396.8" cy="256.0" r="31.74" fill="#F4E9DA"/>
+</svg>

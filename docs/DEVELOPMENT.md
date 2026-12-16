@@ -32,6 +32,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - the line counts of the result files
 
 **State (2026-12-15, 22:30 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 4, a restart with lower learning rates; see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed (ask before pushing; likely v0.6.0): the Exceptions page redesign with an app picker, the "Remember words you undo" switch (off by default), a single tray click now does nothing, and a real updater (below).
+- **State (2026-12-16, 18:00 Greek time):** **Epsilon 1 Spellcheck is training on Kaggle** (section 5c), two sizes, until about 21:10 Greek time. Then download the output (`kernels output $KAGGLE_USER/epsilon-1-spellcheck -p OUT`), evaluate it against v0.6.2 spelling mode and send the owner charts. App integration comes only after that.
 - **State (2026-12-16, evening):** **v0.6.2 released** (run 49825679641; the release text is the standard one: this session may not edit releases, so the owner can paste `docs/release/WHATS-NEW-0.6.2.md` into it). v0.6.2 = engine rule fixes (whole-sentence keyboard re-check, accents no longer stop after an unaccented word) and a layout audit (pages scroll; Home tiles, Models rows and About fit long Greek text). Same Epsilon 1.1 model, no retraining. See "Engine fixes for v0.6.2" in section 6. The model download links in `Models.cs` stay on the v0.6.1 release, which keeps the four `.gafm` files.
 - **State (2026-12-16, afternoon):** Epsilon 1.1 = the 512×2 student, built into the app from v0.6.1. The app has a **Models page** (step 5, "Models"). v0.6.0 had a version bug (it called itself 0.5.0 and kept offering 0.6.0); fixed in 0.6.1 by reading the version from the project file. **v0.6.1 released on 16 Dec** (Epsilon 1.1 built in, Models page; the release also carries the four `.gafm` files, which the in-app downloads use, so keep that release).
 - **Windows app:** v0.6.0 was released on 16 Dec 2026: updater, new Exceptions page, undo memory switch, no single-click pause, 60 ms spelling limit. Release it by running the workflow with the `release` input (tag pushes are refused from the cloud session). Before it, v0.5.0 (15 Dec): uninstall, versioned package and badge, Greek/English switch, custom pause shortcut, Epsilon 1 name (step 5 below). Before it: v0.4.0, the settings and welcome window. Push and release only when the owner says so. Earlier: a native 9.4 MB exe (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds and self-tests it (`.github/workflows/windows.yml`) and publishes releases on `v*` tags. The owner tests it on Windows 10 next. Greeklish was dropped on 16 Dec (owner's choice); the app does keyboard fixes and spelling.
@@ -450,6 +451,46 @@ One core, AOT build as in the app (no AVX2), 500-sentence sets (`eval/` in the s
 - Even on one slow core with the limit, Epsilon 1.1 fixes more spelling than Epsilon 1. On a faster laptop core fewer checks are skipped. Raising `SpellBudgetMs` (now 60) would recover some, at the cost of short pauses; not changed without the owner.
 - On that slow core Small fixes the most spelling with the limit (74.2%), because it is fast enough to skip almost nothing; on a faster core Epsilon 1.1 should catch up. Chart: `docs/charts/speed_one_core.png` (local, from `speed_chart.py` in the scratchpad).
 - Small is the fallback for very slow PCs: as fast as Epsilon 1, better at mixed text and spelling, but leaves less correct Greek alone (97.2% spell_ok on 500).
+
+### 5c. Epsilon 1 Spellcheck (from 2026-12-16)
+
+A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard model. Today's spelling mode guesses candidate spellings by rule and asks Epsilon 1.1 which one reads best. The spellcheck model reads the typed sentence and says, for each letter, what it should be.
+
+**Design** (`gaf/spellnet.py`)
+- A character model that reads the sentence in both directions (bidirectional GRU), so it sees the words after the one it fixes. In the app it would judge a word once the next word is typed, as spelling mode does now.
+- For each typed letter it picks one of 46 labels: keep it, delete it, or replace it with a vowel (plain or accented, ϊ ϋ ΐ ΰ) or with ει/οι/αι (also accented and capitalised). Only vowels change, so it fixes accents and the sound-alike vowels (ι η υ ει οι, ο ω, ε αι) and cannot invent other letters.
+- `apply(typed, labels)` rebuilds the text; `fix_sentence` and `gaf/spelleval.py` run it word by word as the app would.
+
+**Training data.** The same text as Epsilon 1 Big (`train_big.bin`), but only well-written lines: at least 4 Greek words, at least 70% Greek, and no word that lacks its accent. Each line is spoiled on the fly in one of four ways, and the model learns to undo it:
+
+| Way | Share | What happens to each Greek word |
+|---|---|---|
+| none | 35% | all accents removed (the usual way people type); 4% get a sound-alike swap |
+| some | 20% | accents removed from 20–80% of words; a few swaps and moved accents |
+| clean | 20% | left as it is: the model must learn to leave good text alone |
+| slips | 25% | accents typed, with a few mistakes: 6% removed, 10% swapped, 4% moved |
+
+- 40% of lines are cut after a random word, because in the app the model sees only one word ahead.
+- Checks before the GPU run: spoiling is exactly reversible on 66,501 real lines; the loader gives 176k letters/s with 2 workers; an 8-minute CPU test of a tiny 128×2 model learned (39% of spoiled letters fixed after 545 steps); a full dry run of the notebook passed.
+
+**Kaggle run** (`tools/kaggle/epsilon_spell.py` launches `tools/kaggle/spell_train.py`; notebook `epsilon-1-spellcheck` under `$KAGGLE_USER`, private, 2× T4)
+- Two sizes side by side, one per GPU, 215 minutes each: **384×2** (3.74M weights, learning rate 2e-3) and **512×2** (6.56M, 1.5e-3). Batch 256 lines of up to 192 letters, fp16, warmup 1,000 steps, then a cosine down to 10%. A checkpoint and a dev check every 15 minutes.
+- Build the notebook file by putting `spellnet.py` and `spell_train.py` into the launcher's `SOURCE`:
+  ```bash
+  python3 - <<'EOF'
+  from pathlib import Path
+  launcher = Path("tools/kaggle/epsilon_spell.py").read_text()
+  src = Path("gaf/spellnet.py").read_text() + "\n\n# ---------------- tools/kaggle/spell_train.py\n" + Path("tools/kaggle/spell_train.py").read_text()
+  Path("kspell").mkdir(exist_ok=True)
+  Path("kspell/run.py").write_text(launcher.replace("SOURCE = None", "SOURCE = r'''" + src + "'''"))
+  EOF
+  ```
+  Then add a `kernel-metadata.json` (code_file `run.py`, GPU, machine shape `NvidiaTeslaT4`, dataset `greek-ai-flow-training-text`, no internet) and run `kernels push -p kspell`.
+- Dry run anywhere: `SPELL_ROOT=/some/folder` with `input/` and `working/` inside it.
+- Started 16 Dec at 15:28 UTC (version 1). **Lesson:** the first 200 steps took 15 minutes, because the first random reads from Kaggle's input disk are slow; once the file sat in memory it ran 10 times faster (about 4 steps per second per GPU). The launcher now reads the whole file once before training.
+- Quota: about 3h40m of the 5h55m left that week.
+
+**Evaluation:** `python3 -m gaf.spelleval MODEL.pt [--sure 0.5] SETS... > OUT.jsonl`, then `gaf.score` as usual (and `$S/wordacc.py` for the no-accents set). Compare with Epsilon 1.1 spelling mode in v0.6.2: spell_fix 73.95%, spell_ok 98.65%, 80.9% of words given their accents on `dev_no_accents`.
 
 ## 6. Evaluation
 

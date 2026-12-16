@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Type in Greek or English. The keyboard catches up.</b><br>
-  <sub>Epsilon 1, a tiny AI model on your own PC · works offline · one 9 MB file · open source</sub>
+  <sub>Epsilon 1.1, a tiny AI model on your own PC · works offline · one 19 MB file · open source</sub>
 </p>
 
 <p align="center">
@@ -14,13 +14,13 @@
 </p>
 
 Greek AI Flow fixes words typed on the wrong keyboard language, in Greek, English or both mixed, and, if you want, fixes Greek accents and spelling, as you type.
-Instead of dictionaries it uses **Epsilon 1**, a tiny language model (1.9M parameters) made for it. It runs on your own CPU. Nothing you type leaves your PC; the only time the app goes online is to check GitHub for a new version.
+Instead of dictionaries it uses **Epsilon 1.1**, a tiny language model (3.3M parameters) made for it. It runs on your own CPU. Nothing you type leaves your PC; the only time the app goes online is to check GitHub for a new version.
 
 > **Status: engine and model work; the Windows app is a preview (see the latest release above).**
 > On the same test sentences it beats GreekReFlow on wrong-keyboard fixes and mixed Greek/English, and is level on leaving correct text alone.
-> The [Windows tray app](#windows-app-preview) is an early preview: one 9 MB exe; keyboard fixes and spelling work.
+> The [Windows tray app](#windows-app-preview) is an early preview: one 19 MB exe with Epsilon 1.1 built in; keyboard fixes and spelling work, and other models can be downloaded in the app.
 
-![Greek AI Flow vs GreekReFlow on the same 2,000-sentence test sets](docs/images/results.png)
+![Greek AI Flow (Epsilon 1.1) vs GreekReFlow on the same 2,000-sentence test sets](docs/images/results.png)
 
 ## About
 
@@ -37,7 +37,7 @@ Greek AI Flow is free and open source: GPL-3.0 for the code, CC BY-SA 4.0 for th
 - [Windows app (preview)](#windows-app-preview)
 - [Results](#results)
 - [How it works](#how-it-works)
-- [The model: Epsilon 1](#the-model-epsilon-1)
+- [The models: Epsilon](#the-models-epsilon)
 - [Build and run it yourself](#build-and-run-it-yourself)
 - [Repository layout](#repository-layout)
 - [Roadmap](#roadmap)
@@ -74,7 +74,7 @@ These rules are plain code, never left to the model.
 
 ## Windows app (preview)
 
-A small tray app that fixes text as you type, in any program. **One 9 MB file, nothing to install, no .NET needed:** the model is inside the exe. Windows 10 and 11, 64-bit.
+A small tray app that fixes text as you type, in any program. **One 19 MB file, nothing to install, no .NET needed:** the model is inside the exe. Windows 10 and 11, 64-bit.
 
 1. **[Download GreekAIFlow-win-x64.zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip)** (or pick a version from [Releases](https://github.com/Joji228/GreekAIFlow/releases)).
 2. Unzip it anywhere. In the folder **`GreekAIFlow-<version>`**, run **`GreekAIFlow-<version>.exe`** (a short `README.txt` sits next to it). If Windows says the publisher is unknown (the exe is not signed): **More info → Run anyway**.
@@ -82,21 +82,24 @@ A small tray app that fixes text as you type, in any program. **One 9 MB file, n
 
 <p align="center"><img src="docs/images/app.png" width="760" alt="The Greek AI Flow window: on/off, words fixed, speed, and a box to try it"></p>
 
+<p align="center"><img src="docs/images/models.png" width="760" alt="The Models page: the model in use, and the other models to download, use or delete"></p>
+
 | | |
 |---|---|
-| **Double-click the ρ** | The window: settings, the model, exceptions, a box to try it |
+| **Double-click the ρ** | The window: settings, models, exceptions, a box to try it |
 | **Ctrl+Alt+G**, or **Pause** in the menu | Pause and resume (the ρ turns stone grey). Pick other keys for the shortcut, or turn it off, in Typing. A single click on the ρ does nothing, so it never pauses by accident |
 | **Right-click the ρ** | The menu |
 | **How sure before fixing** | Careful, Balanced (the tested default) or Eager |
 | **Fix Greek spelling and accents** | Optional, off at first: accents only, or accents and spelling |
+| **Models** | Switch the model while the app runs, download the others (Large, Small, the older Epsilon 1) or delete them, or keep only the one in use |
 | **Exceptions** | Apps where it stays off, such as a game or a password manager (the ρ dims there), and words it never changes |
 | **Backspace twice** right after a fix | Puts back what you typed. Turn on *Remember words you undo* in Typing to have that word left alone from then on |
 
 - **Needs** the Greek and the US English keyboards in Windows (Settings › Time & language › Language).
 - **Greek or English:** the switch at the bottom of the window's side bar (and on the welcome) changes the window, menu and tips at once. Until you choose, it follows the Windows language.
-- **Settings,** the words left alone and the error log are in `%AppData%\GreekAIFlow`.
+- **Settings,** the words left alone and the error log are in `%AppData%\GreekAIFlow`. Downloaded models are in `%LocalAppData%\GreekAIFlow\models`; put your own `.gafm` there and it shows up in Models.
 - **Updates:** the app looks for a new version when it starts, when the PC wakes from sleep and every day at 10:00. When one is out, a note pops up by the clock and the menu and About show **Update to …**. One click downloads it from this repo's Releases, checks it against the release's SHA-256, puts the new exe next to the old one and restarts into it. Settings, exceptions and "Start with Windows" carry over, and the old exe is removed. The check only reads the latest release from GitHub; nothing about you or your typing is sent.
-- **Uninstall:** double-click the ρ → About → **Uninstall**. It deletes the `%AppData%\GreekAIFlow` folder and the start-with-Windows entry and closes the app; then delete the exe's folder. Run the exe again instead and it starts fresh from the welcome.
+- **Uninstall:** double-click the ρ → About → **Uninstall**. It deletes the `%AppData%\GreekAIFlow` folder, the downloaded models and the start-with-Windows entry and closes the app; then delete the exe's folder. Run the exe again instead and it starts fresh from the welcome.
 - **Not yet:** programs running as administrator are skipped unless the app runs as administrator too.
 
 ## Results
@@ -105,15 +108,15 @@ Both engines type the same sentences into a simulated text box, key by key, from
 
 A sentence counts as right only if every character matches; one wrong word makes the whole sentence wrong.
 
-| Test | Greek AI Flow | GreekReFlow |
-|---|---|---|
-| Greek typed on the English keyboard | **99.6%** | 98.7% |
-| English typed on the Greek keyboard | **99.2%** | 95.6% |
-| Greek and English in one sentence | **73.9%** | 55.2% |
-| Greek typed correctly: must stay as typed | **99.9%** | 99.4% |
-| English typed correctly: must stay as typed | **99.8%** | 99.7% |
-| Greek with one spelling mistake (spelling fixes on) | **63.2%** | 0.0% |
-| Correct Greek: must stay (spelling fixes on) | 98.3% | **98.6%** |
+| Test | Greek AI Flow (Epsilon 1.1) | Greek AI Flow (Epsilon 1, before v0.6.1) | GreekReFlow |
+|---|---|---|---|
+| Greek typed on the English keyboard | 99.5% | **99.6%** | 98.7% |
+| English typed on the Greek keyboard | **99.5%** | 99.2% | 95.6% |
+| Greek and English in one sentence | **79.1%** | 73.9% | 55.2% |
+| Greek typed correctly: must stay as typed | **99.9%** | **99.9%** | 99.4% |
+| English typed correctly: must stay as typed | **99.9%** | 99.8% | 99.7% |
+| Greek with one spelling mistake (spelling fixes on) | **73.7%** | 63.2% | 0.0% |
+| Correct Greek: must stay (spelling fixes on) | **98.7%** | 98.3% | 98.6% |
 
 <sub>Sentences exactly right, dev split, measured with the C# engine that the app uses.
 
@@ -126,20 +129,22 @@ A sentence counts as right only if every character matches; one wrong word makes
 
 - **Mixed Greek and English is the biggest win.** A dictionary has to guess one word at a time, while the model reads the whole sentence.
 - **Wrong keyboard fixes are at least as good as GreekReFlow's,** with fewer false fixes in both Greek and English.
-- **Spelling fixes are new; GreekReFlow has none.** They catch 63% of the mistakes and leave 98.3% of correct sentences untouched, close to GreekReFlow's 98.6%. On casual Greek typed without accents they add the accents, which the tests count against them (97.8% left as typed). Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, capitalised words in mid-sentence (probably names) get extra care, and each word is judged once the next word is typed, so pairs like της/τις and τον/των are read in context. Spelling fixes are still off by default.
+- **Epsilon 1.1 is better than Epsilon 1 almost everywhere:** mixed text from 73.9% to 79.1%, spelling fixes from 63% to 74%, and fewer false fixes.
+- **Spelling fixes are new; GreekReFlow has none.** Epsilon 1.1 catches 74% of the mistakes and leaves 98.7% of correct sentences untouched, level with GreekReFlow's 98.6%. On casual Greek typed without accents they add the accents, which the tests count against them (97.4% left as typed). Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, capitalised words in mid-sentence (probably names) get extra care, and each word is judged once the next word is typed, so pairs like της/τις and τον/των are read in context. Spelling fixes are still off by default.
 
 ### Speed and size
 
-| | Greek AI Flow | GreekReFlow |
+| | Greek AI Flow (Epsilon 1.1) | GreekReFlow |
 |---|---|---|
-| What it needs | Epsilon 1, an 8 MB model file | 20.6 MB of word lists |
-| Time per word, keyboard fix | about 5 ms on average; 99 words in 100 under 19 ms | about 0.02 ms |
-| Time per word, spelling check | about 24 ms on average, never more than 60 ms | none (no spelling mode) |
+| What it needs | Epsilon 1.1, a 13 MB model, inside the exe | 20.6 MB of word lists |
+| Time per word, keyboard fix | about 7 ms on average; 99 words in 100 under 25 ms | about 0.02 ms |
+| Time per word, spelling check | about 30 ms on average; a check is never allowed more than 60 ms | none (no spelling mode) |
 | Runs on | CPU, plain C#, no extra runtime | CPU, C# |
 
-- The speeds were measured on **one core** of a cloud CPU, with the same native build as the app and no AVX2, so they hold for cheap laptops too.
-- At about 5 ms per word, the fix lands well before the next key press.
-- A spelling check that would take longer than 60 ms is skipped (a few in every 100 on one slow core), so typing never waits for it.
+- The speeds were measured on **one core** of a 2.1 GHz cloud CPU, with the same native build as the app and no AVX2, so they hold for cheap laptops too. Most laptop cores are as fast or faster.
+- At about 7 ms per word, the fix lands well before the next key press.
+- A spelling check that would take longer than 60 ms is skipped, so typing never waits for it. On that slow core this skips about 1 check in 8, and spelling fixes drop from 75.6% to 66.0% on the 500-sentence check set; Epsilon 1 under the same limit gets 60.4%. On a faster core fewer checks are skipped.
+- The **Small** model (download it in Models) is as fast as Epsilon 1 (about 4 ms per word) and still better at mixed text and spelling, for very slow PCs.
 
 ## How it works
 
@@ -163,10 +168,25 @@ Rules decide **what a word could be**; the model decides **which reading fits th
 
 The model never generates text freely. It only compares a few readings of what you actually typed, so it cannot invent words.
 
-## The model: Epsilon 1
+## The models: Epsilon
 
-**Epsilon** is the line of models made for Greek AI Flow. **Epsilon 1** is the first: small enough to run on any CPU as you type.
-Later Epsilon models will be bigger and trained on a GPU (see the [roadmap](#roadmap)).
+**Epsilon** is the line of models made for Greek AI Flow: small enough to run on any CPU as you type.
+
+| Model | In the app | Size | Mixed text | Spelling fixed | Keyboard fix, per word |
+|---|---|---|---|---|---|
+| **Epsilon 1.1** | built in (from v0.6.1) | 3.3M parameters, 13 MB | **80.8%** | 75.6% | 7.2 ms |
+| Epsilon 1.1 Large | download in Models | 4.9M, 20 MB | 78.8% | **78.8%** | 12.1 ms |
+| Epsilon 1.1 Small | download in Models | 1.9M, 8 MB | 77.0% | 75.2% | 4.2 ms |
+| Epsilon 1 | download in Models (built in until v0.6.0) | 1.9M, 8 MB | 73.6% | 63.2% | 4.2 ms |
+| Epsilon 1 Big | not in the app (too slow); published on Kaggle Models | 19M, 77 MB | 81.4% | 80.6% | about 40 ms |
+
+<sub>The same 500 held-out sentences per test for every model, in the app's own engine. Speed: average time per word on one core of a 2.1 GHz cloud CPU, with the same native build as the app.</sub>
+
+- **Epsilon 1.1** learned from **Epsilon 1 Big**, a 19M-parameter teacher trained on Kaggle's free GPUs. A small model copies the big one's predictions as well as the text itself (this is called distillation), so it gets much of the big model's skill at a fraction of its cost.
+- Three sizes learned this way, 1,500M characters each, on Kaggle's GPUs. The middle one (2 layers of 512) is the best on mixed text and stays fast, so it is the app's model. The others can be downloaded in the app to compare.
+- All of them are character-level recurrent networks (GRU) with the same 184 characters (Greek with all accents, Latin, digits, punctuation).
+
+### Epsilon 1
 
 | | |
 |---|---|
@@ -185,11 +205,6 @@ Later Epsilon models will be bigger and trained on a GPU (see the [roadmap](#roa
 - 8% of the Greek training text had its accents removed and 2% was in capitals, so that casual typing does not surprise the model.
 - The fine-tune lowered the unaccented share to 2%: the model had learned to accept missing accents too easily, and spelling fixes went from 60% to 63% with keyboard fixes unchanged.
 - Training, tuning and test text are split by a hash of the source line, so no test sentence is ever seen in training.
-
-### Next: Epsilon 1 Big and Epsilon 1.1
-
-- **Epsilon 1 Big** (19M parameters, 3 layers of 1,024) was trained overnight on Kaggle's free GPUs, on the same text. It predicts text clearly better than Epsilon 1 (1.59 bits per character against 1.93, on the same held-out text), but it is too slow to run on every key press.
-- So it is the **teacher**. **Epsilon 1.1** is a small model that learns from Epsilon 1 Big's predictions as well as from the text itself. Three sizes are training now (1.9M, 3.3M and 4.9M parameters). The biggest one that stays fast enough on a slow laptop becomes the app's next model.
 
 ## Build and run it yourself
 
@@ -265,7 +280,7 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 |---|---|
 | `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, spelling, guardrails, and the key handling the app uses |
 | `src/GreekAIFlow.App/` | The Windows tray app, in plain Win32 compiled to native code: keyboard hook, sending fixes, switching the keyboard, tray menu |
-| `models/` | Epsilon 1, the trained model: `gru384.pt` for Python, `gru384.gafm` for C# (`gru384` is its training-run name), and the models' licence |
+| `models/` | The app's models as `.gafm` files for C#: `epsilon-1.1.gafm` (built into the app), `epsilon-1.1-large.gafm`, `epsilon-1.1-small.gafm`, and Epsilon 1 as `gru384.gafm` / `gru384.pt` (`gru384` is its training-run name). Also the models' licence |
 | `.github/workflows/` | Builds and tests the Windows app on every push |
 | `gaf/` | Python: data, training, the reference engine, evaluation, charts |
 | `tools/` | Text extraction from Wikipedia and OpenSubtitles, the icon, and `kaggle/` for GPU training |
@@ -289,7 +304,8 @@ The downloaded text and training data are not in the repository; the steps above
 - [ ] Test the app on real Windows machines
 - [ ] Smaller model file (16-bit or 8-bit weights)
 - [x] Epsilon 1 Big: a 19M teacher model trained on Kaggle's GPUs
-- [ ] Epsilon 1.1: a small app model taught by Epsilon 1 Big, for better spelling and mixed text
+- [x] Epsilon 1.1: a small app model taught by Epsilon 1 Big, for better spelling and mixed text
+- [x] Models page: switch, download and delete models in the app
 - [ ] Final head-to-head on the held-out test split
 
 ## Design

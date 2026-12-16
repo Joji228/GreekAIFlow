@@ -35,7 +35,6 @@ for (int i = 1; i < args.Length; i++)
         default: files.Add(args[i]); break;
     }
 }
-var json = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 long words = 0, wordEnds = 0, dropped = 0;
 Stopwatch engineTime = new();
 double worst = 0;
@@ -59,13 +58,24 @@ foreach (string path in files)
         dropped += engine.SpellChecksDropped;
         worst = Math.Max(worst, box.Worst);
         engineTime.Elapsed.Add(box.Time);
-        Console.WriteLine(JsonSerializer.Serialize(new { id = c.GetProperty("id").GetString(), got = box.Text.TrimEnd(' ') }, json));
+        Console.WriteLine(Row(c.GetProperty("id").GetString(), box.Text.TrimEnd(' ')));
     }
 Box.Times.Sort();
 double Pct(double q) => Box.Times.Count == 0 ? 0 : Box.Times[Math.Min(Box.Times.Count - 1, (int)(q * Box.Times.Count))];
 Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordEnds):F2} ms per word end on average, " +
                         $"99% under {Pct(0.99):F1} ms, 99.9% under {Pct(0.999):F1} ms, worst {worst:F1} ms" +
                         (dropped > 0 ? $"; {dropped} spelling checks dropped for time" : ""));
+
+/// <summary>One output line, {"id", "got"} (written by hand so the bench also builds ahead of time).</summary>
+static string Row(string id, string got)
+{
+    using var buffer = new MemoryStream();
+    using (var w = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+    {
+        w.WriteStartObject(); w.WriteString("id", id); w.WriteString("got", got); w.WriteEndObject();
+    }
+    return Encoding.UTF8.GetString(buffer.ToArray());
+}
 
 /// <summary>A text box with Windows' keyboard behaviour; the engine's actions applied as the app applies them.</summary>
 sealed class Box(LayoutEngine engine, Layout active)

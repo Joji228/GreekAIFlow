@@ -32,7 +32,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - the line counts of the result files
 
 **State (2026-12-15, 22:30 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 4, a restart with lower learning rates; see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed (ask before pushing; likely v0.6.0): the Exceptions page redesign with an app picker, the "Remember words you undo" switch (off by default), a single tray click now does nothing, and a real updater (below).
-- **State (2026-12-16, 18:00 Greek time):** **Epsilon 1 Spellcheck is training on Kaggle** (section 5c), two sizes, until about 21:10 Greek time. Then download the output (`kernels output $KAGGLE_USER/epsilon-1-spellcheck -p OUT`), evaluate it against v0.6.2 spelling mode and send the owner charts. App integration comes only after that.
+- **State (2026-12-16, 22:00 Greek time):** **Epsilon 1 Spellcheck trained and tested** (section 5c). Recommended: the 384×2 model at sure 0.9: on every spelling test it beats v0.6.2 spelling mode (words given their accents 93.7% vs 80.9%), at 18 ms per word. Not in the app yet: next is a C# version and a switch in the app, after the owner agrees.
 - **State (2026-12-16, evening):** **v0.6.2 released** (run 49825679641; the release text is the standard one: this session may not edit releases, so the owner can paste `docs/release/WHATS-NEW-0.6.2.md` into it). v0.6.2 = engine rule fixes (whole-sentence keyboard re-check, accents no longer stop after an unaccented word) and a layout audit (pages scroll; Home tiles, Models rows and About fit long Greek text). Same Epsilon 1.1 model, no retraining. See "Engine fixes for v0.6.2" in section 6. The model download links in `Models.cs` stay on the v0.6.1 release, which keeps the four `.gafm` files.
 - **State (2026-12-16, afternoon):** Epsilon 1.1 = the 512×2 student, built into the app from v0.6.1. The app has a **Models page** (step 5, "Models"). v0.6.0 had a version bug (it called itself 0.5.0 and kept offering 0.6.0); fixed in 0.6.1 by reading the version from the project file. **v0.6.1 released on 16 Dec** (Epsilon 1.1 built in, Models page; the release also carries the four `.gafm` files, which the in-app downloads use, so keep that release).
 - **Windows app:** v0.6.0 was released on 16 Dec 2026: updater, new Exceptions page, undo memory switch, no single-click pause, 60 ms spelling limit. Release it by running the workflow with the `release` input (tag pushes are refused from the cloud session). Before it, v0.5.0 (15 Dec): uninstall, versioned package and badge, Greek/English switch, custom pause shortcut, Epsilon 1 name (step 5 below). Before it: v0.4.0, the settings and welcome window. Push and release only when the owner says so. Earlier: a native 9.4 MB exe (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds and self-tests it (`.github/workflows/windows.yml`) and publishes releases on `v*` tags. The owner tests it on Windows 10 next. Greeklish was dropped on 16 Dec (owner's choice); the app does keyboard fixes and spelling.
@@ -490,7 +490,30 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 - Started 16 Dec at 15:28 UTC (version 1). **Lesson:** the first 200 steps took 15 minutes, because the first random reads from Kaggle's input disk are slow; once the file sat in memory it ran 10 times faster (about 4 steps per second per GPU). The launcher now reads the whole file once before training.
 - Quota: about 3h40m of the 5h55m left that week.
 
-**Evaluation:** `python3 -m gaf.spelleval MODEL.pt [--sure 0.5] SETS... > OUT.jsonl`, then `gaf.score` as usual (and `$S/wordacc.py` for the no-accents set). Compare with Epsilon 1.1 spelling mode in v0.6.2: spell_fix 73.95%, spell_ok 98.65%, 80.9% of words given their accents on `dev_no_accents`.
+**Evaluation:** `python3 -m gaf.spelleval MODEL.pt [--sure 0.9] [--lookahead 1] [--context 160] SETS... > OUT.jsonl`, then `gaf.score` as usual (and `$S/wordacc.py` for the no-accents set). The trained models are kept out of git in `data/spell/spell-384x2.pt` and `spell-512x2.pt` (Kaggle output of version 1).
+
+**Results (16 Dec, dev split, 2,000 sentences per set, 500 for no accents; each word judged when the next word ends).** Chart: `docs/images/spellcheck-results.png`; training curves: `docs/images/spellcheck-training.png`.
+
+| | Epsilon 1 | Epsilon 1.1, v0.6.2 | Spellcheck 384×2, sure 0.9 | Spellcheck 512×2, sure 0.85 |
+|---|---|---|---|---|
+| Spelling mistakes fixed (spell_fix) | 63.2% | 73.95% | 77.35% | **79.70%** |
+| Correct Greek left alone (spell_ok) | 98.3% | 98.65% | 98.85% | **98.95%** |
+| Words given their accents (no_accents) | 12.0% | 80.9% | 93.7% | **94.5%** |
+| Everyday Greek left alone (el_ok, spelling on) | 97.8% | **95.90%** | **95.90%** | 95.60% |
+| Time per word, one core | 19.8 ms | 30.3 ms | **18.4 ms** | 39.6 ms |
+
+- Final practice-test scores (spoiled dev lines): 384×2 97.89% of wrong letters fixed, 0.095% of right letters changed, 88.8% of lines exactly right; 512×2 97.78%, 0.088%, 89.3%. Both trained 215 minutes (50,493 and 38,598 steps).
+- **Recommended: 384×2 at sure 0.9.** It beats today's spelling mode on every test, ties on el_ok, and is faster than both Epsilon models. 512×2 gains about 2 points of spell_fix for twice the time.
+- Speed: Python and PyTorch, one thread, one word at a time with 160 letters of context (`$S/spell_speed.py`). 99% of words under 45 ms (384×2) and 91 ms (512×2). Context 64 instead of 160 barely changes it. The spelling-mode times are the C# engine's from section 5b.
+- Most el_ok "misses" add accents that subtitle lines lacked (ξερω → ξέρω), which the test counts as changes. Of the other changes, today's spelling mode makes 18 and 384×2 at 0.9 makes 5. Many spell_ok "misses" are real fixes of mistakes in the Wikipedia sentences (απο → από, κατι → κάτι).
+- Rules on top of the model (`fix_span`):
+  - A capitalised word in mid-sentence needs 0.98 to change letters or move its accent; adding a missing accent uses the normal setting. Without this, names got "fixed" (Στώντον → Στόντον).
+  - A word cut short with a period (ending in a consonant other than ς or ν) is an abbreviation and is left alone (επιμ., απογρ.).
+  - Never two accents in one word.
+  - `NO_ACCENT_NEEDED` now also lists ποιος, ποια, ποιο…, γιος, γιου…, πιω, πιει. **Training bug found:** the well-written filter used the short list, so it threw away correct lines with ποιος and kept the old spelling ποιός, and the model learned to accent them. The rule blocks it now; the next training run uses the full list.
+- **Not waiting for the next word** (lookahead 0, 512×2 at 0.85, before the rules): accents almost the same (94.1% vs 94.5% of words), spelling fixes lower (77.05% vs 82.10%). So for the app: accent-only fixes could be made at once, and other changes wait for the next word.
+- Settings tried (first 300 per set, 512×2, before the rules): sure 0.5 / 0.7 / 0.85 / 0.95 / 0.99 gave spell_fix 88.7 / 85.3 / 81.0 / 73.3 / 57.7% and spell_ok 95.0 / 96.7 / 98.3 / 98.7 / 98.7%.
+- **Next:** export to `.gafm` and a C# version of the bidirectional model, then a Models-page download and a spelling-mode switch in the app.
 
 ## 6. Evaluation
 

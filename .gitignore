@@ -12,6 +12,7 @@ data/*.bin
 *.gafm
 !tests/GreekAIFlow.Tests/data/parity.gafm
 data/tune/
+data/spell/
 !models/*.pt
 !models/*.gafm
 data/*.log

@@ -21,7 +21,10 @@ VOWELS = set("αεηιουωΑΕΗΙΟΥΩϊϋ") | ACCENTED
 DIGRAPHS = ("ει", "οι", "υι", "αι", "ου", "αυ", "ευ")
 SOUNDS = (("ι", "η", "υ", "ει", "οι"), ("ο", "ω"), ("ε", "αι"))
 SOUND_OF = {g: cls for cls in SOUNDS for g in cls}
-NO_ACCENT_NEEDED = {"μια", "δυο", "για", "πια", "πιο", "γεια", "τια"}
+# One-syllable words (the ι joins the next vowel): correct with no accent, so never add one.
+NO_ACCENT_NEEDED = {"μια", "μιας", "δυο", "για", "πια", "πιο", "γεια", "τια",
+                    "ποιος", "ποια", "ποιο", "ποιου", "ποιον", "ποιοι", "ποιες", "ποιων", "ποιους",
+                    "γιος", "γιου", "γιο", "γιοι", "γιων", "γιους", "πιω", "πιεις", "πιει", "πιουν"}
 
 def is_greek(c):
     return "Ͱ" <= c <= "Ͽ" or "ἀ" <= c <= "῿"
@@ -214,15 +217,35 @@ def label_probs(model, vocab, texts):
     p = torch.softmax(model(batch, lengths).float(), -1).numpy()
     return [p[k, :len(t)] for k, t in enumerate(texts)]
 
-def fix_span(text, probs, start, end, sure=0.5):
-    """text[start:end] fixed where the model is sure enough of every change in it; else as typed."""
+TONOS = {c for c in ACCENTED if c not in "ϊϋΪΫ"}
+SENTENCE_END = set(".!?;·\n")
+
+def fix_span(text, probs, start, end, sure=0.5, name_sure=0.98):
+    """text[start:end] fixed where the model is sure enough of every change in it; else as typed.
+    Rules on top of the model:
+    - a capitalised word in mid-sentence is probably a name: changing its letters or moving its accent
+      needs name_sure (adding a missing accent does not);
+    - a word cut short with a period (it ends in a consonant other than ς or ν) is an abbreviation: left alone;
+    - one-syllable words such as ποιος and γιος never get an accent, and no word gets two."""
+    word = text[start:end]
     labs = probs[start:end].argmax(-1)
     if (labs == KEEP).all():
-        return text[start:end]
+        return word
+    if text[end:end + 1] == "." and word[-1].lower() not in VOWELS and word[-1] not in "ςν":
+        return word
+    fixed = apply(word, labs)
+    before = text[:start].rstrip()
+    adds_accent_only = strip(word) == word and strip(fixed) == word
+    if word[0].isupper() and before and before[-1] not in SENTENCE_END and not adds_accent_only:
+        sure = max(sure, name_sure)
     changed = labs != KEEP
     if probs[start:end][changed, labs[changed]].min() < sure:
-        return text[start:end]
-    return apply(text[start:end], labs)
+        return word
+    if word.lower() in NO_ACCENT_NEEDED and strip(fixed) == word:
+        return word
+    if sum(c in TONOS for c in fixed) > 1:
+        return word
+    return fixed
 
 def fix_sentence(model, vocab, typed, sure=0.5, lookahead=1):
     """As the app would: each word is judged when the word after it ends (lookahead words of right context),

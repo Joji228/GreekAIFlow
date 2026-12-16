@@ -46,6 +46,7 @@ def main():
     ap.add_argument("--lookahead", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--context", type=int, default=160, help="letters of already-typed text the model sees")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     model, vocab = load(a.model)
@@ -56,7 +57,7 @@ def main():
             by_set.setdefault(r["set"], []).append(r)
         rows = [r for v in by_set.values() for r in v[:a.limit]]
     t0 = time.time()
-    got = fix_many(model, vocab, [r.get("typed", r["text"]) for r in rows], a.sure, a.lookahead)
+    got = fix_many(model, vocab, [r.get("typed", r["text"]) for r in rows], a.sure, a.lookahead, a.context)
     for r, g in zip(rows, got):
         print(json.dumps({"id": r["id"], "got": g}, ensure_ascii=False))
     words = sum(len(WORD.findall(r.get("typed", r["text"]))) for r in rows)

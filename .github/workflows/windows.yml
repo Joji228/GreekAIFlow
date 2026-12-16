@@ -75,7 +75,6 @@ jobs:
             - Needs the Greek and the English keyboard in Windows; the first-run welcome checks.
             - Windows may say the publisher is unknown (the exe is not signed): **More info → Run anyway**.
             - **Double-click the ρ** in the tray for settings, **right-click** it for the menu; Ctrl+Alt+G pauses.
-            - **Updating:** close the old version (right-click the ρ → Exit) and run the new one; your settings carry over.
+            - **Updating:** the app checks for new versions by itself; About → **Update** installs one. Your settings carry over.
             - **Uninstall:** double-click the ρ → About → Uninstall. It deletes everything the app keeps in `%AppData%\GreekAIFlow`.
 
-            Keyboard fixes and Greek spelling; Greeklish is not in the app yet.

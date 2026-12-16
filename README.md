@@ -24,8 +24,17 @@ It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dict
 
 ![Greek AI Flow vs GreekReFlow on the same 2,000-sentence test sets](docs/images/results.png)
 
+## About
+
+If you write in Greek and English, you know the slip: you start a word and it comes out as `kalhm;era` or `ηελλο` because the other keyboard was on. Greek AI Flow catches that as you type. It retypes the word in the right letters and switches the keyboard for you. It can also add missing Greek accents and fix the vowel mix-ups that a spell checker would underline (ο/ω, ι/η/υ/ει/οι, ε/αι).
+
+What makes it different is how it decides. Instead of word lists, it uses **Epsilon**, a family of tiny language models trained only for this job. The model reads the whole sentence, so it can tell when an English word in a Greek sentence is meant to be English. It is small enough to run on an ordinary laptop's CPU, so it works offline and nothing you type leaves your PC.
+
+Greek AI Flow is free and open source: GPL-3.0 for the code, CC BY-SA 4.0 for the models.
+
 ## Contents
 
+- [About](#about)
 - [What it does](#what-it-does)
 - [Windows app (preview)](#windows-app-preview)
 - [Results](#results)
@@ -39,7 +48,7 @@ It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dict
 
 ## What it does
 
-It has the same features as GreekReFlow, with an AI engine in place of the dictionaries.
+It does GreekReFlow's typing fixes with an AI model in place of the dictionaries, and adds Greek spelling and accent fixes.
 
 ### 1. Wrong keyboard language, fixed as you type
 
@@ -126,11 +135,13 @@ A sentence counts as right only if every character matches; one wrong word makes
 | | Greek AI Flow | GreekReFlow |
 |---|---|---|
 | What it needs | Epsilon 1, an 8 MB model file | 20.6 MB of word lists |
-| Time per word | 3.1 ms on average, 36 ms at worst | about 0.02 ms |
+| Time per word, keyboard fix | about 5 ms on average; 99 words in 100 under 19 ms | about 0.02 ms |
+| Time per word, spelling check | about 24 ms on average, never more than 60 ms | none (no spelling mode) |
 | Runs on | CPU, plain C#, no extra runtime | CPU, C# |
 
-- The speeds were measured with the C# engine on a cloud CPU core, over 90,000 words.
-- At about 3 ms per word, the fix lands well before the next key press.
+- The speeds were measured on **one core** of a cloud CPU, with the same native build as the app and no AVX2, so they hold for cheap laptops too.
+- At about 5 ms per word, the fix lands well before the next key press.
+- A spelling check that would take longer than 60 ms is skipped (a few in every 100 on one slow core), so typing never waits for it.
 
 ## How it works
 
@@ -176,6 +187,11 @@ Later Epsilon models will be bigger and trained on a GPU (see the [roadmap](#roa
 - 8% of the Greek training text had its accents removed and 2% was in capitals, so that casual typing does not surprise the model.
 - The fine-tune lowered the unaccented share to 2%: the model had learned to accept missing accents too easily, and spelling fixes went from 60% to 63% with keyboard fixes unchanged.
 - Training, tuning and test text are split by a hash of the source line, so no test sentence is ever seen in training.
+
+### Next: Epsilon 1 Big and Epsilon 1.1
+
+- **Epsilon 1 Big** (19M parameters, 3 layers of 1,024) was trained overnight on Kaggle's free GPUs, on the same text. It predicts text clearly better than Epsilon 1 (1.59 bits per character against 1.93, on the same held-out text), but it is too slow to run on every key press.
+- So it is the **teacher**. **Epsilon 1.1** is a small model that learns from Epsilon 1 Big's predictions as well as from the text itself. Three sizes are training now (1.9M, 3.3M and 4.9M parameters). The biggest one that stays fast enough on a slow laptop becomes the app's next model.
 
 ## Build and run it yourself
 
@@ -232,6 +248,8 @@ Later Epsilon models will be bigger and trained on a GPU (see the [roadmap](#roa
    python3 -m gaf.compare dev --ai data/results/AI.jsonl --ref data/results/greekreflow_dev.jsonl --out results.png
    ```
 
+6. Bigger models train on Kaggle's free GPUs. `tools/kaggle/` has the notebook scripts for Epsilon 1 Big and Epsilon 1.1, and `kg.py`, a small wrapper around the Kaggle command line.
+
 To run the tests:
 
 ```bash
@@ -249,10 +267,10 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 |---|---|
 | `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, spelling, guardrails, and the key handling the app uses |
 | `src/GreekAIFlow.App/` | The Windows tray app, in plain Win32 compiled to native code: keyboard hook, sending fixes, switching the keyboard, tray menu |
-| `models/` | Epsilon 1, the trained model: `gru384.pt` for Python, `gru384.gafm` for C# (`gru384` is its training-run name) |
+| `models/` | Epsilon 1, the trained model: `gru384.pt` for Python, `gru384.gafm` for C# (`gru384` is its training-run name), and the models' licence |
 | `.github/workflows/` | Builds and tests the Windows app on every push |
 | `gaf/` | Python: data, training, the reference engine, evaluation, charts |
-| `tools/` | Text extraction from Wikipedia and OpenSubtitles |
+| `tools/` | Text extraction from Wikipedia and OpenSubtitles, the icon, and `kaggle/` for GPU training |
 | `bench/` | Runners that put Greek AI Flow and GreekReFlow through the same tests |
 | `tests/` | Python and C# tests, including a check that C# and Python give the same scores |
 | `docs/` | Development notes and the charts in this README |
@@ -266,13 +284,14 @@ The downloaded text and training data are not in the repository; the steps above
 - [x] C# engine: keyboard fix, auto-switch, undo, swap, spelling, guardrails
 - [x] Tune spelling fixes: a margin per kind of fix, extra care with names
 - [x] Spelling fixes that wait for the next word
-- [ ] Tune the remaining thresholds; retrain with fewer unaccented sentences
+- [x] Fine-tune with fewer unaccented sentences
 - [x] Windows tray app preview, built automatically on GitHub
+- [x] Updates from inside the app
+- [x] A time limit on spelling checks, so typing never waits
 - [ ] Test the app on real Windows machines
 - [ ] Smaller model file (16-bit or 8-bit weights)
 - [x] Epsilon 1 Big: a 19M teacher model trained on Kaggle's GPUs
 - [ ] Epsilon 1.1: a small app model taught by Epsilon 1 Big, for better spelling and mixed text
-- Greeklish mode: dropped, to focus on spelling and mixed Greek/English
 - [ ] Final head-to-head on the held-out test split
 
 ## Design

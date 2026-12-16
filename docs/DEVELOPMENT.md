@@ -627,6 +627,7 @@ With spelling on, el_ok was 96.00%.
 - **Progress updates.** For long jobs the owner likes updates every 10–15 minutes: progress, percentage done, time left, and a chart when there is one.
   - **Times in Greek time** (Europe/Athens, EET in winter = UTC+2, EEST in summer = UTC+3), not UTC.
   - **Charts must be easy to read,** with no overlapping text. Put labels directly on the lines or bars instead of in legends, and use plain-language titles.
+- **Always show results as graphs** (the owner asked for this explicitly, 16 Dec): every comparison or progress report gets a chart the owner can read at a glance, with "higher/lower is better" on each panel, the current app model (Epsilon 1) as the reference, the value printed on each bar or line end, and a note when an axis is zoomed. A table can go with it, never instead of it.
 - **Comparisons:** always against GreekReFlow, on the same sentences, with honest notes on where it is behind.
 - **Explanations:** plain and short; the owner asks "what are you doing now" often.
 - **Repositories:**

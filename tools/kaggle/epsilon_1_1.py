@@ -14,13 +14,13 @@ from pathlib import Path
 
 STUDENTS = {
     # name: (hidden size, layers, million characters, learning rate, GPU)
-    "eps11-512x3": (512, 3, 2500, 1e-3, 0),
-    "eps11-512x2": (512, 2, 2500, 1.2e-3, 1),
-    "eps11-384x2": (384, 2, 2500, 1.5e-3, 1),
+    "eps11-512x3": (512, 3, 1500, 1e-3, 0),
+    "eps11-512x2": (512, 2, 1500, 1.2e-3, 1),
+    "eps11-384x2": (384, 2, 1500, 1.5e-3, 1),
 }
 WARMUP = 2000
 KD, KD_TEMP = 0.7, 1.0   # weight of the teacher's guesses; the rest is the real text
-MINUTES = 680            # stop and save after this long (Kaggle allows 12 hours)
+MINUTES = 400            # stop and save after this long (Kaggle allows 12 hours; this also spares the weekly GPU quota)
 
 inputs = Path("/kaggle/input")
 data = next(p.parent for p in inputs.rglob("train_big.bin"))

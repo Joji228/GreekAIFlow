@@ -384,6 +384,13 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
   - Updates to the owner only at 23:45, 02:00, 05:00 and 08:00 (the last one is a morning summary). After that, nothing until the owner is back.
   - **Standing permission from the owner:** if training goes wrong, restart or fix it without asking. If dev bpc rises again, halve that model's rate and restart.
   - Chart names: Big candidate 1 = 1024×3 (19M) and Big candidate 2 = 768×3 (11M). The better one becomes Epsilon 1 Big. Epsilon 1.1 is the small student trained from it afterwards.
+- **After the run (the owner's request, 16 Dec): delete nothing on Kaggle.**
+  - Keep both candidates. Each new notebook version replaces the notebook's output, so first copy the output into a private dataset (`eps1big-runs`).
+  - Then publish:
+    - the winner as a public Kaggle Model, "Epsilon 1 Big", with a model card: data sources with credit, scores, and how to load it;
+    - the code dataset and the notebook.
+  - Training text: Wikipedia is CC BY-SA, so a Wikipedia-only dataset can be public, with credit and the same licence. The subtitle text (OpenSubtitles via OPUS) is not ours to republish, so `greek-ai-flow-training-text` stays private. The dev/test sets hold subtitle sentences too.
+  - The repo has no LICENSE file yet, which means "all rights reserved". Before publishing, the owner picks one. Suggested: GPL-3.0 for the code, like GreekReFlow, and CC BY-SA 4.0 for the models, like the Wikipedia text they learn from.
   - Charts: `tools/kaggle/big_chart.py LOG OUT.png`. It reads the notebook's live log (`kg.py kernels logs -f`) and draws dev bpc, layout and accent against Epsilon 1.
 
 **Lessons**

@@ -390,7 +390,7 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
     - the winner as a public Kaggle Model, "Epsilon 1 Big", with a model card: data sources with credit, scores, and how to load it;
     - the code dataset and the notebook.
   - Training text: Wikipedia is CC BY-SA, so a Wikipedia-only dataset can be public, with credit and the same licence. The subtitle text (OpenSubtitles via OPUS) is not ours to republish, so `greek-ai-flow-training-text` stays private. The dev/test sets hold subtitle sentences too.
-  - The repo has no LICENSE file yet, which means "all rights reserved". Before publishing, the owner picks one. Suggested: GPL-3.0 for the code, like GreekReFlow, and CC BY-SA 4.0 for the models, like the Wikipedia text they learn from.
+  - Licences, chosen by the owner on 16 Dec: **GPL-3.0 for the code** (`LICENSE`) and **CC BY-SA 4.0 for the models** (`models/LICENSE.md`). Use these on Kaggle too: the model, the code dataset and the Wikipedia dataset are CC BY-SA 4.0 or GPL-3.0 to match.
   - Charts: `tools/kaggle/big_chart.py LOG OUT.png`. It reads the notebook's live log (`kg.py kernels logs -f`) and draws dev bpc, layout and accent against Epsilon 1.
 
 **Lessons**

@@ -34,6 +34,7 @@ It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dict
 - [Build and run it yourself](#build-and-run-it-yourself)
 - [Repository layout](#repository-layout)
 - [Roadmap](#roadmap)
+- [License](#license)
 - [Credits](#credits)
 
 ## What it does
@@ -297,6 +298,11 @@ The look comes from Greek **red-figure pottery**: figures left in the colour of 
 - **The mark** is a **ρ**, for **ροή** ("flow"), drawn from plain geometry: a ring and a stem whose tail sweeps left like a wave. It sits on a black-glaze disc with a clay rim. `tools/make_icon.py` draws it for the exe and the README, and the app draws the same shapes for the tray at the exact size Windows asks for.
 - **Colours:** black glaze `#1F1A17`, clay `#E2703A`, cream `#F4E9DA`, stone `#8A817C` for "paused".
 - **The tray ρ:** clay when on, stone grey when paused, dimmed in programs where you keep it off.
+
+## License
+
+- **Code:** [GNU General Public License v3.0](LICENSE). You may use, change and share it, and what you share stays open source under the same licence.
+- **Models** (Epsilon 1 and the ones after it): [CC BY-SA 4.0](models/LICENSE.md). You may use them with credit, and share changes under the same licence.
 
 ## Credits
 

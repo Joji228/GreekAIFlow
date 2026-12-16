@@ -420,6 +420,8 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
 - Notebook `epsilon-1-1` from `tools/kaggle/epsilon_1_1.py`: 512×3 on GPU 0, 512×2 and 384×2 sharing GPU 1; 1,500M characters each (45,776 steps), teacher 1024×3, `--kd 0.7 --kd_temp 1.0`, cap 400 min. Chart: `python3 tools/kaggle/big_chart.py LOG OUT.png` (student mode when the log names `eps11-*`).
 - After 50 minutes all three beat Epsilon 1 on dev bpc; 512×3 was at 1.760.
 
+**Public Kaggle Model "Epsilon 1.1" (slug `epsilon-1-1`, 16 Dec):** variations PyTorch `default` (512×2), `large` (512×3), `small` (384×2). Each has the `.pt`, the `.gafm`, `config.json` (paths removed), `eval.csv` and `tools/kaggle/epsilon.py`, a standalone PyTorch-only loader with `load`, `score`, `next_chars`, `fix_word` and the keyboard layouts. The card has a quick start with `kagglehub.model_download(".../epsilon-1-1/pyTorch/default")` (tested end to end), the results and the chart `docs/images/epsilon-models.png`. Kaggle refuses to make a public model private, so the public "Epsilon 1 Big" page stays unless the owner chooses to delete it. Notebooks and datasets are all private.
+
 **Epsilon 1.1 chosen: the 512×2 student (16 Dec).** Full dev split (2,000 per set), C# engine, same settings as the Epsilon 1 numbers (`data/results/e11/`, run by `data/results/e11/run.sh`):
 
 | Set | Epsilon 1.1 (512×2) | Epsilon 1 (ft2) | GreekReFlow |

@@ -13,14 +13,14 @@
   <a href="https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip"><img src="https://img.shields.io/github/v/release/Joji228/GreekAIFlow?style=for-the-badge&label=Download%20Greek%20AI%20Flow&logo=windows&logoColor=white&color=E2703A&labelColor=1F1A17" alt="Download Greek AI Flow for Windows (latest version)"></a>
 </p>
 
-Greek AI Flow fixes words typed on the wrong keyboard language, turns Greeklish into Greek and, if you want, fixes Greek accents and spelling, as you type.
+Greek AI Flow fixes words typed on the wrong keyboard language, in Greek, English or both mixed, and, if you want, fixes Greek accents and spelling, as you type.
 Instead of dictionaries it uses **Epsilon 1**, a tiny language model (1.9M parameters) made for it. It runs on your own CPU. Nothing you type leaves your PC; the only time the app goes online is to check GitHub for a new version.
 
 It is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow), the dictionary-based engine, and is measured against it on the same test sentences. GreekReFlow is based on [GreekFlow](https://github.com/Tsasa2002/GreekFlow), the original app by Efstathios Tsasakos.
 
 > **Status: engine and model work; the Windows app is a preview (see the latest release above).**
-> On the same test sentences it beats GreekReFlow on wrong-keyboard fixes, mixed Greek/English and Greeklish, and is level on leaving correct text alone.
-> The [Windows tray app](#windows-app-preview) is an early preview: one 9 MB exe; keyboard fixes and spelling work, Greeklish is not in it yet.
+> On the same test sentences it beats GreekReFlow on wrong-keyboard fixes and mixed Greek/English, and is level on leaving correct text alone.
+> The [Windows tray app](#windows-app-preview) is an early preview: one 9 MB exe; keyboard fixes and spelling work.
 
 ![Greek AI Flow vs GreekReFlow on the same 2,000-sentence test sets](docs/images/results.png)
 
@@ -53,16 +53,7 @@ It has the same features as GreekReFlow, with an AI engine in place of the dicti
 - **Shift twice** swaps the last word to the other language.
 - **Backspace twice** undoes a fix. With *Remember words you undo* on (in Typing), that word is never fixed again.
 
-### 2. Greeklish to Greek, with accents
-
-| You type | You get |
-|---|---|
-| `kalimera, ti kaneis?` | καλημέρα, τι κάνεις; |
-| `to meeting einai stis 5` | το meeting είναι στις 5 |
-
-English words in the middle of Greeklish are left alone.
-
-### 3. Greek spelling and accent fixes (optional)
+### 2. Greek spelling and accent fixes (optional)
 
 Missing accents and common vowel mix-ups (ι/η/υ/ει/οι, ο/ω, ε/αι) are corrected, but only when the model is confident. A word is checked when you finish the next one, so the fix can use what comes after it (της ομάδας, τις ομάδες). This mode is off by default.
 
@@ -99,11 +90,11 @@ A small tray app that fixes text as you type, in any program. **One 9 MB file, n
 - **Settings,** the words left alone and the error log are in `%AppData%\GreekAIFlow`.
 - **Updates:** the app looks for a new version when it starts, when the PC wakes from sleep and every day at 10:00. When one is out, a note pops up by the clock and the menu and About show **Update to …**. One click downloads it from this repo's Releases, checks it against the release's SHA-256, puts the new exe next to the old one and restarts into it. Settings, exceptions and "Start with Windows" carry over, and the old exe is removed. The check only reads the latest release from GitHub; nothing about you or your typing is sent.
 - **Uninstall:** double-click the ρ → About → **Uninstall**. It deletes the `%AppData%\GreekAIFlow` folder and the start-with-Windows entry and closes the app; then delete the exe's folder. Run the exe again instead and it starts fresh from the welcome.
-- **Not yet:** Greeklish mode. Programs running as administrator are skipped unless the app runs as administrator too.
+- **Not yet:** programs running as administrator are skipped unless the app runs as administrator too.
 
 ## Results
 
-Both engines type the same sentences into a simulated text box, key by key, from the same starting keyboard. The test sentences come from Wikipedia and film subtitles, held out from training. There are 2,000 sentences per test (2,500 for Greeklish).
+Both engines type the same sentences into a simulated text box, key by key, from the same starting keyboard. The test sentences come from Wikipedia and film subtitles, held out from training. There are 2,000 sentences per test.
 
 A sentence counts as right only if every character matches; one wrong word makes the whole sentence wrong.
 
@@ -114,7 +105,6 @@ A sentence counts as right only if every character matches; one wrong word makes
 | Greek and English in one sentence | **73.9%** | 55.2% |
 | Greek typed correctly: must stay as typed | **99.9%** | 99.4% |
 | English typed correctly: must stay as typed | **99.8%** | 99.7% |
-| Greeklish to Greek | **53.9%** | 43.5% |
 | Greek with one spelling mistake (spelling fixes on) | **63.2%** | 0.0% |
 | Correct Greek: must stay (spelling fixes on) | 98.3% | **98.6%** |
 
@@ -129,7 +119,6 @@ A sentence counts as right only if every character matches; one wrong word makes
 
 - **Mixed Greek and English is the biggest win.** A dictionary has to guess one word at a time, while the model reads the whole sentence.
 - **Wrong keyboard fixes are at least as good as GreekReFlow's,** with fewer false fixes in both Greek and English.
-- **Greeklish is clearly better, but accents are still the weak point.** Ignoring accents, 95.4% of Greeklish words are right, against 92.0% for GreekReFlow.
 - **Spelling fixes are new; GreekReFlow has none.** They catch 63% of the mistakes and leave 98.3% of correct sentences untouched, close to GreekReFlow's 98.6%. On casual Greek typed without accents they add the accents, which the tests count against them (97.8% left as typed). Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, capitalised words in mid-sentence (probably names) get extra care, and each word is judged once the next word is typed, so pairs like της/τις and τον/των are read in context. Spelling fixes are still off by default.
 
 ### Speed and size
@@ -157,10 +146,6 @@ Rules decide **what a word could be**; the model decides **which reading fits th
   - The model scores both after the words before it.
   - The word is retyped only if the other reading wins by a clear margin.
   - The few unsure words just before it can be fixed together with it.
-- **Greeklish.**
-  - A table lists what each Latin letter can stand for: `i` → ι, η, υ, ει, οι…; `8` → θ; `ps` → ψ…
-  - The model searches those spellings, and where the accent goes, and keeps the likeliest word.
-  - It can only write words that match the keys pressed.
 - **Spelling.**
   - The candidates are every accent position plus one vowel-sound swap.
   - A candidate replaces the word only if it beats it by a wide margin.
@@ -262,7 +247,7 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 
 | Path | What is there |
 |---|---|
-| `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, Greeklish, spelling, guardrails, and the key handling the app uses |
+| `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, spelling, guardrails, and the key handling the app uses |
 | `src/GreekAIFlow.App/` | The Windows tray app, in plain Win32 compiled to native code: keyboard hook, sending fixes, switching the keyboard, tray menu |
 | `models/` | Epsilon 1, the trained model: `gru384.pt` for Python, `gru384.gafm` for C# (`gru384` is its training-run name) |
 | `.github/workflows/` | Builds and tests the Windows app on every push |
@@ -277,16 +262,17 @@ The downloaded text and training data are not in the repository; the steps above
 ## Roadmap
 
 - [x] Test sets and the GreekReFlow baseline
-- [x] Train Epsilon 1; beat GreekReFlow on keyboard fixes and Greeklish
+- [x] Train Epsilon 1; beat GreekReFlow on keyboard fixes and mixed text
 - [x] C# engine: keyboard fix, auto-switch, undo, swap, spelling, guardrails
-- [x] Greeklish in the C# engine
 - [x] Tune spelling fixes: a margin per kind of fix, extra care with names
 - [x] Spelling fixes that wait for the next word
 - [ ] Tune the remaining thresholds; retrain with fewer unaccented sentences
 - [x] Windows tray app preview, built automatically on GitHub
-- [ ] Greeklish mode in the app; test the app on real Windows machines
+- [ ] Test the app on real Windows machines
 - [ ] Smaller model file (16-bit or 8-bit weights)
-- [ ] Epsilon 2: a bigger model trained on a GPU, mainly for better spelling and accents
+- [x] Epsilon 1 Big: a 19M teacher model trained on Kaggle's GPUs
+- [ ] Epsilon 1.1: a small app model taught by Epsilon 1 Big, for better spelling and mixed text
+- Greeklish mode: dropped, to focus on spelling and mixed Greek/English
 - [ ] Final head-to-head on the held-out test split
 
 ## Design

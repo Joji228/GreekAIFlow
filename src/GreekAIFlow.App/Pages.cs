@@ -381,8 +381,8 @@ internal static partial class Ui
     private static void DrawAppPicker(Canvas c, RectF anchor)
     {
         // Dim the page, so the menu reads as on top; a click anywhere outside closes it.
-        c.Fill(new RectF(Side, 0, W - Side, H), 0x59000000);
-        Hotspot("picker:out", new RectF(0, 0, W, H), () => _appPicker = false, focusable: false);
+        c.Backdrop(new RectF(Side, _scroll, W - Side, H), 0x59000000);
+        Hotspot("picker:out", new RectF(0, _scroll, W, H), () => _appPicker = false, focusable: false);
 
         const float w = 300, rowH = 42, headH = 32;
         int sections = (_pickerApps.Any(p => p.Open) ? 1 : 0) + (_pickerApps.Any(p => !p.Open) ? 1 : 0);
@@ -558,8 +558,8 @@ internal static partial class Ui
     /// <summary>The drop-down under "In use": the models on this PC; a click switches to one.</summary>
     private static void DrawModelPicker(Canvas c, RectF anchor)
     {
-        c.Fill(new RectF(Side, 0, W - Side, H), 0x59000000);
-        Hotspot("mpicker:out", new RectF(0, 0, W, H), () => _modelPicker = false, focusable: false);
+        c.Backdrop(new RectF(Side, _scroll, W - Side, H), 0x59000000);
+        Hotspot("mpicker:out", new RectF(0, _scroll, W, H), () => _modelPicker = false, focusable: false);
         var models = Models.InstalledModels();
         const float w = 400, rowH = 48;
         var box = new RectF(anchor.X, anchor.Bottom + 6, w, 12 + models.Count * rowH);

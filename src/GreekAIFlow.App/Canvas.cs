@@ -113,6 +113,7 @@ internal sealed unsafe class Canvas : IDisposable
 
     public void Fill(RectF r, uint argb, float radius = 0)
     {
+        Reach(r.Bottom);
         GdipSetSolidFillColor(_brush, argb);
         if (radius <= 0) { GdipFillRectangle(_g, _brush, r.X, r.Y, r.W, r.H); return; }
         Rounded(r, radius);
@@ -121,6 +122,7 @@ internal sealed unsafe class Canvas : IDisposable
 
     public void Stroke(RectF r, uint argb, float radius = 0, float width = 1)
     {
+        Reach(r.Bottom);
         GdipSetPenColor(_pen, argb);
         GdipSetPenWidth(_pen, width);
         float h = width / 2;
@@ -170,7 +172,16 @@ internal sealed unsafe class Canvas : IDisposable
 
     public void Image(nint image, RectF r) => GdipDrawImageRect(_g, image, r.X, r.Y, r.W, r.H);
 
+    /// <summary>A fill that is not page content (a dimmed backdrop), so it does not count toward the page's height.</summary>
+    public void Backdrop(RectF r, uint argb) { GdipSetSolidFillColor(_brush, argb); GdipFillRectangle(_g, _brush, r.X, r.Y, r.W, r.H); }
+
     public void Clip(RectF r) => GdipSetClipRect(_g, r.X, r.Y, r.W, r.H, 0);
+    /// <summary>Moves everything drawn after it by dy (in the window's units).</summary>
+    public void Shift(float dy) => GdipTranslateWorldTransform(_g, 0, dy, 0);
+
+    /// <summary>The lowest point drawn so far: how tall the page's content is.</summary>
+    public float Bottom { get; set; }
+    private void Reach(float bottom) { if (bottom > Bottom && bottom < 9000) Bottom = bottom; }
     public void Unclip() => GdipResetClip(_g);
 
     // ------------------------------------------------------------------ text
@@ -189,12 +200,14 @@ internal sealed unsafe class Canvas : IDisposable
             GdipMeasureString(_g, p, text.Length, f, &rect, format, &box, &fitted, &lines);
             GdipDrawString(_g, p, text.Length, f, &rect, format, _brush);
         }
+        Reach(y + box.H);
         return box.H;
     }
 
     /// <summary>One line, cut with "…" if it does not fit.</summary>
     public void Line(string text, RectF r, Font font, uint argb)
     {
+        Reach(r.Bottom);
         GdipSetSolidFillColor(_brush, argb);
         GdipSetStringFormatLineAlign(_formatOneLine, 1);
         fixed (char* p = text) GdipDrawString(_g, p, text.Length, FontOf(font), &r, _formatOneLine, _brush);

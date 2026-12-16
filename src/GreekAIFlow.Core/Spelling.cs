@@ -66,6 +66,22 @@ public static class Spelling
         return outList;
     }
 
+    private static readonly HashSet<string> NoAccentNeeded = new() { "μια", "δυο", "για", "πια", "πιο", "γεια", "τια" };
+
+    /// <summary>
+    /// A Greek word of two syllables or more typed with no accent: a sign that the text is being typed without
+    /// accents, so it says little about the spelling of the word before it.
+    /// </summary>
+    public static bool LacksAccent(string word)
+    {
+        int s = 0, e = word.Length;
+        while (s < e && !char.IsLetter(word[s])) s++;
+        while (e > s && !char.IsLetter(word[e - 1])) e--;
+        string w = word[s..e].ToLowerInvariant();
+        if (w.Length < 2 || !w.All(IsGreek) || w.Contains('ϊ') || w.Contains('ϋ') || PlainOf(w) != w) return false;
+        return !NoAccentNeeded.Contains(w) && Groups(w).Count >= 2;
+    }
+
     /// <summary>The fixes to consider, the word itself first; empty if the word is not one to touch.</summary>
     public static List<string> Candidates(string word)
     {

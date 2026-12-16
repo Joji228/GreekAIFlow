@@ -19,6 +19,10 @@ for (int i = 1; i < args.Length; i++)
         case "--spelling": settings = settings with { Spelling = true }; break;
         case "--margin": settings = settings with { Margin = double.Parse(args[++i]) }; break;
         case "--span_margin": settings = settings with { SpanMargin = double.Parse(args[++i]) }; break;
+        case "--spell_context": settings = settings with { SpellContextMargin = double.Parse(args[++i]) }; break;
+        case "--sentence_gate": settings = settings with { SentenceGate = double.Parse(args[++i]) }; break;
+        case "--sentence_margin": settings = settings with { SentenceMargin = double.Parse(args[++i]) }; break;
+        case "--sentence_per_word": settings = settings with { SentencePerWord = double.Parse(args[++i]) }; break;
         case "--spell_accent_add": settings = settings with { SpellAccentAdd = double.Parse(args[++i]) }; break;
         case "--spell_accent_move": settings = settings with { SpellAccentMove = double.Parse(args[++i]) }; break;
         case "--spell_letters": settings = settings with { SpellLetters = double.Parse(args[++i]) }; break;

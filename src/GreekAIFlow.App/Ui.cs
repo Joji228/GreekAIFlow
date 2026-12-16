@@ -51,6 +51,10 @@ internal static unsafe partial class Ui
     private static readonly List<Hot> Hots = new();
     private static string? _hover, _pressed, _focus;
     private static bool _focusVisible, _tracking, _animating;
+    // The page scrolls when its content is taller than the window (long translations, large fonts).
+    private static float _scroll, _maxScroll;
+    private static bool _inPage;
+    private const float PageTop = 40;   // content scrolls under this strip, which keeps the window buttons clear
     private static readonly Dictionary<string, float> Anims = new();
     private static readonly Dictionary<(int, int), (nint Image, nint Memory)> Marks = new();
     private static RectF? _editAt;
@@ -293,6 +297,9 @@ internal static unsafe partial class Ui
                     if (hover != _hover) { _hover = hover; Refresh(); }
                     return 0;
                 }
+                case Win32.WM_MOUSEWHEEL:
+                    Scroll(-(short)((long)wParam >> 16) / 120f * 56);
+                    return 0;
                 case Win32.WM_MOUSELEAVE:
                     _tracking = false;
                     if (_hover != null) { _hover = null; Refresh(); }
@@ -461,6 +468,7 @@ internal static unsafe partial class Ui
         HotkeyError = null;
         _appPicker = _modelPicker = false;
         _page = page;
+        _scroll = _maxScroll = 0;
         Refresh();
     }
 
@@ -480,7 +488,7 @@ internal static unsafe partial class Ui
         using (var c = new Canvas(mem, _scale))
         {
             c.Clear(Pal.Bg);
-            if (_onboarding) DrawWelcome(c); else { DrawSidebar(c); DrawPage(c); }
+            if (_onboarding) DrawWelcome(c); else { DrawSidebar(c); DrawScrolledPage(c); }
             if (_dialog != Dialog.None)
             {
                 Hots.Clear();   // the page behind is not clickable
@@ -519,7 +527,49 @@ internal static unsafe partial class Ui
         return v;
     }
 
-    private static void Hotspot(string id, RectF r, Action click, bool focusable = true) => Hots.Add(new Hot(id, r, click, focusable));
+    private static void Hotspot(string id, RectF r, Action click, bool focusable = true)
+    {
+        if (_inPage && _scroll != 0)
+        {
+            r = new RectF(r.X, r.Y - _scroll, r.W, r.H);
+            if (r.Bottom <= PageTop) return;   // scrolled out of sight
+        }
+        Hots.Add(new Hot(id, r, click, focusable));
+    }
+
+    /// <summary>The page, moved up by the scroll, clipped below the top strip; a thin bar shows where it is.</summary>
+    private static void DrawScrolledPage(Canvas c)
+    {
+        bool overlay = _appPicker || _modelPicker;
+        c.Clip(new RectF(Side, _scroll > 0 ? PageTop : 0, W - Side, H));
+        c.Shift(-_scroll);
+        c.Bottom = 0;
+        _inPage = true;
+        try { DrawPage(c); }
+        finally { _inPage = false; c.Shift(_scroll); c.Unclip(); }
+        if (!overlay)
+        {
+            float max = c.Bottom + 24 > H ? c.Bottom + 24 - H : 0;
+            if (MathF.Abs(max - _maxScroll) > 0.5f) _maxScroll = max;
+            if (_scroll > _maxScroll) { _scroll = _maxScroll; Refresh(); }
+        }
+        if (_maxScroll > 0)
+        {
+            float top = PageTop + 8, track = H - 12 - top, contentH = H + _maxScroll;
+            float thumb = Math.Max(36, track * H / contentH), at = top + (track - thumb) * (_scroll / _maxScroll);
+            c.Fill(new RectF(W - 9, at, 4, thumb), 0x66B9AEA4, 2);
+        }
+    }
+
+
+    private static void Scroll(float by)
+    {
+        if (_onboarding || _dialog != Dialog.None || _appPicker || _modelPicker || _maxScroll <= 0) return;
+        float to = Math.Clamp(_scroll + by, 0, _maxScroll);
+        if (to == _scroll) return;
+        _scroll = to;
+        Refresh();
+    }
     private static float HoverOf(string id) => Anim("hover:" + id, _hover == id ? 1 : 0);
     private static bool Pressed(string id) => _pressed == id && _hover == id;
 
@@ -695,6 +745,7 @@ internal static unsafe partial class Ui
         c.Fill(r, Pal.Field, 9);
         c.Stroke(r, focused ? Pal.Clay : Pal.Line, 9, focused ? 1.5f : 1);
         float eh = 22;
-        _editAt = new RectF(r.X + 14, r.Y + (r.H - eh) / 2, r.W - 28, eh);
+        _editAt = new RectF(r.X + 14, r.Y + (r.H - eh) / 2 - (_inPage ? _scroll : 0), r.W - 28, eh);
+        if (_editAt is RectF e && (e.Y < PageTop || e.Bottom > H - 4)) _editAt = null;   // a real window: never half out of sight
     }
 }

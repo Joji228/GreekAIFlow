@@ -33,6 +33,7 @@ internal static unsafe partial class Gdip
     [LibraryImport(Dll)] public static partial int GdipSetTextRenderingHint(nint graphics, int hint);
     [LibraryImport(Dll)] public static partial int GdipSetInterpolationMode(nint graphics, int mode);
     [LibraryImport(Dll)] public static partial int GdipScaleWorldTransform(nint graphics, float sx, float sy, int order);
+    [LibraryImport(Dll)] public static partial int GdipTranslateWorldTransform(nint graphics, float dx, float dy, int order);
     [LibraryImport(Dll)] public static partial int GdipGraphicsClear(nint graphics, uint argb);
     [LibraryImport(Dll)] public static partial int GdipSetClipRect(nint graphics, float x, float y, float w, float h, int mode);
     [LibraryImport(Dll)] public static partial int GdipResetClip(nint graphics);

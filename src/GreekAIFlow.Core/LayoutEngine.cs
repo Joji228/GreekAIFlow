@@ -41,6 +41,14 @@ public sealed record LayoutSettings
     /// <summary>Words just before it are retyped too if the whole stretch then reads this many nats better.</summary>
     public double SpanMargin { get; init; } = 1.0;
     public int MaxSpan { get; init; } = 4;
+    /// <summary>
+    /// When a word is retyped, all the words before it in the same sentence (typed in the same layout, even ones that
+    /// looked right alone) are retyped too if the sentence then reads this many nats better, plus SentencePerWord a word.
+    /// </summary>
+    public double SentenceMargin { get; init; } = 4.0;
+    public double SentencePerWord { get; init; } = 1.0;
+    /// <summary>Speed: the whole sentence is not tried when its words, each on its own, read this many nats better as typed.</summary>
+    public double SentenceGate { get; init; } = 20.0;
     /// <summary>Also fix Greek spelling and accents.</summary>
     public bool Spelling { get; init; }
     // Nats a spelling fix must win by, by kind of fix (tuned on the dev split with gaf/spelltune.py).
@@ -60,6 +68,12 @@ public sealed record LayoutSettings
     /// <summary>Judge a word's spelling when the next word ends, with that word as context (call <see
     /// cref="LayoutEngine.Flush"/> when typing stops, so the last word is judged too).</summary>
     public bool SpellLater { get; init; } = true;
+    /// <summary>
+    /// A word left as typed is still read by the model with the spelling it likes best (when that wins by more than
+    /// this many nats), so one unsure word typed without accents does not make the model expect no accents after it.
+    /// Negative: off.
+    /// </summary>
+    public double SpellContextMargin { get; init; } = 0.0;
     /// <summary>Switch the window's keyboard after a fix, so the next words come out right.</summary>
     public bool SwitchKeyboard { get; init; } = true;
     /// <summary>Backspace twice right after a fix puts back what was typed.</summary>
@@ -87,6 +101,8 @@ public sealed class LayoutEngine
         public string Sep = "";
         public bool SepPortable = true;
         public bool Settled;
+        public bool Locked;                       // kept as typed on purpose: never retyped later
+        public double Lead;                       // how much better the other layout read when it was decided (nats)
         public required CharModel.State After;   // the model's state after Screen (not Sep)
     }
 
@@ -103,6 +119,7 @@ public sealed class LayoutEngine
     private Layout _wordLayout;
     private bool _wordInvalid, _keepWord, _inAddress, _freshField = true;
     private UndoInfo? _undo;
+    private string? _spellGuess;            // set by Spell: the spelling the model likes best, when not good enough to show
     private Word? _pending;                 // SpellLater: the word whose spelling is judged when the next word ends
 
     public LayoutSettings Settings { get; set; }
@@ -215,12 +232,15 @@ public sealed class LayoutEngine
             curWord = shown;
         }
         string tail = boundary.Kind == KeyKind.Space ? " " : "";
-        string? fixedPrev = Spell(prevBefore, prevScreen, prev.Sep + curWord + tail, prevToken);
-        if (fixedPrev == null) return action;
+        // A next word typed without accents would pull the model towards none here: judge the word without it then.
+        string after = Spelling.LacksAccent(curWord) ? prev.Sep : prev.Sep + curWord + tail;
+        string? fixedPrev = Spell(prevBefore, prevScreen, after, prevToken);
+        string? read = fixedPrev ?? _spellGuess;
+        if (read == null) return action;
 
-        prev.Screen = fixedPrev;
+        if (fixedPrev != null) prev.Screen = fixedPrev;
         prev.After = prevBefore.Clone();
-        _model.Read(prev.After, fixedPrev);
+        _model.Read(prev.After, read);
         int at = _history.IndexOf(prev);
         if (at >= 0 && at + 1 < _history.Count)
         {
@@ -229,6 +249,7 @@ public sealed class LayoutEngine
             _model.Read(cur.After, prev.Sep);
             _model.Read(cur.After, cur.Screen);
         }
+        if (fixedPrev == null) return action;   // only the model's reading changed
         _undo = null;
         return new KeyAction(true, prevScreen.Length + prev.Sep.Length + shown.Length, fixedPrev + prev.Sep + newCur,
             PressEnter: action.PressEnter || (!action.Swallow && boundary.Kind == KeyKind.Enter),
@@ -248,7 +269,11 @@ public sealed class LayoutEngine
         int pi = _history.Count - 1;
         CharModel.State before = StateBefore(pi);
         string? fixedWord = Spell(before, p.Screen, "", TokenBefore(pi));
-        if (fixedWord == null) return KeyAction.PassThrough;
+        if (fixedWord == null)
+        {
+            if (_spellGuess != null) { p.After = before.Clone(); _model.Read(p.After, _spellGuess); }
+            return KeyAction.PassThrough;
+        }
         string old = p.Screen;
         p.Screen = fixedWord;
         p.After = before.Clone();
@@ -327,10 +352,12 @@ public sealed class LayoutEngine
         if (alt == null || alt == screen || !(screen + alt).Any(char.IsLetter))
         {
             word.Settled = !screen.Any(char.IsLetter) || alt == null;
+            word.Locked = alt == null;
             return Keep(word, context, sep, portable, lineEnds, tail, typedIn);
         }
 
         double a = _model.LogProb(context, screen + tail), b = _model.LogProb(context, alt + tail);
+        word.Lead = b - a;
         if (b - a < Settings.Margin)
         {
             word.Settled = a - b > Settings.Margin;
@@ -354,14 +381,19 @@ public sealed class LayoutEngine
             _model.Read(state, w.Sep);
             converted.Append(w.Screen).Append(w.Sep);
         }
-        if (target == Layout.Greek && Spell(state, alt, tail) is string better) alt = better;
+        string readAs = alt;
+        if (target == Layout.Greek)
+        {
+            if (Spell(state, alt, tail) is string better) alt = readAs = better;
+            else if (_spellGuess != null) readAs = _spellGuess;
+        }
         original.Append(screen);
         converted.Append(alt);
         word.Screen = alt;
         word.Layout = target;
         word.Settled = true;
         word.After = state.Clone();
-        _model.Read(word.After, alt);
+        _model.Read(word.After, readAs);
 
         string boundaryText = "";
         bool replay = false;
@@ -401,47 +433,86 @@ public sealed class LayoutEngine
             return new KeyAction(true, old.Length, better + sep, PressEnter: lineEnds);
         }
         word.After = context.Clone();
-        _model.Read(word.After, word.Screen);
+        _model.Read(word.After, typedIn == Layout.Greek && Settings.Spelling ? _spellGuess ?? word.Screen : word.Screen);
         AddToHistory(word, sep, portable, lineEnds);
         return KeyAction.PassThrough;
     }
 
     private int ChooseSpan(Layout typedIn, Layout target, string altWithTail)
     {
-        List<int> cands = new();
-        for (int k = 1; k <= Settings.MaxSpan && k <= _history.Count; k++)
+        // Near: the unsettled words just before it. Far: every word back to the start of the sentence, settled or not.
+        int near = 0, far = 0;
+        for (int k = 1; k <= _history.Count; k++)
         {
             Word w = _history[^k];
-            if ((w.Settled && w.Screen.Any(char.IsLetter)) || w.Layout != typedIn || w.Sep.Length == 0 || !w.SepPortable
+            if (w.Locked || w.Layout != typedIn || w.Sep.Length == 0 || !w.SepPortable
                 || Retype(w.Keys, target, w.Sep) == null) break;   // some keys have no character on the other layout
-            cands.Add(k);
+            if (near == k - 1 && k <= Settings.MaxSpan && !(w.Settled && w.Screen.Any(char.IsLetter))) near = k;
+            if (far == k - 1 && !EndsSentence(w)) far = k;
+            if (near < k && far < k) break;
         }
-        if (cands.Count == 0) return 0;
-        int kMax = cands[^1], start = _history.Count - kMax;
-        CharModel.State ctx = StateBefore(start);
-        double Score(int k)
+        if (far < 2 || Settings.SentenceMargin < 0 || far <= near) far = 0;   // one word back is the near span's job
+        if (far > 0)
         {
-            StringBuilder sb = new();
-            for (int i = 0; i < kMax; i++)
-            {
-                Word w = _history[start + i];
-                sb.Append(i >= kMax - k ? Retype(w.Keys, target, w.Sep) : w.Screen).Append(w.Sep);
-            }
-            return _model.LogProb(ctx, sb + altWithTail);
+            // Words that read clearly better as typed, each on its own, make the whole sentence retyped a long shot:
+            // do not spend the time.
+            double lead = 0;
+            for (int k = near + 1; k <= far; k++) lead += _history[^k].Lead;
+            if (lead < -Settings.SentenceGate) far = 0;
         }
-        double none = Score(0), bestGain = 0;
         int span = 0;
-        foreach (int k in cands)
+        double best = 0;   // the best reading of the near words and this one, from just before the near words
+        if (near > 0)
         {
-            double gain = Score(k) - none;
-            if (gain > Settings.SpanMargin && gain > bestGain) { span = k; bestGain = gain; }
+            int start = _history.Count - near;
+            CharModel.State ctx = StateBefore(start);
+            double none = _model.LogProb(ctx, Stretch(start, near, 0, target) + altWithTail);
+            best = none;
+            for (int k = 1; k <= near; k++)
+            {
+                double s = _model.LogProb(ctx, Stretch(start, near, k, target) + altWithTail);
+                if (s - none > Settings.SpanMargin && s > best) { span = k; best = s; }
+            }
+        }
+        if (far > 0)
+        {
+            // The whole sentence retyped, against the best near choice: both read from just before the sentence;
+            // the near choice is the words left as they are (already read by the model) and then its own reading.
+            int start = _history.Count - far;
+            CharModel.State ctx = StateBefore(start);
+            double all = _model.LogProb(ctx, Stretch(start, far, far, target) + altWithTail);
+            double keep = near > 0
+                ? _model.LogProb(ctx, Stretch(start, far - near, 0, target)) + best
+                : _model.LogProb(ctx, Stretch(start, far, 0, target) + altWithTail);
+            if (all - keep > Settings.SentenceMargin + Settings.SentencePerWord * far) span = far;
         }
         return span;
+    }
+
+    /// <summary>History words [start, start+count) with their separators, the last k of them retyped in the target layout.</summary>
+    private string Stretch(int start, int count, int k, Layout target)
+    {
+        StringBuilder sb = new();
+        for (int i = 0; i < count; i++)
+        {
+            Word w = _history[start + i];
+            sb.Append(i >= count - k ? Retype(w.Keys, target, w.Sep) : w.Screen).Append(w.Sep);
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Whether a sentence ends after this word (its separator, or the word's own last character, is . ! or ?).</summary>
+    private static bool EndsSentence(Word w)
+    {
+        foreach (char c in w.Sep) if (c is '.' or '!' or '?' or ';' or '·' or '\n' or '\r') return true;
+        string t = w.Screen.TrimEnd();
+        return t.Length > 0 && t[^1] is '.' or '!' or '?';
     }
 
     /// <summary>A better spelling of a Greek word (punctuation stuck to it kept), or null.</summary>
     private string? Spell(CharModel.State context, string text, string tail, string? prevToken = null)
     {
+        _spellGuess = null;
         if (!Settings.Spelling) return null;
         int start = 0, end = text.Length;
         while (start < end && !char.IsLetter(text[start])) start++;
@@ -457,6 +528,12 @@ public sealed class LayoutEngine
         if (scores == null) { SpellChecksDropped++; return null; }
         string prev = prevToken ?? TokenBefore(_history.Count);
         string best = Spelling.Choose(core, cands, scores, Spelling.SentenceStart(prev), Settings);
+        if (best == core && Settings.SpellContextMargin >= 0)
+        {
+            int top = 0;
+            for (int i = 1; i < scores.Length; i++) if (scores[i] > scores[top]) top = i;
+            if (top > 0 && scores[top] - scores[0] > Settings.SpellContextMargin) _spellGuess = text[..start] + cands[top] + text[end..];
+        }
         return best == core ? null : text[..start] + best + text[end..];
     }
 

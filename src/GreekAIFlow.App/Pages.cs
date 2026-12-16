@@ -74,7 +74,7 @@ internal static partial class Ui
             case Page.Typing: DrawTyping(c); break;
             case Page.Spelling: DrawSpelling(c); break;
             case Page.Exceptions: DrawExceptions(c); break;
-            case Page.Model: DrawModel(c); break;
+            case Page.Models: DrawModels(c); break;
             case Page.About: DrawAbout(c); break;
         }
     }
@@ -106,7 +106,7 @@ internal static partial class Ui
         [
             (Texts.TileFixed, App.FixesTotal.ToString("#,0", Texts.Culture), Texts.TileFixedSub(App.FixesSession)),
             (Texts.TileSpeed, speed, Texts.TileSpeedSub),
-            (Texts.TileModel, Texts.ModelName, Texts.TileModelSub(App.Parameters)),
+            (Texts.TileModel, Models.Current.Name, Texts.TileModelSub(App.Parameters)),
         ];
         for (int i = 0; i < 3; i++)
         {
@@ -429,59 +429,166 @@ internal static partial class Ui
         }
     }
 
-    // ------------------------------------------------------------------ εʹ model
+    // ------------------------------------------------------------------ εʹ models
 
-    private static void DrawModel(Canvas c)
+    private static bool _modelPicker;
+    private static ModelInfo? _deleteTarget;
+
+    private static void DrawModels(Canvas c)
     {
-        float y = Header(c, Texts.ModelTitle, Texts.ModelSub);
-
+        float y = Header(c, Texts.ModelsTitle, Texts.ModelsSub);
+        const float pad = 18;
+        float left = X0 + pad, inner = CW - 2 * pad;
+        var current = Models.Current;
         var m = App.Model;
-        string speed = double.IsNaN(App.KeyMs) ? Texts.NotYet : $"{App.KeyMs:0.0} ms {Texts.PerKey}";
-        (string Label, string Value)[] facts =
-        [
-            (Texts.FactKind, Texts.FactKindValue),
-            (Texts.FactSize, Texts.ParametersLong(App.Parameters)),
-            (Texts.FactLayers, $"{m.Layers} × {m.Hidden}"),
-            (Texts.FactAlphabet, Texts.Characters(m.VocabSize)),
-            (Texts.FactLoaded, Texts.LoadedValue(App.ModelFromFile, App.ModelLoadMs)),
-            (Texts.FactSpeed, speed),
-        ];
-        var card = new RectF(X0, y, CW, 3 * 44 + 14);
+
+        // In use: a drop-down to switch, and the facts of the model loaded now.
+        var card = new RectF(X0, y, CW, 84);
         Card(c, card);
-        float colW = (CW - 36) / 2;
-        for (int i = 0; i < facts.Length; i++)
-        {
-            float fx = X0 + 18 + (i % 2) * colW, fy = y + 7 + (i / 2) * 44;
-            if (i % 2 == 1) c.Line(fx - 10, fy + 8, fx - 10, fy + 38, Pal.Line);
-            c.Text(Caps(facts[i].Label), fx + (i % 2) * 6, fy + 7, colW - 20, Font.Label, Pal.Stone);
-            c.Line(facts[i].Value, new RectF(fx + (i % 2) * 6, fy + 20, colW - 20, 22), Font.BodyBold, Pal.Cream);
-        }
-        y = card.Bottom + 18;
+        c.Text(Caps(Texts.InUse), left, y + 14, 200, Font.Label, Pal.Stone);
+        var field = new RectF(left, y + 34, 250, 36);
+        string shown = Models.Switching is { } s ? Texts.LoadingModel(s.Name) : current.Name;
+        float fh = MathF.Max(HoverOf("models:pick"), _modelPicker ? 1 : 0);
+        c.Fill(field, Pal.Mix(Pal.Field, 0xFF3A2A21, fh), 9);
+        c.Stroke(field, _modelPicker ? Pal.Clay : Pal.Mix(Pal.Line, Pal.ClayLow, fh), 9);
+        c.Line(shown, new RectF(field.X + 14, field.Y, field.W - 44, field.H), Font.BodyBold, Pal.Cream);
+        float vx = field.Right - 20, vy = field.Y + field.H / 2;   // the ▾
+        c.Line(vx - 5, vy - 2.5f, vx, vy + 2.5f, Pal.ClayHi, 1.5f);
+        c.Line(vx, vy + 2.5f, vx + 5, vy - 2.5f, Pal.ClayHi, 1.5f);
+        Hotspot("models:pick", field, () => _modelPicker = !_modelPicker);
+        FocusRing(c, "models:pick", field.Inflate(2), 11);
+        float fx = field.Right + 20, fw = card.Right - pad - fx;
+        c.Line(Texts.ModelFacts(App.Parameters, m.Layers, m.Hidden), new RectF(fx, y + 32, fw, 20), Font.Small, Pal.Text2);
+        if (Models.Error is { } error)
+            c.Line(Texts.ModelFailed(error), new RectF(fx, y + 52, fw, 20), Font.Small, Pal.Ochre);
+        else
+            c.Line(Texts.ModelLoaded(App.ModelLoadMs, App.KeyMs), new RectF(fx, y + 52, fw, 20), Font.Small, Pal.Stone);
+        y = card.Bottom + 16;
 
-        y = Label(c, Texts.HowItWorks, X0, y);
-        float sw = (CW - 24) / 3;
-        string[] greek = ["α", "β", "γ"];
-        float stepsH = Texts.Steps.Max(s => c.Measure(s, Font.Small, sw - 32).H) + 52;
-        for (int i = 0; i < 3; i++)
+        // All models: download, use, delete.
+        var all = Models.All();
+        const float rowH = 52, headH = 52;
+        float room = H - 22 - y - headH - 8;
+        int fits = Math.Max(1, (int)(room / rowH));
+        bool more = all.Count > fits;
+        int rows = more ? fits - 1 : all.Count;
+        float listH = headH + rows * rowH + (more ? 30 : 0) + 8;
+        card = new RectF(X0, y, CW, listH);
+        Card(c, card);
+        c.Text(Caps(Texts.AllModels), left, y + 20, 200, Font.Label, Pal.Stone);
+        var folder = QuietButton(c, "models:folder", card.Right - pad, y + 12, Texts.OpenFolder, () => App.Open(Models.Folder));
+        if (Models.Others().Count > 0)
+            QuietButton(c, "models:keep", folder.X - 8, y + 12, Texts.KeepOnly, () => { _dialog = Dialog.ConfirmKeepOne; _focus = "dlg:cancel"; Refresh(); });
+        float ry = y + headH;
+        for (int i = 0; i < rows; i++)
         {
-            var r = new RectF(X0 + i * (sw + 12), y, sw, stepsH);
-            Card(c, r);
-            c.Circle(r.X + 29, r.Y + 26, 12, Pal.Clay);
-            c.Centered(greek[i], new RectF(r.X + 17, r.Y + 13, 24, 25), Font.BodyBold, Pal.Ink);
-            if (i < 2) c.Line(r.Right + 2, r.Y + 26, r.Right + 10, r.Y + 26, Pal.Clay, 1.5f);
-            c.Text(Texts.Steps[i], r.X + 16, r.Y + 46, sw - 32, Font.Small, Pal.Text2);
+            var info = all[i];
+            c.Line(left, ry, card.Right - pad, ry, Pal.Line);
+            DrawModelRow(c, info, left, ry, inner);
+            ry += rowH;
         }
-        y += stepsH + 18;
+        if (more) c.Line(Texts.MoreModels(all.Count - rows), new RectF(left, ry + 2, inner, 24), Font.Small, Pal.Stone);
 
-        y = Label(c, Texts.InTests, X0, y);
-        foreach (var (label, value) in Texts.TestBars)
+        if (_modelPicker) DrawModelPicker(c, field);
+    }
+
+    private static void DrawModelRow(Canvas c, ModelInfo info, float x, float y, float w)
+    {
+        bool inUse = info == Models.Current;
+        string? tag = info.BuiltIn ? Texts.TagBuiltIn : info.Custom ? Texts.TagOwn
+            : info.Ms > 10 ? Texts.TagSlow : info.Id == "epsilon-1.gafm" ? Texts.TagOld : null;
+        float nw = c.Measure(info.Name, Font.BodyBold).W;
+        c.Line(info.Name, new RectF(x, y + 7, MathF.Min(nw + 4, w - 200), 22), Font.BodyBold, inUse ? Pal.ClayHi : Pal.Cream);
+        float tx = x + MathF.Min(nw + 4, w - 200) + 8;
+        if (info.BuiltIn)
         {
-            c.Line(label, new RectF(X0, y, 300, 24), Font.Small, Pal.Text2);
-            var track = new RectF(X0 + 310, y + 9, CW - 310 - 60, 6);
-            c.Fill(track, Pal.OffTrack, 3);
-            c.Fill(new RectF(track.X, track.Y, track.W * (float)value / 100, 6), Pal.Clay, 3);
-            c.Line(value.ToString(value >= 99.95 ? "0" : "0.#", Texts.Culture) + "%", new RectF(track.Right + 10, y, 50, 24), Font.SmallBold, Pal.Cream);
-            y += 23;
+            tx = Tag(c, Texts.TagRecommended, tx, y + 9, Pal.ClayHi);
+        }
+        if (tag != null) Tag(c, tag, tx, y + 9, Pal.Text2);
+        c.Line(Texts.ModelLine(info), new RectF(x, y + 28, w - 150, 18), Font.Small, Pal.Stone);
+
+        // The action, at the right.
+        float right = x + w, by = y + 10;
+        string id = "model:" + (info.BuiltIn ? "builtin" : info.Id);
+        if (inUse)
+        {
+            float iw = c.Measure(Texts.InUse, Font.SmallBold).W;
+            c.Circle(right - iw - 12, y + 26, 4, Pal.Clay);
+            c.Line(Texts.InUse, new RectF(right - iw, y, iw + 2, 52), Font.SmallBold, Pal.ClayHi);
+        }
+        else if (Models.Switching == info)
+            c.Text(Texts.Loading, right - 160, y + 17, 160, Font.SmallBold, Pal.Text2, Align.Far);
+        else if (Models.Progress(info) is int p)
+        {
+            var track = new RectF(right - 150, y + 25, 110, 4);
+            c.Fill(track, Pal.OffTrack, 2);
+            c.Fill(new RectF(track.X, track.Y, track.W * p / 100f, 4), Pal.Clay, 2);
+            c.Text($"{p}%", right - 34, y + 17, 34, Font.SmallBold, Pal.Cream, Align.Far);
+        }
+        else if (Models.Installed(info))
+        {
+            float uw = ButtonWidth(c, Texts.UseModel) - 6;
+            Button(c, id + ":use", new RectF(right - uw, by, uw, 32), Texts.UseModel, false, () => { _modelPicker = false; Models.Use(info); });
+            if (!info.BuiltIn)
+                QuietButton(c, id + ":delete", right - uw - 8, by, Texts.Delete, () =>
+                {
+                    if (info.Custom) { _deleteTarget = info; _dialog = Dialog.ConfirmDelete; _focus = "dlg:cancel"; Refresh(); }
+                    else Models.Delete(info);
+                });
+        }
+        else
+        {
+            string text = Models.DownloadFailed(info) ? Texts.TryAgain : Texts.DownloadSize(info.Bytes);
+            float dw = ButtonWidth(c, text) - 6;
+            Button(c, id + ":get", new RectF(right - dw, by, dw, 32), text, false, () => Models.Download(info));
+        }
+    }
+
+    /// <summary>A small pill after a model's name; returns where the next one can start.</summary>
+    private static float Tag(Canvas c, string text, float x, float y, uint color)
+    {
+        float w = c.Measure(Caps(text), Font.Label).W + 20;
+        var r = new RectF(x, y - 1, w, 20);
+        c.Fill(r, Pal.Field, 10);
+        c.Stroke(r, Pal.Line, 10);
+        c.Centered(Caps(text), r, Font.Label, color);
+        return r.Right + 6;
+    }
+
+    /// <summary>The drop-down under "In use": the models on this PC; a click switches to one.</summary>
+    private static void DrawModelPicker(Canvas c, RectF anchor)
+    {
+        c.Fill(new RectF(Side, 0, W - Side, H), 0x59000000);
+        Hotspot("mpicker:out", new RectF(0, 0, W, H), () => _modelPicker = false, focusable: false);
+        var models = Models.InstalledModels();
+        const float w = 400, rowH = 48;
+        var box = new RectF(anchor.X, anchor.Bottom + 6, w, 12 + models.Count * rowH);
+        for (int i = 4; i >= 1; i--)
+            c.Fill(new RectF(box.X - i, box.Y - i + 4, box.W + 2 * i, box.H + 2 * i), (uint)(0x12 - i * 2) << 24, 14 + i);
+        c.Fill(box, Pal.Card, 14);
+        c.Stroke(box, 0xFF463A33, 14);
+        Hotspot("mpicker:box", box, () => { }, focusable: false);
+        float y = box.Y + 6;
+        foreach (var info in models)
+        {
+            string id = "mpick:" + (info.BuiltIn ? "builtin" : info.Id);
+            bool on = info == Models.Current;
+            var row = new RectF(box.X + 6, y, w - 12, rowH);
+            float hover = HoverOf(id);
+            if (hover > 0) c.Fill(row, Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
+            if (on)
+            {
+                float cx = row.X + 20, cy = y + rowH / 2;   // a tick
+                c.Line(cx - 5, cy, cx - 1.5f, cy + 4, Pal.ClayHi, 2);
+                c.Line(cx - 1.5f, cy + 4, cx + 6, cy - 5, Pal.ClayHi, 2);
+            }
+            c.Line(info.Name, new RectF(row.X + 40, y + 5, w - 60, 22), Font.BodyBold, on ? Pal.ClayHi : Pal.Cream);
+            string sub = info.Tested ? Texts.ModelLine(info) : Texts.TagOwn;
+            c.Line(sub, new RectF(row.X + 40, y + 25, w - 60, 18), Font.Small, Pal.Stone);
+            var chosen = info;
+            Hotspot(id, row, () => { _modelPicker = false; Models.Use(chosen); });
+            FocusRing(c, id, row, 9);
+            y += rowH;
         }
     }
 
@@ -570,9 +677,22 @@ internal static partial class Ui
     {
         c.Fill(new RectF(0, 0, W, H), 0xC0100C0A);
         const float dw = 460;
-        bool confirm = _dialog == Dialog.ConfirmUninstall;
-        string title = confirm ? Texts.UninstallTitle : _removedOk ? Texts.RemovedTitle : Texts.RemovedPartlyTitle;
-        string body = confirm ? Texts.UninstallBody(App.ExeName) : Texts.RemovedBody(App.ExeName);
+        bool models = _dialog is Dialog.ConfirmKeepOne or Dialog.ConfirmDelete;
+        bool confirm = _dialog == Dialog.ConfirmUninstall || models;
+        string title = _dialog switch
+        {
+            Dialog.ConfirmKeepOne => Texts.KeepOneTitle,
+            Dialog.ConfirmDelete => Texts.DeleteTitle(_deleteTarget?.Name ?? ""),
+            Dialog.ConfirmUninstall => Texts.UninstallTitle,
+            _ => _removedOk ? Texts.RemovedTitle : Texts.RemovedPartlyTitle,
+        };
+        string body = _dialog switch
+        {
+            Dialog.ConfirmKeepOne => Texts.KeepOneBody(Models.Others().Select(m => m.Name), Models.Current.Name),
+            Dialog.ConfirmDelete => Texts.DeleteOwnBody,
+            Dialog.ConfirmUninstall => Texts.UninstallBody(App.ExeName),
+            _ => Texts.RemovedBody(App.ExeName),
+        };
         string[] paragraphs = body.Split("\n\n");
         float th = c.Measure(title, Font.H2, dw - 56).H, bh = paragraphs.Sum(p => c.Measure(p, Font.Body, dw - 56).H + 10) - 10;
         float dh = 28 + th + 12 + bh + 28 + 36 + 24;
@@ -585,12 +705,18 @@ internal static partial class Ui
         float by = box.Bottom - 24 - 36;
         if (confirm)
         {
-            float uw = ButtonWidth(c, Texts.UninstallConfirm), cw = ButtonWidth(c, Texts.Cancel);
-            Button(c, "dlg:uninstall", new RectF(box.Right - 28 - uw, by, uw, 36), Texts.UninstallConfirm, false, () =>
+            string yes = models ? Texts.Delete : Texts.UninstallConfirm;
+            float uw = ButtonWidth(c, yes), cw = ButtonWidth(c, Texts.Cancel);
+            Button(c, "dlg:uninstall", new RectF(box.Right - 28 - uw, by, uw, 36), yes, false, () =>
             {
-                _removedOk = App.Uninstall();
-                _dialog = Dialog.Removed;
-                _focus = "dlg:close";
+                if (_dialog == Dialog.ConfirmKeepOne) { Models.KeepOnlyCurrent(); _dialog = Dialog.None; }
+                else if (_dialog == Dialog.ConfirmDelete) { if (_deleteTarget != null) Models.Delete(_deleteTarget); _deleteTarget = null; _dialog = Dialog.None; }
+                else
+                {
+                    _removedOk = App.Uninstall();
+                    _dialog = Dialog.Removed;
+                    _focus = "dlg:close";
+                }
                 Refresh();
             }, danger: true);
             Button(c, "dlg:cancel", new RectF(box.Right - 28 - uw - 10 - cw, by, cw, 36), Texts.Cancel, false, () => { _dialog = Dialog.None; Refresh(); });

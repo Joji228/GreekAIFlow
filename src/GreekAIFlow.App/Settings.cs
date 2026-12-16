@@ -23,6 +23,8 @@ internal sealed class Settings
     /// <summary>"el", "en", or empty to follow the Windows language.</summary>
     public string Language = "";
     /// <summary>Programs where the app stays off, by file name ("keepass.exe").</summary>
+    /// <summary>The model in use: a file name in the models folder, or empty for the one built in.</summary>
+    public string Model = "";
     public SortedSet<string> OffIn = new(StringComparer.OrdinalIgnoreCase);
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GreekAIFlow");
@@ -64,6 +66,7 @@ internal sealed class Settings
                     case "remember_undone": s.RememberUndone = flag; break;
                     case "language": s.Language = value is "el" or "en" ? value : ""; break;
                     case "fixes_total": if (long.TryParse(value, out long fixes)) s.FixesTotal = Math.Max(0, fixes); break;
+                    case "model": s.Model = value.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? value : ""; break;
                     case "off_in":
                         foreach (string app in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) s.OffIn.Add(app);
                         break;
@@ -83,7 +86,7 @@ internal sealed class Settings
             static string B(bool b) => b ? "1" : "0";
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
-                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\n" +
+                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\naccents_only={B(AccentsOnly)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\nmodel={Model}\n" +
                 $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }

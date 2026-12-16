@@ -1,0 +1,224 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+
+namespace GreekAIFlow.App;
+
+/// <summary>One model the app can use: built in, one to download from the project's releases, or a file the user added.</summary>
+internal sealed record ModelInfo(
+    string Id,          // the file name in the models folder ("" for the one built into the exe)
+    string Name,
+    long Bytes,
+    string Url,         // where to download it ("" when it is built in or the user's own)
+    string Sha256,
+    double Mixed, double Spelling, double SpellingOk, double Ms)   // test results; NaN when not tested
+{
+    public bool BuiltIn => Id.Length == 0;
+    public bool Custom => Url.Length == 0 && !BuiltIn;
+    public bool Tested => !double.IsNaN(Mixed);
+}
+
+/// <summary>
+/// The models: the one built into the exe, the others published with the releases, and any .gafm the user puts in
+/// the models folder (%LocalAppData%\GreekAIFlow\models). Downloads are checked against the SHA-256 written here,
+/// and the model in use can be changed while the app runs.
+/// </summary>
+internal static class Models
+{
+    public const string BuiltInResource = "epsilon-1.1.gafm";
+    private const string Release = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.1/";
+
+    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GreekAIFlow", "models");
+
+    // Test results: the same 500 sentences per test for every model, in the app's own engine; speed is the engine's
+    // time per word on one core of a 2.1 GHz server CPU (a laptop core is usually about as fast or faster).
+    public static readonly ModelInfo BuiltIn = new("", "Epsilon 1.1", 13_363_528, "", "",
+        80.8, 75.6, 98.2, 7.7);
+
+    public static readonly ModelInfo[] Catalog =
+    [
+        BuiltIn,
+        new("epsilon-1.1-large.gafm", "Epsilon 1.1 Large", 19_667_466, Release + "epsilon-1.1-large.gafm",
+            "c69ff392c59e5e82cd3feeaa9eca8f8ac4aa1aca5ba465bcb8c773324d2f0459", 78.8, 78.8, 98.6, 12.8),
+        new("epsilon-1.1-small.gafm", "Epsilon 1.1 Small", 7_663_944, Release + "epsilon-1.1-small.gafm",
+            "a581060cfd3b31b58a8adbca034229f2c197ae55f493db96566c0d74acbd5298", 77.0, 75.2, 97.2, 4.2),
+        new("epsilon-1.gafm", "Epsilon 1", 7_663_944, Release + "gru384.gafm",
+            "8ab5f1733e94d41c7a15c81f57368927dfbb459d5ee7cb3a96983525e6f35538", 73.6, 63.2, 98.4, 4.2),
+    ];
+
+    /// <summary>The model in use now.</summary>
+    public static ModelInfo Current { get; private set; } = BuiltIn;
+    /// <summary>The model being loaded, while a switch is under way.</summary>
+    public static ModelInfo? Switching { get; private set; }
+    /// <summary>The last switch or file that failed, to show why; cleared by the next action.</summary>
+    public static string? Error { get; private set; }
+
+    /// <summary>Download progress by model id (0–100).</summary>
+    private static readonly Dictionary<string, int> Downloads = new();
+    private static readonly HashSet<string> Failed = new();
+
+    public static string PathOf(ModelInfo m) => Path.Combine(Folder, m.Id);
+    public static bool Installed(ModelInfo m) => m.BuiltIn || File.Exists(PathOf(m));
+    public static int? Progress(ModelInfo m) => Downloads.TryGetValue(m.Id, out int p) ? p : null;
+    public static bool DownloadFailed(ModelInfo m) => Failed.Contains(m.Id);
+
+    /// <summary>The catalog, then the user's own .gafm files in the models folder.</summary>
+    public static List<ModelInfo> All()
+    {
+        var list = Catalog.ToList();
+        try
+        {
+            if (Directory.Exists(Folder))
+                foreach (string file in Directory.GetFiles(Folder, "*.gafm").Order(StringComparer.OrdinalIgnoreCase))
+                {
+                    string id = Path.GetFileName(file);
+                    if (Catalog.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))) continue;
+                    list.Add(new(id, Path.GetFileNameWithoutExtension(file), new FileInfo(file).Length, "", "",
+                        double.NaN, double.NaN, double.NaN, double.NaN));
+                }
+        }
+        catch (Exception e) { App.Log(e); }
+        return list;
+    }
+
+    public static List<ModelInfo> InstalledModels() => All().Where(Installed).ToList();
+
+    public static ModelInfo? Find(string id) => All().FirstOrDefault(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>At start: the model chosen in the settings, or the built-in one if that file is gone or broken.</summary>
+    public static (CharModel Model, long Ms) LoadAtStart(string chosen)
+    {
+        var watch = Stopwatch.StartNew();
+        if (chosen.Length > 0 && Find(chosen) is { } m && Installed(m))
+        {
+            try
+            {
+                var model = CharModel.Load(PathOf(m));
+                Current = m;
+                return (model, watch.ElapsedMilliseconds);
+            }
+            catch (Exception e) { App.Log(e); Error = e.Message; }
+        }
+        Current = BuiltIn;
+        return (LoadBuiltIn(), watch.ElapsedMilliseconds);
+    }
+
+    public static CharModel LoadBuiltIn()
+    {
+        using Stream stream = typeof(Models).Assembly.GetManifestResourceStream(BuiltInResource)
+                              ?? throw new FileNotFoundException("The model is missing from the exe.");
+        return CharModel.Load(stream);
+    }
+
+    /// <summary>Loads a model in the background, then makes it the one in use (and remembers the choice).</summary>
+    public static void Use(ModelInfo m)
+    {
+        if (Switching != null || m == Current || !Installed(m)) return;
+        Switching = m;
+        Error = null;
+        Ui.Refresh();
+        Task.Run(() =>
+        {
+            var watch = Stopwatch.StartNew();
+            try
+            {
+                CharModel model = m.BuiltIn ? LoadBuiltIn() : CharModel.Load(PathOf(m));
+                long ms = watch.ElapsedMilliseconds;
+                App.OnMain(() =>
+                {
+                    Switching = null;
+                    Current = m;
+                    App.UseModel(model, ms);
+                    App.Change(s => s.Model = m.Id);
+                });
+            }
+            catch (Exception e)
+            {
+                App.OnMain(() =>
+                {
+                    App.Log(e);
+                    Switching = null;
+                    Error = e.Message;
+                    Ui.Refresh();
+                });
+            }
+        });
+    }
+
+    /// <summary>Downloads a model of the catalog into the models folder, checking its SHA-256.</summary>
+    public static void Download(ModelInfo m)
+    {
+        if (m.Url.Length == 0 || Downloads.ContainsKey(m.Id) || Installed(m)) return;
+        Downloads[m.Id] = 0;
+        Failed.Remove(m.Id);
+        Error = null;
+        Ui.Refresh();
+        Task.Run(async () =>
+        {
+            string part = PathOf(m) + ".part";
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                using (var response = await Updater.Http.GetAsync(m.Url, HttpCompletionOption.ResponseHeadersRead))
+                {
+                    response.EnsureSuccessStatusCode();
+                    long total = response.Content.Headers.ContentLength ?? m.Bytes;
+                    await using var from = await response.Content.ReadAsStreamAsync();
+                    await using var to = File.Create(part);
+                    var buffer = new byte[81920];
+                    long got = 0;
+                    int read, shown = -1;
+                    while ((read = await from.ReadAsync(buffer)) > 0)
+                    {
+                        await to.WriteAsync(buffer.AsMemory(0, read));
+                        got += read;
+                        int percent = total > 0 ? (int)Math.Min(99, got * 100 / total) : 0;
+                        if (percent != shown) { shown = percent; App.OnMain(() => { Downloads[m.Id] = percent; Ui.Refresh(); }); }
+                    }
+                }
+                string actual;
+                await using (var file = File.OpenRead(part))
+                    actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
+                if (actual != m.Sha256) throw new InvalidDataException("The download does not match the release (SHA-256).");
+                CharModel.Load(part);   // make sure it opens before it is offered
+                File.Move(part, PathOf(m), true);
+                App.OnMain(() => { Downloads.Remove(m.Id); Ui.Refresh(); });
+            }
+            catch (Exception e)
+            {
+                try { File.Delete(part); } catch { }
+                App.OnMain(() =>
+                {
+                    App.Log(e);
+                    Downloads.Remove(m.Id);
+                    Failed.Add(m.Id);
+                    Ui.Refresh();
+                });
+            }
+        });
+    }
+
+    /// <summary>Deletes a downloaded or added model. The one in use and the built-in one stay.</summary>
+    public static void Delete(ModelInfo m)
+    {
+        if (m.BuiltIn || m == Current || Switching == m) return;
+        try { File.Delete(PathOf(m)); }
+        catch (Exception e) { App.Log(e); Error = e.Message; }
+        Failed.Remove(m.Id);
+        Ui.Refresh();
+    }
+
+    /// <summary>The models "keep only the one in use" would delete.</summary>
+    public static List<ModelInfo> Others() => InstalledModels().Where(m => !m.BuiltIn && m != Current && Switching != m).ToList();
+
+    public static void KeepOnlyCurrent()
+    {
+        foreach (var m in Others()) Delete(m);
+    }
+
+    /// <summary>On uninstall: the downloaded models go too.</summary>
+    public static void RemoveAll()
+    {
+        try { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); }
+        catch (Exception e) { App.Log(e); }
+    }
+}

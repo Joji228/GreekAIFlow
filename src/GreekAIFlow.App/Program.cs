@@ -30,33 +30,23 @@ internal static class Program
         Page? open = null;
         if (args.Length >= 1 && args[0] == "--open")
             open = args.Length >= 2 && Enum.TryParse(args[1], true, out Page page) ? page : Page.Home;
+        Settings settings = Settings.Load();
         CharModel model;
-        bool fromFile;
-        var watch = Stopwatch.StartNew();
-        try { (model, fromFile) = LoadModel(); }
+        long loadMs;
+        try { (model, loadMs) = Models.LoadAtStart(settings.Model); }
         catch (Exception e)
         {
             App.Log(e);
             Win32.MessageBox(0, Texts.ModelError(e.Message), Texts.Name, Win32.MB_OK | Win32.MB_ICONERROR);
             return 1;
         }
-        try { return App.Run(model, watch.ElapsedMilliseconds, fromFile, open); }
+        try { return App.Run(settings, model, loadMs, open); }
         catch (Exception e)
         {
             App.Log(e);
             Win32.MessageBox(0, e.Message, Texts.Name, Win32.MB_OK | Win32.MB_ICONERROR);
             return 1;
         }
-    }
-
-    /// <summary>The model is built into the exe; a gru384.gafm next to it takes its place (to try another model).</summary>
-    private static (CharModel Model, bool FromFile) LoadModel()
-    {
-        string beside = Path.Combine(AppContext.BaseDirectory, "gru384.gafm");
-        if (File.Exists(beside)) return (CharModel.Load(beside), true);
-        using Stream stream = typeof(Program).Assembly.GetManifestResourceStream("gru384.gafm")
-                              ?? throw new FileNotFoundException("The model is missing from the exe.");
-        return (CharModel.Load(stream), false);
     }
 
     /// <summary>
@@ -75,7 +65,7 @@ internal static class Program
         try
         {
             Stopwatch sw = Stopwatch.StartNew();
-            CharModel model = LoadModel().Model;
+            CharModel model = Models.LoadBuiltIn();
             Check("model", true, $"{model.Hidden} hidden, {model.Layers} layers, {sw.ElapsedMilliseconds} ms");
 
             var pipeline = new InputPipeline(new LayoutEngine(model));

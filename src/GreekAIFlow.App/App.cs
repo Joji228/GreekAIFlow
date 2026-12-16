@@ -8,7 +8,8 @@ namespace GreekAIFlow.App;
 /// </summary>
 internal static unsafe class App
 {
-    public const string Version = "0.5.0";
+    /// <summary>The version from the project file (such as "0.6.1"), so it always matches the release.</summary>
+    public static readonly string Version = typeof(App).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "0.0.0";
     public const string RepoUrl = "https://github.com/Joji228/GreekAIFlow";
 
     private const uint TrayMessage = Win32.WM_APP + 1;
@@ -51,7 +52,6 @@ internal static unsafe class App
     public static Keyboards Keyboards => _keyboards;
     public static CharModel Model { get; private set; } = null!;
     public static long ModelLoadMs { get; private set; }
-    public static bool ModelFromFile { get; private set; }
     /// <summary>Embedding, two GRU layers and the output layer, all of width Hidden.</summary>
     public static long Parameters => (long)Model.VocabSize * Model.Hidden * 2 + Model.VocabSize
                                      + (long)Model.Layers * 3 * (2L * Model.Hidden * Model.Hidden + 2 * Model.Hidden);
@@ -96,6 +96,7 @@ internal static unsafe class App
         bool ok = true;
         try { Settings.StartsWithWindows = false; } catch { ok = false; }
         try { if (Directory.Exists(Settings.Folder)) Directory.Delete(Settings.Folder, true); } catch { ok = false; }
+        Models.RemoveAll();
         StartsWithWindows = false;
         return ok;
     }
@@ -180,6 +181,24 @@ internal static unsafe class App
         StartsWithWindows = Settings.StartsWithWindows;
     }
 
+    private static void MakeEngine(CharModel model)
+    {
+        _engine = new LayoutEngine(model);
+        _engine.ReplaceKeptWords(_keptWords);
+        _engine.WordKeptAsTyped += word => { Settings.AddKeptWord(word); _keptWords.Add(word.Trim()); Ui.Refresh(); };
+        _pipeline = new InputPipeline(_engine);
+    }
+
+    /// <summary>Switches to another model while running (from the Models page): a new engine, the same settings.</summary>
+    public static void UseModel(CharModel model, long loadMs)
+    {
+        Model = model;
+        ModelLoadMs = loadMs;
+        MakeEngine(model);
+        _keyTicks = _keyCount = 0;   // the speed shown is the new model's
+        ApplySettings();
+    }
+
     public static void Open(string target)
     {
         try
@@ -190,20 +209,16 @@ internal static unsafe class App
         catch (Exception e) { Log(e); }
     }
 
-    public static int Run(CharModel model, long loadMs, bool fromFile, Page? open)
+    public static int Run(Settings settings, CharModel model, long loadMs, Page? open)
     {
         Model = model;
         ModelLoadMs = loadMs;
-        ModelFromFile = fromFile;
-        _settings = Settings.Load();
+        _settings = settings;
         Texts.Use(_settings.Language);
         Settings.MoveStartupHere();
         StartsWithWindows = Settings.StartsWithWindows;
-        _engine = new LayoutEngine(model);
         _keptWords = Settings.LoadKeptWords().ToList();
-        _engine.ReplaceKeptWords(_keptWords);
-        _engine.WordKeptAsTyped += word => { Settings.AddKeptWord(word); _keptWords.Add(word.Trim()); Ui.Refresh(); };
-        _pipeline = new InputPipeline(_engine);
+        MakeEngine(model);
         _keyboards = new Keyboards();
         ApplySettings();
 

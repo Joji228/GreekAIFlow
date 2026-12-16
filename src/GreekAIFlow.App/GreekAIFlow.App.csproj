@@ -10,7 +10,7 @@
     <AssemblyName>GreekAIFlow</AssemblyName>
     <Product>Greek AI Flow</Product>
     <Description>Fixes text typed in the wrong keyboard language, with a small model that runs on your computer</Description>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- One small native exe, no .NET needed on the PC -->
@@ -22,6 +22,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../GreekAIFlow.Core/GreekAIFlow.Core.csproj" />
-    <EmbeddedResource Include="../../models/gru384.gafm" LogicalName="gru384.gafm" />
+    <EmbeddedResource Include="../../models/epsilon-1.1.gafm" LogicalName="epsilon-1.1.gafm" />
   </ItemGroup>
 </Project>

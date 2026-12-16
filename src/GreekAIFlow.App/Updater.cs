@@ -31,11 +31,13 @@ internal static class Updater
     public static string? FeedOverride;
 
     private static string _zipUrl = "", _sha256 = "";
-    private static readonly HttpClient Http = MakeClient();
+    /// <summary>Also used for model downloads.</summary>
+    public static readonly HttpClient Http = MakeClient();
 
     private static HttpClient MakeClient()
     {
-        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        // A dead connection fails in 20 seconds instead of waiting out the whole download time.
+        var http = new HttpClient(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(20) }) { Timeout = TimeSpan.FromMinutes(10) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("GreekAIFlow/" + App.Version);
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return http;

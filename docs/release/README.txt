@@ -2,8 +2,8 @@ Greek AI Flow {VERSION}
 Type in Greek or English. The keyboard catches up.
 
 Fixes words typed in the wrong keyboard language as you type and, if you
-want, Greek spelling and accents. Epsilon 1, a tiny AI model, runs on this
-PC: nothing you type is sent anywhere. Windows 10 and 11, 64-bit.
+want, Greek spelling and accents. Epsilon 1.1, a tiny AI model, runs on
+this PC: nothing you type is sent anywhere. Windows 10 and 11, 64-bit.
 
 START
   1. Run GreekAIFlow-{VERSION}.exe. There is nothing to install.
@@ -12,13 +12,19 @@ START
   3. The ρ waits in the tray, by the clock. Just type.
 
 THE ρ IN THE TRAY
-  Double-click    settings, the model, exceptions, a box to try it
+  Double-click    settings, models, exceptions, a box to try it
   Right-click     the menu, with Pause
   Ctrl+Alt+G      pause or resume (change the keys or turn them off in
                   the window, under Typing)
 
   Undo a fix: press Backspace twice right after it.
   Greek or English: the switch at the bottom of the window's side bar.
+
+MODELS
+  Epsilon 1.1 is built in. Under Models you can download others
+  (Large, Small, the older Epsilon 1), switch between them while the app
+  runs, and delete the ones you do not use. Your own .gafm files go in
+  %LocalAppData%\GreekAIFlow\models (Open folder).
 
 UPDATES
   The app checks for a new version when it starts, when the PC wakes
@@ -29,7 +35,8 @@ UPDATES
 
 UNINSTALL
   Double-click the ρ, open About, press Uninstall. It deletes your settings
-  (%AppData%\GreekAIFlow) and closes the app. Then delete this folder.
+  (%AppData%\GreekAIFlow), the downloaded models and closes the app.
+  Then delete this folder.
 
 More: https://github.com/Joji228/GreekAIFlow
 
@@ -40,9 +47,10 @@ Greek AI Flow {VERSION}
 Γράψτε ελληνικά ή αγγλικά. Το πληκτρολόγιο ακολουθεί.
 
 Διορθώνει λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου καθώς γράφετε
-και, αν θέλετε, την ελληνική ορθογραφία και τους τόνους. Το Epsilon 1, ένα
-μικροσκοπικό μοντέλο τεχνητής νοημοσύνης, τρέχει σε αυτόν τον υπολογιστή: τίποτα από όσα
-γράφετε δεν στέλνεται πουθενά. Windows 10 και 11, 64-bit.
+και, αν θέλετε, την ελληνική ορθογραφία και τους τόνους. Το Epsilon 1.1,
+ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης, τρέχει σε αυτόν τον
+υπολογιστή: τίποτα από όσα γράφετε δεν στέλνεται πουθενά.
+Windows 10 και 11, 64-bit.
 
 ΕΚΚΙΝΗΣΗ
   1. Ανοίξτε το GreekAIFlow-{VERSION}.exe. Δεν χρειάζεται εγκατάσταση.
@@ -53,13 +61,19 @@ Greek AI Flow {VERSION}
   3. Το ρ περιμένει στη γραμμή εργασιών, δίπλα στο ρολόι. Απλώς γράψτε.
 
 ΤΟ ρ ΣΤΗ ΓΡΑΜΜΗ ΕΡΓΑΣΙΩΝ
-  Διπλό κλικ      ρυθμίσεις, το μοντέλο, εξαιρέσεις, χώρος για δοκιμή
+  Διπλό κλικ      ρυθμίσεις, μοντέλα, εξαιρέσεις, χώρος για δοκιμή
   Δεξί κλικ       το μενού, με την Παύση
   Ctrl+Alt+G      παύση ή συνέχεια (αλλάξτε τα πλήκτρα ή κλείστε το στο
                   παράθυρο, στην Πληκτρολόγηση)
 
   Αναίρεση διόρθωσης: Backspace δύο φορές αμέσως μετά.
   Ελληνικά ή αγγλικά: ο διακόπτης κάτω αριστερά στο παράθυρο.
+
+ΜΟΝΤΕΛΑ
+  Το Epsilon 1.1 είναι ενσωματωμένο. Στα Μοντέλα κατεβάζετε κι άλλα
+  (Large, Small, το παλαιότερο Epsilon 1), αλλάζετε μοντέλο ενώ τρέχει
+  η εφαρμογή και διαγράφετε όσα δεν χρησιμοποιείτε. Δικά σας αρχεία
+  .gafm μπαίνουν στο %LocalAppData%\GreekAIFlow\models (Φάκελος).
 
 ΕΝΗΜΕΡΩΣΕΙΣ
   Η εφαρμογή ψάχνει νέα έκδοση όταν ανοίγει, όταν ο υπολογιστής
@@ -71,7 +85,7 @@ Greek AI Flow {VERSION}
 
 ΑΠΕΓΚΑΤΑΣΤΑΣΗ
   Διπλό κλικ στο ρ, Σχετικά, Απεγκατάσταση. Διαγράφονται οι ρυθμίσεις
-  (%AppData%\GreekAIFlow) και η εφαρμογή κλείνει. Μετά διαγράψτε αυτόν
-  τον φάκελο.
+  (%AppData%\GreekAIFlow) και τα μοντέλα που κατεβάσατε, και η εφαρμογή
+  κλείνει. Μετά διαγράψτε αυτόν τον φάκελο.
 
 Περισσότερα: https://github.com/Joji228/GreekAIFlow

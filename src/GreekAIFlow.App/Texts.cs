@@ -44,8 +44,8 @@ internal static class Texts
     // ------------------------------------------------------------------ window: side bar
 
     public static string[] Pages => Greek
-        ? ["Αρχική", "Πληκτρολόγηση", "Ορθογραφία", "Εξαιρέσεις", "Το μοντέλο", "Σχετικά"]
-        : ["Home", "Typing", "Spelling", "Exceptions", "The model", "About"];
+        ? ["Αρχική", "Πληκτρολόγηση", "Ορθογραφία", "Εξαιρέσεις", "Μοντέλα", "Σχετικά"]
+        : ["Home", "Typing", "Spelling", "Exceptions", "Models", "About"];
     public static string StatusOn => T("On", "Ενεργό");
     public static string StatusPaused => T("Paused", "Σε παύση");
     public static string StatusHint => T($"Click or {Key}", $"Κλικ ή {Key}");
@@ -70,8 +70,6 @@ internal static class Texts
     public static string TileSpeedSub => T("per key, on your CPU", "ανά πλήκτρο, τοπικά");
     public static string TileModel => T("Model", "Μοντέλο");
     public static string TileModelSub(long parameters) => T($"{Millions(parameters)} parameters, offline", $"{Millions(parameters)} παράμετροι, χωρίς internet");
-    /// <summary>The model line made for this app, and the model in this version.</summary>
-    public static string ModelName => "Epsilon 1";
     public static string Millions(long n) => (n / 1e6).ToString("0.0", Culture) + (Greek ? " εκ." : "M");
     public static string TryTitle => T("Try it", "Δοκιμάστε το");
     public static string TryHint => T(
@@ -189,47 +187,47 @@ internal static class Texts
     public static string AddWord => T("Add", "Προσθήκη");
     public static string EditAsText => T("Edit as text…", "Ως κείμενο…");
 
-    // ------------------------------------------------------------------ εʹ model
+    // ------------------------------------------------------------------ εʹ models
 
-    public static string ModelTitle => ModelName;
-    public static string ModelSub => T("The first model of the Epsilon line, made for Greek AI Flow. It runs on this PC: nothing you type leaves your computer.",
-        "Το πρώτο μοντέλο της σειράς Epsilon, φτιαγμένο για το Greek AI Flow. Τρέχει σε αυτόν τον υπολογιστή: τίποτα από όσα γράφετε δεν φεύγει από αυτόν.");
-    public static string FactKind => T("Kind", "Είδος");
-    public static string FactKindValue => T("Character-level GRU", "GRU σε επίπεδο χαρακτήρα");
-    public static string FactSize => T("Size", "Μέγεθος");
-    public static string ParametersLong(long n) => T($"{n / 1e6:0.00} million parameters", $"{(n / 1e6).ToString("0.00", Culture)} εκατ. παράμετροι");
-    public static string FactLayers => T("Layers", "Επίπεδα");
-    public static string FactAlphabet => T("Alphabet", "Αλφάβητο");
-    public static string Characters(int n) => T($"{n} characters, Greek and English", $"{n} χαρακτήρες, ελληνικοί και αγγλικοί");
-    public static string FactLoaded => T("Loaded", "Φόρτωση");
-    public static string LoadedValue(bool fromFile, long ms) => fromFile
-        ? T($"from gru384.gafm, {ms} ms", $"από το gru384.gafm, {ms} ms")
-        : T($"built in, {ms} ms", $"ενσωματωμένο, {ms} ms");
-    public static string FactSpeed => T("Speed", "Ταχύτητα");
-    public static string PerKey => T("per key", "ανά πλήκτρο");
-    public static string NotYet => T("type something first", "γράψτε κάτι πρώτα");
-    public static string HowItWorks => T("How it decides", "Πώς αποφασίζει");
-    public static string[] Steps => Greek
-        ?
-        [
-            "Γράφετε μια λέξη με όποιο πληκτρολόγιο είναι ενεργό.",
-            "Το μοντέλο διαβάζει τα πλήκτρα και με τους δύο τρόπους, ελληνικά και αγγλικά, μαζί με ό,τι γράψατε πριν.",
-            "Αν μια ανάγνωση κερδίζει καθαρά, η λέξη ξαναγράφεται και αλλάζει το πληκτρολόγιο.",
-        ]
-        :
-        [
-            "You type a word with whichever keyboard is on.",
-            "The model reads the keys both ways, as Greek and as English, along with what you typed before.",
-            "If one reading clearly wins, the word is retyped and the keyboard switches.",
-        ];
-    public static string InTests => T("In tests (2,000 sentences each)", "Στις δοκιμές (2.000 προτάσεις η καθεμία)");
-    public static (string Label, double Value)[] TestBars =>
-    [
-        (T("Greek typed on the English keyboard, fixed", "Ελληνικά στο αγγλικό πληκτρολόγιο, διορθώθηκαν"), 99.6),
-        (T("English typed on the Greek keyboard, fixed", "Αγγλικά στο ελληνικό πληκτρολόγιο, διορθώθηκαν"), 99.2),
-        (T("Correct Greek left alone", "Σωστά ελληνικά, έμειναν ίδια"), 99.85),
-        (T("Spelling mistakes fixed (spelling on)", "Ορθογραφικά λάθη, διορθώθηκαν"), 63.2),
-    ];
+    public static string ModelsTitle => T("Models", "Μοντέλα");
+    public static string ModelsSub => T("Pick the model that fixes your typing. They all run on this PC, and switching takes a moment.",
+        "Διαλέξτε το μοντέλο που διορθώνει ό,τι γράφετε. Όλα τρέχουν σε αυτόν τον υπολογιστή και η αλλαγή γίνεται αμέσως.");
+    public static string InUse => T("In use", "Σε χρήση");
+    public static string LoadingModel(string name) => T($"Loading {name}…", $"Φόρτωση: {name}…");
+    public static string ModelFacts(long parameters, int layers, int hidden) =>
+        T($"{Millions(parameters)} parameters · {layers} × {hidden}", $"{Millions(parameters)} παράμετροι · {layers} × {hidden}");
+    public static string ModelLoaded(long ms, double keyMs) => double.IsNaN(keyMs)
+        ? T($"Loaded in {ms} ms", $"Φορτώθηκε σε {ms} ms")
+        : T($"Loaded in {ms} ms · {keyMs:0.0} ms per key", $"Φόρτωση {ms} ms · {keyMs.ToString("0.0", Culture)} ms ανά πλήκτρο");
+    public static string ModelFailed(string reason) => T($"That model could not be used: {reason}", $"Αυτό το μοντέλο δεν μπόρεσε να χρησιμοποιηθεί: {reason}");
+    public static string AllModels => T("All models", "Όλα τα μοντέλα");
+    public static string KeepOnly => T("Keep only the one in use", "Μόνο αυτό σε χρήση");
+    public static string OpenFolder => T("Open folder", "Φάκελος");
+    public static string TagBuiltIn => T("Built in", "Ενσωματωμένο");
+    public static string TagRecommended => T("Recommended", "Προτείνεται");
+    public static string TagSlow => T("Slower", "Πιο αργό");
+    public static string TagOld => T("Previous", "Προηγούμενο");
+    public static string TagOwn => T("Your file", "Δικό σας");
+    private static string MB(long bytes) => (bytes / 1e6).ToString("0", Culture);
+    public static string ModelLine(ModelInfo m) => m.Tested
+        ? T($"Mixed text {m.Mixed:0}% · spelling {m.Spelling:0}% · {m.Ms:0} ms a word · {MB(m.Bytes)} MB",
+            $"Μικτό κείμενο {m.Mixed:0}% · ορθογραφία {m.Spelling:0}% · {m.Ms:0} ms ανά λέξη · {MB(m.Bytes)} MB")
+        : T($"Added by you · {MB(m.Bytes)} MB · not tested", $"Το προσθέσατε εσείς · {MB(m.Bytes)} MB · χωρίς δοκιμές");
+    public static string ModelsHint => T("Mixed text: Greek and English in one sentence, fixed. Spelling: mistakes fixed with spelling on. Same 500 sentences each.",
+        "Μικτό κείμενο: ελληνικά και αγγλικά στην ίδια πρόταση, διορθώθηκαν. Ορθογραφία: λάθη που διορθώθηκαν με την ορθογραφία ενεργή. Ίδιες 500 προτάσεις στο καθένα.");
+    public static string UseModel => T("Use", "Χρήση");
+    public static string Loading => T("Loading…", "Φόρτωση…");
+    public static string DownloadSize(long bytes) => T($"Download · {MB(bytes)} MB", $"Λήψη · {MB(bytes)} MB");
+    public static string TryAgain => T("Download failed · try again", "Η λήψη απέτυχε · ξανά");
+    public static string Delete => T("Delete", "Διαγραφή");
+    public static string MoreModels(int n) => T($"and {n} more: open the menu above", $"και {n} ακόμη: ανοίξτε τη λίστα επάνω");
+    public static string KeepOneTitle => T("Keep only the model in use?", "Να μείνει μόνο το μοντέλο σε χρήση;");
+    public static string KeepOneBody(IEnumerable<string> names, string current) =>
+        T($"This deletes {string.Join(", ", names)} from this PC. {current} stays. Models from the list can be downloaded again any time.",
+          $"Διαγράφονται από τον υπολογιστή: {string.Join(", ", names)}. Το {current} μένει. Τα μοντέλα της λίστας κατεβαίνουν ξανά όποτε θέλετε.");
+    public static string DeleteTitle(string name) => T($"Delete {name}?", $"Διαγραφή του {name};");
+    public static string DeleteOwnBody => T("You added this file yourself, so the app cannot download it again.",
+        "Αυτό το αρχείο το προσθέσατε εσείς, οπότε η εφαρμογή δεν μπορεί να το κατεβάσει ξανά.");
 
     // ------------------------------------------------------------------ στʹ about
 
@@ -283,8 +281,8 @@ internal static class Texts
     public static string[] WelcomeSteps => Greek ? ["Καλώς ήρθατε", "Πληκτρολόγια", "Επιλογές", "Δοκιμή"] : ["Welcome", "Keyboards", "Choices", "Try it"];
     public static string WelcomeTitle => T("Welcome to Greek AI Flow", "Καλώς ήρθατε στο Greek AI Flow");
     public static string WelcomeBody => T(
-        "It fixes words typed in the wrong keyboard language as you type, with Epsilon 1, a tiny AI model that runs on your PC.",
-        "Διορθώνει λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου καθώς γράφετε, με το Epsilon 1, ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης που τρέχει στον υπολογιστή σας.");
+        "It fixes words typed in the wrong keyboard language as you type, with Epsilon 1.1, a tiny AI model that runs on your PC.",
+        "Διορθώνει λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου καθώς γράφετε, με το Epsilon 1.1, ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης που τρέχει στον υπολογιστή σας.");
     public static (string Title, string Desc)[] WelcomePoints =>
     [
         (T("Wrong keyboard? Keep typing.", "Λάθος πληκτρολόγιο; Συνεχίστε να γράφετε."),

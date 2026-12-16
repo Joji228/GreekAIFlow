@@ -3,7 +3,7 @@ using static GreekAIFlow.App.Gdip;
 
 namespace GreekAIFlow.App;
 
-internal enum Page { Home, Typing, Spelling, Exceptions, Model, About }
+internal enum Page { Home, Typing, Spelling, Exceptions, Models, About }
 
 /// <summary>Colours of the window: red-figure pottery, clay on black glaze.</summary>
 internal static class Pal
@@ -40,7 +40,7 @@ internal static unsafe partial class Ui
     private static float _scale = 1;
     private static bool _registered;
 
-    private enum Dialog { None, ConfirmUninstall, Removed }
+    private enum Dialog { None, ConfirmUninstall, Removed, ConfirmKeepOne, ConfirmDelete }
     private static Dialog _dialog;
     private static bool _removedOk;
     private static Page _page;
@@ -382,8 +382,8 @@ internal static unsafe partial class Ui
         switch (vk)
         {
             case Win32.VK_ESCAPE:
-                if (_appPicker) { _appPicker = false; Refresh(); }
-                else if (_dialog == Dialog.ConfirmUninstall) { _dialog = Dialog.None; Refresh(); } else Close();
+                if (_appPicker || _modelPicker) { _appPicker = _modelPicker = false; Refresh(); }
+                else if (_dialog is Dialog.ConfirmUninstall or Dialog.ConfirmKeepOne or Dialog.ConfirmDelete) { _dialog = Dialog.None; Refresh(); } else Close();
                 return true;
             case Win32.VK_TAB:
             {
@@ -459,7 +459,7 @@ internal static unsafe partial class Ui
     {
         StopRecording();
         HotkeyError = null;
-        _appPicker = false;
+        _appPicker = _modelPicker = false;
         _page = page;
         Refresh();
     }

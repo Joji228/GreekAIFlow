@@ -133,12 +133,12 @@ internal static class Texts
         ?
         [
             "Βάζει τόνους που λείπουν και διορθώνει τόνους σε λάθος συλλαβή· τα γράμματα δεν αλλάζουν. Το πιο προσεκτικό: στις δοκιμές άφησε όπως ήταν το 98,7% των σωστών προτάσεων.",
-            "Επίσης γράμματα που ακούγονται ίδια: ι, η, υ, ει, οι · ο και ω · ε και αι. Στις δοκιμές διόρθωσε 63% των προτάσεων με λάθη, έναντι 28% μόνο με τόνους.",
+            "Επίσης γράμματα που ακούγονται ίδια: ι, η, υ, ει, οι · ο και ω · ε και αι. Στις δοκιμές διόρθωσε το 74% των προτάσεων με λάθη, και 8 στις 10 λέξεις γραμμένες χωρίς κανέναν τόνο.",
         ]
         :
         [
             "Adds missing accents and moves misplaced ones; letters never change. The most careful: in tests it left 98.7% of correct sentences as they were.",
-            "Also letters that sound the same: ι, η, υ, ει, οι · ο and ω · ε and αι. In tests it fixed 63% of misspelled sentences, against 28% with accents only.",
+            "Also letters that sound the same: ι, η, υ, ει, οι · ο and ω · ε and αι. In tests it fixed 74% of misspelled sentences, and 8 in 10 words typed with no accents at all.",
         ];
     public static string Examples => T("Examples", "Παραδείγματα");
     /// <summary>Checked with the engine: each is fixed in a short sentence.</summary>
@@ -234,7 +234,7 @@ internal static class Texts
     public static string VersionLine(string v) => T($"Version {v} · Windows 10 and 11", $"Έκδοση {v} · Windows 10 και 11");
     public static string Tagline => T("Type in Greek or English. The keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά. Το πληκτρολόγιο ακολουθεί.");
     public static string TaglineShort => T("Type in Greek or English.\nThe keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά.\nΤο πληκτρολόγιο ακολουθεί.");
-    public static string GitHubPage => T("GitHub page", "Σελίδα στο GitHub");
+    public static string GitHubPage => T("GitHub page", "Στο GitHub");
     public static string Updates => T("Check for updates", "Έλεγχος για ενημερώσεις");
     public static string Checking => T("Checking…", "Έλεγχος…");
     public static string UpdateTo(string v) => T($"Update to {v}", $"Ενημέρωση σε {v}");

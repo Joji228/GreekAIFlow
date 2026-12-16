@@ -32,6 +32,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - the line counts of the result files
 
 **State (2026-12-15, 22:30 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 4, a restart with lower learning rates; see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed (ask before pushing; likely v0.6.0): the Exceptions page redesign with an app picker, the "Remember words you undo" switch (off by default), a single tray click now does nothing, and a real updater (below).
+- **State (2026-12-16, evening):** v0.6.2 = engine rule fixes (whole-sentence keyboard re-check, accents no longer stop after an unaccented word) and a layout audit (pages scroll; Home tiles, Models rows and About fit long Greek text). Same Epsilon 1.1 model, no retraining. See "Engine fixes for v0.6.2" in section 6. The model download links in `Models.cs` stay on the v0.6.1 release, which keeps the four `.gafm` files.
 - **State (2026-12-16, afternoon):** Epsilon 1.1 = the 512×2 student, built into the app from v0.6.1. The app has a **Models page** (step 5, "Models"). v0.6.0 had a version bug (it called itself 0.5.0 and kept offering 0.6.0); fixed in 0.6.1 by reading the version from the project file. **v0.6.1 released on 16 Dec** (Epsilon 1.1 built in, Models page; the release also carries the four `.gafm` files, which the in-app downloads use, so keep that release).
 - **Windows app:** v0.6.0 was released on 16 Dec 2026: updater, new Exceptions page, undo memory switch, no single-click pause, 60 ms spelling limit. Release it by running the workflow with the `release` input (tag pushes are refused from the cloud session). Before it, v0.5.0 (15 Dec): uninstall, versioned package and badge, Greek/English switch, custom pause shortcut, Epsilon 1 name (step 5 below). Before it: v0.4.0, the settings and welcome window. Push and release only when the owner says so. Earlier: a native 9.4 MB exe (`src/GreekAIFlow.App`, logic in `src/GreekAIFlow.Core/InputPipeline.cs`). GitHub Actions builds and self-tests it (`.github/workflows/windows.yml`) and publishes releases on `v*` tags. The owner tests it on Windows 10 next. Greeklish was dropped on 16 Dec (owner's choice); the app does keyboard fixes and spelling.
 - **Fine-tuned model is the default** (step 4 below).
@@ -604,6 +605,47 @@ With spelling on, el_ok was 96.00%.
 - The C# engine scored both readings of a word in 7.6 ms with the 384 model, measured while training was using the CPU.
 - On the small model, the C# bench averaged 0.7–0.8 ms per word end, with a worst case of about 37 ms.
 - A clean speed measurement, with no training running, is still to do.
+
+### Engine fixes for v0.6.2 (rules only, Epsilon 1.1 unchanged)
+
+Two problems the owner hit while typing, both in the engine's rules, not the model:
+
+1. **"to be or not to be my or what to be" typed on the Greek keyboard** came out as "το βε ορ νοτ το βε μυ or what to be". Each word was judged alone with a 3-nat margin; "be" won by only 2.1 and "μυ" was marked settled (Greek won by 3.8), which blocked the 4-word reach-back when "or" was finally retyped. The whole phrase reads 54 nats better in English.
+   - **Fix:** when a word is retyped, `ChooseSpan` also tries retyping every earlier word of the same sentence typed in the same layout, settled or not (it stops at `. ! ? ;`, a line end, a word kept on purpose, or a separator that is not portable). It is taken when the sentence then reads better than the best near span by `SentenceMargin` (4) + `SentencePerWord` (1) × words.
+   - **Speed gate:** the sentence is not tried when the words' own leads (`Word.Lead`, other layout minus typed, saved when each word was decided) add up to less than −`SentenceGate` (20). Without the gate the slowest 1% of words took twice as long on one core.
+   - Bench flags: `--sentence_margin` (negative turns it off), `--sentence_per_word`, `--sentence_gate`.
+2. **Accents stopped being added after 10–15 words of text typed without accents.** One word left unaccented (the model liked "έτσι" over "ετσι" by only 1.4 of the 3.5 needed) made the model expect unaccented text, so the next words' accents won by less and less: a chain reaction. English words reset it.
+   - **Fix A:** a word left as typed is still read by the model with the spelling it likes best (`SpellContextMargin` 0: any lead), so the context looks normally accented. The screen keeps what was typed.
+   - **Fix B:** spelling one word later uses the next word as context only when that word is not itself typed without accents (`Spelling.LacksAccent`: a Greek word of 2+ syllables with no accent, except μια, δυο, για, πια, πιο, γεια, τια).
+   - Bench flag: `--spell_context` (negative turns Fix A off).
+   - The Python engine (`gaf/engine.py`) does not have these three rules yet; the C# engine is the reference.
+
+**New test set `dev_no_accents`** (500 sentences): Greek sentences from `dev_spell_ok` with 5+ words and at least one accent, every accent (tonos) removed. Scored by words given back their right accents (`$S/wordacc.py`-style: by position, over the words that differ). It is the realistic case the old spelling sets missed: they have one or two mistakes in otherwise correct text.
+
+Full dev results (2,000 sentences a set; no-accents 500), Epsilon 1.1:
+
+| Set | v0.6.1 | v0.6.2 |
+|---|---|---|
+| el_on_en | 99.50 | 99.65 |
+| en_on_el | 99.50 | 99.65 |
+| mixed | 79.05 | 79.05 |
+| el_ok / en_ok | 99.90 / 99.90 | 99.90 / 99.90 |
+| spell_fix | 73.70 | 73.95 |
+| spell_ok | 98.65 | 98.65 |
+| no accents, words fixed | 19.1% | 80.9% (Epsilon 1: 12.0%) |
+
+- `el_ok` with spelling on went 97.35 → 95.90, but that set holds 138 subtitle lines typed without accents: the drop is the app now adding their accents (65 lines instead of 37). On the 1,862 properly written lines it is 99.25 → 99.19, one line, and that line had a wrong accent ("νά") that the app now fixes.
+- Files: `data/results/e11f/` (final engine), `data/results/e11s/` (sentence re-check only, keyboard sets).
+- Speed, one core, AOT, 500 sentences each of el_on_en, en_on_el, mixed, el_ok, nothing else running: v0.6.1 engine 7.93 ms a word on average, 99% under 29.2 ms; v0.6.2 7.76 ms, 99% under 29.6 ms (Epsilon 1 with the v0.6.0 engine: 4.86 / 18.4). Without the sentence gate the slowest 1% took 53 ms.
+- Chart: `docs/images/v0.6.2-changes.png` (script `$S/v062_chart.py`).
+
+**Layout audit for v0.6.2.** The owner's Windows (Segoe UI) showed the Spelling page running past the bottom and the Home model tile spilling out. Wine replaces Segoe UI with Noto Sans, which is slightly smaller, so these passed under Wine.
+- Audit method: screenshot every page and welcome step in both languages with Segoe UI replaced by **DejaVu Sans**, which is wider and taller than Segoe UI (`FONT="DejaVu Sans"` in `$S/shot2.sh`). What fits with it fits on Windows.
+- Pages now scroll with the mouse wheel when taller than the window (`Ui.DrawScrolledPage`; a thin bar shows on the right). `Canvas.Bottom` records how far a page drew; hotspots and the text box move with the scroll. Backdrops of menus use `Canvas.Backdrop`, which does not count as content.
+- Home tiles share one height that fits the longest description; a value too wide for the big font is drawn smaller.
+- Models rows: the description stops before the buttons.
+- About: the three buttons go on two rows when one does not fit; long values wrap and their rows grow; the uninstall text wraps.
+- Settings rows leave 16 px more before the switch.
 
 ## 7. Known problems
 

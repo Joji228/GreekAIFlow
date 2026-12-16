@@ -108,15 +108,22 @@ internal static partial class Ui
             (Texts.TileSpeed, speed, Texts.TileSpeedSub),
             (Texts.TileModel, Models.Current.Name, Texts.TileModelSub(App.Parameters)),
         ];
+        // One height for the three: the tallest description decides it (long translations wrap to two lines).
+        float subH = tiles.Max(t => c.Measure(t.Sub, Font.Small, tw - 32).H);
+        float tileH = Math.Max(100, 72 + subH + 14);
         for (int i = 0; i < 3; i++)
         {
-            var r = new RectF(X0 + i * (tw + 12), y, tw, 100);
+            var r = new RectF(X0 + i * (tw + 12), y, tw, tileH);
             Card(c, r);
             c.Text(Caps(tiles[i].Label), r.X + 16, r.Y + 14, tw - 32, Font.Label, Pal.Stone);
-            c.Text(tiles[i].Value, r.X + 16, r.Y + 32, tw - 32, Font.Number, i == 0 ? Pal.Clay : Pal.Cream);
+            // The value stays on one line: a long one ("Epsilon 1.1 Large") is drawn smaller.
+            Font vf = c.Measure(tiles[i].Value, Font.Number).W <= tw - 32 ? Font.Number : Font.H2;
+            var vr = new RectF(r.X + 16, r.Y + 32, tw - 32, 38);
+            if (vf == Font.Number) c.Text(tiles[i].Value, vr.X, vr.Y, vr.W + 40, vf, i == 0 ? Pal.Clay : Pal.Cream);
+            else c.Line(tiles[i].Value, vr, vf, i == 0 ? Pal.Clay : Pal.Cream);
             c.Text(tiles[i].Sub, r.X + 16, r.Y + 72, tw - 32, Font.Small, Pal.Stone);
         }
-        y += 100 + 16;
+        y += tileH + 16;
 
         // try it
         float hintH = c.Measure(Texts.TryHint, Font.Small, CW - 36).H;
@@ -226,7 +233,7 @@ internal static partial class Ui
 
         y = Label(c, Texts.Examples, X0, y);
         var ex = Texts.SpellExamples;
-        const float rowH = 31;
+        const float rowH = 29;
         var card = new RectF(X0, y, CW, ex.Length * rowH + 10);
         Card(c, card);
         float ry = y + 5;
@@ -505,43 +512,51 @@ internal static partial class Ui
             tx = Tag(c, Texts.TagRecommended, tx, y + 9, Pal.ClayHi);
         }
         if (tag != null) Tag(c, tag, tx, y + 9, Pal.Text2);
-        c.Line(Texts.ModelLine(info), new RectF(x, y + 28, w - 150, 18), Font.Small, Pal.Stone);
 
-        // The action, at the right.
-        float right = x + w, by = y + 10;
+        // The action, at the right; the description line stops before it.
+        float right = x + w, by = y + 10, left = right;
         string id = "model:" + (info.BuiltIn ? "builtin" : info.Id);
         if (inUse)
         {
             float iw = c.Measure(Texts.InUse, Font.SmallBold).W;
             c.Circle(right - iw - 12, y + 26, 4, Pal.Clay);
             c.Line(Texts.InUse, new RectF(right - iw, y, iw + 2, 52), Font.SmallBold, Pal.ClayHi);
+            left = right - iw - 20;
         }
         else if (Models.Switching == info)
-            c.Text(Texts.Loading, right - 160, y + 17, 160, Font.SmallBold, Pal.Text2, Align.Far);
+        {
+            float lw = c.Measure(Texts.Loading, Font.SmallBold).W;
+            c.Text(Texts.Loading, right - lw - 2, y + 17, lw + 2, Font.SmallBold, Pal.Text2, Align.Far);
+            left = right - lw - 2;
+        }
         else if (Models.Progress(info) is int p)
         {
             var track = new RectF(right - 150, y + 25, 110, 4);
             c.Fill(track, Pal.OffTrack, 2);
             c.Fill(new RectF(track.X, track.Y, track.W * p / 100f, 4), Pal.Clay, 2);
             c.Text($"{p}%", right - 34, y + 17, 34, Font.SmallBold, Pal.Cream, Align.Far);
+            left = track.X;
         }
         else if (Models.Installed(info))
         {
             float uw = ButtonWidth(c, Texts.UseModel) - 6;
             Button(c, id + ":use", new RectF(right - uw, by, uw, 32), Texts.UseModel, false, () => { _modelPicker = false; Models.Use(info); });
+            left = right - uw;
             if (!info.BuiltIn)
-                QuietButton(c, id + ":delete", right - uw - 8, by, Texts.Delete, () =>
+                left = QuietButton(c, id + ":delete", right - uw - 8, by, Texts.Delete, () =>
                 {
                     if (info.Custom) { _deleteTarget = info; _dialog = Dialog.ConfirmDelete; _focus = "dlg:cancel"; Refresh(); }
                     else Models.Delete(info);
-                });
+                }).X;
         }
         else
         {
             string text = Models.DownloadFailed(info) ? Texts.TryAgain : Texts.DownloadSize(info.Bytes);
             float dw = ButtonWidth(c, text) - 6;
             Button(c, id + ":get", new RectF(right - dw, by, dw, 32), text, false, () => Models.Download(info));
+            left = right - dw;
         }
+        c.Line(Texts.ModelLine(info), new RectF(x, y + 28, Math.Max(40, left - x - 12), 18), Font.Small, Pal.Stone);
     }
 
     /// <summary>A small pill after a model's name; returns where the next one can start.</summary>
@@ -626,18 +641,26 @@ internal static partial class Ui
         // The update button keeps one width while its text changes, so the row does not jump.
         float updW = new[] { Texts.Updates, Texts.UpdateTo("0.00.0"), Texts.Downloading(100), Texts.Checking }.Max(l => ButtonWidth(c, l));
         float[] widths = [ButtonWidth(c, labels[0]), updW, ButtonWidth(c, labels[2])];
-        float bx = cx - (widths.Sum() + 20) / 2;
-        for (int i = 0; i < 3; i++)
+        // One row if the three fit; if not (long translations, large fonts), the update button gets its own row.
+        int[][] lines = widths.Sum() + 20 <= CW ? [[0, 1, 2]] : [[1], [0, 2]];
+        float by = 240;
+        foreach (int[] line in lines)
         {
-            Button(c, "about:" + i, new RectF(bx, 240, widths[i], 36), labels[i], i == 1 && !busy, actions[i]);
-            if (i == 1 && state == Updater.State.Downloading)   // progress along the button's bottom edge
-                c.Fill(new RectF(bx + 6, 240 + 31, (widths[i] - 12) * Updater.Percent / 100f, 2.5f), Pal.Clay, 1.25f);
-            bx += widths[i] + 10;
+            float bx = cx - (line.Sum(i => widths[i]) + 10 * (line.Length - 1)) / 2;
+            foreach (int i in line)
+            {
+                Button(c, "about:" + i, new RectF(bx, by, widths[i], 36), labels[i], i == 1 && !busy, actions[i]);
+                if (i == 1 && state == Updater.State.Downloading)   // progress along the button's bottom edge
+                    c.Fill(new RectF(bx + 6, by + 31, (widths[i] - 12) * Updater.Percent / 100f, 2.5f), Pal.Clay, 1.25f);
+                bx += widths[i] + 10;
+            }
+            by += 46;
         }
-        c.Text(Texts.UpdateStatus(state, Updater.Latest), X0, 282, CW, Font.Small,
+        by -= 4;
+        by += c.Text(Texts.UpdateStatus(state, Updater.Latest), X0, by, CW, Font.Small,
             state is Updater.State.Available ? Pal.ClayHi : state is Updater.State.Failed ? Pal.Ochre : Pal.Stone, Align.Center);
 
-        float y = 304;
+        float y = by + 8;
         (string Label, string Value, string? Link)[] rows =
         [
             (Texts.MadeBy, "Joji228", "https://github.com/Joji228"),
@@ -645,21 +668,28 @@ internal static partial class Ui
             (Texts.TheMark, Texts.TheMarkValue, null),
             (Texts.YourSettings, @"%AppData%\GreekAIFlow", Settings.Folder),
         ];
-        var card = new RectF(X0, y, CW, rows.Length * 50);
+        // A value too long for one line wraps, and its row grows.
+        const float valueX = 150;
+        float valueW = CW - valueX - 50;
+        float[] rowH = rows.Select(row => Math.Max(50, c.Measure(row.Value, Font.BodyBold, valueW).H + 26)).ToArray();
+        var card = new RectF(X0, y, CW, rowH.Sum());
         Card(c, card);
+        float ry = y;
         for (int i = 0; i < rows.Length; i++)
         {
             var (label, value, link) = rows[i];
-            var r = new RectF(X0, y + i * 50, CW, 50);
+            var r = new RectF(X0, ry, CW, rowH[i]);
+            ry += rowH[i];
             string id = "aboutrow:" + i;
             float hover = link != null ? HoverOf(id) : 0;
             if (hover > 0) c.Fill(r.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 11);
             if (i > 0) c.Line(X0 + 18, r.Y, X0 + CW - 18, r.Y, Pal.Line);
-            c.Line(label, new RectF(X0 + 18, r.Y, 130, 50), Font.Small, Pal.Stone);
-            c.Line(value, new RectF(X0 + 150, r.Y, CW - 200, 50), Font.BodyBold, link != null ? Pal.Mix(Pal.Cream, Pal.ClayHi, hover) : Pal.Cream);
+            c.Line(label, new RectF(X0 + 18, r.Y, valueX - 22, r.H), Font.Small, Pal.Stone);
+            float vh = c.Measure(value, Font.BodyBold, valueW).H;
+            c.Text(value, X0 + valueX, r.Y + (r.H - vh) / 2, valueW, Font.BodyBold, link != null ? Pal.Mix(Pal.Cream, Pal.ClayHi, hover) : Pal.Cream);
             if (link != null)
             {
-                LinkArrow(c, X0 + CW - 32, r.Y + 21, Pal.Mix(Pal.Stone, Pal.Clay, hover));
+                LinkArrow(c, X0 + CW - 32, r.Y + r.H / 2 - 4, Pal.Mix(Pal.Stone, Pal.Clay, hover));
                 Hotspot(id, r, () => App.Open(link));
                 FocusRing(c, id, r.Inflate(-2), 10);
             }
@@ -668,7 +698,8 @@ internal static partial class Ui
         // uninstall, last and quiet
         float uy = card.Bottom + 18;
         float uw = ButtonWidth(c, Texts.Uninstall);
-        c.Line(Texts.UninstallHint, new RectF(X0, uy, CW - uw - 16, 36), Font.Small, Pal.Stone);
+        float hh = c.Measure(Texts.UninstallHint, Font.Small, CW - uw - 24).H;
+        c.Text(Texts.UninstallHint, X0, uy + (36 - hh) / 2, CW - uw - 24, Font.Small, Pal.Stone);
         Button(c, "uninstall", new RectF(X0 + CW - uw, uy, uw, 36), Texts.Uninstall, false, () => { _dialog = Dialog.ConfirmUninstall; _focus = "dlg:cancel"; Refresh(); });
     }
 

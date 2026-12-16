@@ -626,7 +626,7 @@ internal static unsafe partial class Ui
 
     /// <summary>A row's height; <paramref name="reserve"/> is room kept free on the right, left of the switch.</summary>
     private static float RowHeight(Canvas c, float w, string title, string desc, float reserve = 0) =>
-        Math.Max(60, 15 + c.Measure(title, Font.BodyBold, w - 80 - reserve).H + (desc.Length > 0 ? 4 + c.Measure(desc, Font.Small, w - 80 - reserve).H : 0) + 15);
+        Math.Max(60, 15 + c.Measure(title, Font.BodyBold, w - 96 - reserve).H + (desc.Length > 0 ? 4 + c.Measure(desc, Font.Small, w - 96 - reserve).H : 0) + 15);
 
     /// <summary>A setting with a switch on the right; the whole row is clickable.</summary>
     private static float ToggleRow(Canvas c, string id, float x, float y, float w, string title, string desc, bool on, Action flip, bool first, bool enabled = true,
@@ -637,7 +637,7 @@ internal static unsafe partial class Ui
         float hover = enabled ? HoverOf(id) : 0;
         if (hover > 0) c.Fill(row.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
         if (!first) c.Line(x + 18, y, x + w - 18, y, Pal.Line);
-        float tw = w - 80 - reserve;
+        float tw = w - 96 - reserve;
         float th = c.Measure(title, Font.BodyBold, tw).H, dh = desc.Length > 0 ? c.Measure(desc, Font.Small, tw).H + 4 : 0;
         float ty = y + (h - th - dh) / 2;
         c.Text(title, x + 18, ty, tw, Font.BodyBold, enabled ? Pal.Cream : Pal.Stone);

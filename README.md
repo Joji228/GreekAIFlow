@@ -108,20 +108,22 @@ Both engines type the same sentences into a simulated text box, key by key, from
 
 A sentence counts as right only if every character matches; one wrong word makes the whole sentence wrong.
 
-| Test | Greek AI Flow (Epsilon 1.1) | Greek AI Flow (Epsilon 1, before v0.6.1) | GreekReFlow |
+| Test | Greek AI Flow (Epsilon 1.1, v0.6.2) | Greek AI Flow (Epsilon 1, before v0.6.1) | GreekReFlow |
 |---|---|---|---|
-| Greek typed on the English keyboard | 99.5% | **99.6%** | 98.7% |
-| English typed on the Greek keyboard | **99.5%** | 99.2% | 95.6% |
+| Greek typed on the English keyboard | **99.7%** | 99.6% | 98.7% |
+| English typed on the Greek keyboard | **99.7%** | 99.2% | 95.6% |
 | Greek and English in one sentence | **79.1%** | 73.9% | 55.2% |
 | Greek typed correctly: must stay as typed | **99.9%** | **99.9%** | 99.4% |
 | English typed correctly: must stay as typed | **99.9%** | 99.8% | 99.7% |
-| Greek with one spelling mistake (spelling fixes on) | **73.7%** | 63.2% | 0.0% |
+| Greek with one spelling mistake (spelling fixes on) | **74.0%** | 63.2% | 0.0% |
 | Correct Greek: must stay (spelling fixes on) | **98.7%** | 98.3% | 98.6% |
+| Greek typed with no accents at all: words given their accents* | **80.9%** | 12.0% | 0.0% |
 
 <sub>Sentences exactly right, dev split, measured with the C# engine that the app uses.
 
 - The words-right figures are in the chart above.
-- The two "spelling fixes on" rows use Greek Wikipedia sentences.
+- The "spelling fixes on" rows use Greek Wikipedia sentences.
+- \*The no-accents row counts words, not sentences: 500 sentences with every accent removed. Added in v0.6.2, when the app stopped losing track of accents in long unaccented text (it was 19.1% in v0.6.1).
 - GreekReFlow has no spelling-fix mode; its spelling-row numbers are its normal behaviour on the same text.
 - The test split is kept back for one final measurement.</sub>
 
@@ -130,7 +132,7 @@ A sentence counts as right only if every character matches; one wrong word makes
 - **Mixed Greek and English is the biggest win.** A dictionary has to guess one word at a time, while the model reads the whole sentence.
 - **Wrong keyboard fixes are at least as good as GreekReFlow's,** with fewer false fixes in both Greek and English.
 - **Epsilon 1.1 is better than Epsilon 1 almost everywhere:** mixed text from 73.9% to 79.1%, spelling fixes from 63% to 74%, and fewer false fixes.
-- **Spelling fixes are new; GreekReFlow has none.** Epsilon 1.1 catches 74% of the mistakes and leaves 98.7% of correct sentences untouched, level with GreekReFlow's 98.6%. On casual Greek typed without accents they add the accents, which the tests count against them (97.4% left as typed). Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, capitalised words in mid-sentence (probably names) get extra care, and each word is judged once the next word is typed, so pairs like της/τις and τον/των are read in context. Spelling fixes are still off by default.
+- **Spelling fixes are new; GreekReFlow has none.** Epsilon 1.1 catches 74% of the mistakes and leaves 98.7% of correct sentences untouched, level with GreekReFlow's 98.6%. On casual Greek typed without accents they add the accents, which the tests count against them (95.9% left as typed; on the properly written sentences it is 99.2%). Before tuning, they changed about 1 in 11 correct sentences. The margins are set per kind of fix, capitalised words in mid-sentence (probably names) get extra care, and each word is judged once the next word is typed, so pairs like της/τις and τον/των are read in context. Spelling fixes are still off by default.
 
 ### Speed and size
 

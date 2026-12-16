@@ -75,7 +75,7 @@ public class BatchTests(ITestOutputHelper output)
         var context = Model.Start();
         Model.Read(context, "Αυτή είναι μια καλή ");
         string[] texts = { "υπόθεση ", "υπόθαση ", "υποθεση ", "υποθέση ", "υ", "", "υπόθεση", "hello ", "υπόθεσ" };
-        double[] many = Model.LogProbMany(context, texts);
+        double[] many = Model.LogProbMany(context, texts)!;
         for (int i = 0; i < texts.Length; i++)
             Assert.True(Math.Abs(many[i] - Model.LogProb(context, texts[i])) < 1e-3, texts[i]);
         var after = Model.Start();

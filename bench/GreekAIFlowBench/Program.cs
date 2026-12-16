@@ -23,6 +23,7 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_accent_move": settings = settings with { SpellAccentMove = double.Parse(args[++i]) }; break;
         case "--spell_letters": settings = settings with { SpellLetters = double.Parse(args[++i]) }; break;
         case "--spell_now": settings = settings with { SpellLater = false }; break;
+        case "--spell_budget": settings = settings with { SpellBudgetMs = double.Parse(args[++i]) }; break;
         case "--spell_prune": settings = settings with { SpellPrune = double.Parse(args[++i]) }; break;
         case "--spell_name_extra": settings = settings with { SpellNameExtra = double.Parse(args[++i]) }; break;
         case "--skip":
@@ -35,7 +36,7 @@ for (int i = 1; i < args.Length; i++)
     }
 }
 var json = new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-long words = 0, wordEnds = 0;
+long words = 0, wordEnds = 0, dropped = 0;
 Stopwatch engineTime = new();
 double worst = 0;
 foreach (string path in files)
@@ -55,6 +56,7 @@ foreach (string path in files)
         box.Flush();
         words += text.Split(' ').Length;
         wordEnds += box.WordEnds;
+        dropped += engine.SpellChecksDropped;
         worst = Math.Max(worst, box.Worst);
         engineTime.Elapsed.Add(box.Time);
         Console.WriteLine(JsonSerializer.Serialize(new { id = c.GetProperty("id").GetString(), got = box.Text.TrimEnd(' ') }, json));
@@ -62,7 +64,8 @@ foreach (string path in files)
 Box.Times.Sort();
 double Pct(double q) => Box.Times.Count == 0 ? 0 : Box.Times[Math.Min(Box.Times.Count - 1, (int)(q * Box.Times.Count))];
 Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordEnds):F2} ms per word end on average, " +
-                        $"99% under {Pct(0.99):F1} ms, 99.9% under {Pct(0.999):F1} ms, worst {worst:F1} ms");
+                        $"99% under {Pct(0.99):F1} ms, 99.9% under {Pct(0.999):F1} ms, worst {worst:F1} ms" +
+                        (dropped > 0 ? $"; {dropped} spelling checks dropped for time" : ""));
 
 /// <summary>A text box with Windows' keyboard behaviour; the engine's actions applied as the app applies them.</summary>
 sealed class Box(LayoutEngine engine, Layout active)

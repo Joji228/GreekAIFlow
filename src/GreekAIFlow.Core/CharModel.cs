@@ -247,7 +247,9 @@ public sealed class CharModel
     /// </summary>
     /// <param name="prune">If set, a prefix more than this many nats behind the best prefix of the same length is
     /// dropped (its texts score -infinity), except the prefix of texts[0], which is always scored in full.</param>
-    public double[] LogProbMany(State context, IReadOnlyList<string> texts, double prune = double.PositiveInfinity)
+    /// <param name="deadline">If set (a <see cref="System.Diagnostics.Stopwatch"/> timestamp), gives up once it has
+    /// passed and returns null, so a slow computer never holds up typing.</param>
+    public double[]? LogProbMany(State context, IReadOnlyList<string> texts, double prune = double.PositiveInfinity, long deadline = 0)
     {
         var result = new double[texts.Count];
         // A frontier node: a prefix shared by some texts, the state after reading it, and its log-probability so far.
@@ -255,6 +257,7 @@ public sealed class CharModel
         int V = _vocabSize;
         for (int depth = 0; frontier.Count > 0; depth++)
         {
+            if (deadline != 0 && System.Diagnostics.Stopwatch.GetTimestamp() > deadline) return null;
             // Texts that end here are done; the rest need the next character's probability.
             var open = new List<(State State, double LogP, List<int> Texts)>();
             foreach (var node in frontier)

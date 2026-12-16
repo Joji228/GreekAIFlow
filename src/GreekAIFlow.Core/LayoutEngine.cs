@@ -54,6 +54,9 @@ public sealed record LayoutSettings
     public double SpellNameExtra { get; init; } = 3.0;
     /// <summary>Speed: spelling candidates this many nats behind the best partway through the word are dropped.</summary>
     public double SpellPrune { get; init; } = 12.0;
+    /// <summary>Speed: a spelling check that takes longer than this many milliseconds is dropped and the word left as
+    /// typed, so a slow computer never holds up typing (0: no limit, as in the tests).</summary>
+    public double SpellBudgetMs { get; init; } = 0;
     /// <summary>Judge a word's spelling when the next word ends, with that word as context (call <see
     /// cref="LayoutEngine.Flush"/> when typing stops, so the last word is judged too).</summary>
     public bool SpellLater { get; init; } = true;
@@ -106,6 +109,9 @@ public sealed class LayoutEngine
 
     /// <summary>Raised when the user undoes a fix or swaps a word back, with the word as typed.</summary>
     public event Action<string>? WordKeptAsTyped;
+
+    /// <summary>Spelling checks dropped for taking longer than <see cref="LayoutSettings.SpellBudgetMs"/>.</summary>
+    public int SpellChecksDropped { get; private set; }
 
     public LayoutEngine(CharModel model, LayoutSettings? settings = null)
     {
@@ -444,7 +450,11 @@ public sealed class LayoutEngine
         List<string> cands = Spelling.Candidates(core);
         if (cands.Count < 2) return null;
         // Spellings already far behind partway through the word cannot win by a margin at its end: stop reading them.
-        double[] scores = _model.LogProbMany(context, cands.Select(c => text[..start] + c + text[end..] + tail).ToList(), Settings.SpellPrune);
+        long deadline = Settings.SpellBudgetMs > 0
+            ? System.Diagnostics.Stopwatch.GetTimestamp() + (long)(Settings.SpellBudgetMs * System.Diagnostics.Stopwatch.Frequency / 1000)
+            : 0;
+        double[]? scores = _model.LogProbMany(context, cands.Select(c => text[..start] + c + text[end..] + tail).ToList(), Settings.SpellPrune, deadline);
+        if (scores == null) { SpellChecksDropped++; return null; }
         string prev = prevToken ?? TokenBefore(_history.Count);
         string best = Spelling.Choose(core, cands, scores, Spelling.SentenceStart(prev), Settings);
         return best == core ? null : text[..start] + best + text[end..];

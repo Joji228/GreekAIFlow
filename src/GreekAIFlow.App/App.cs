@@ -445,6 +445,7 @@ internal static unsafe class App
             RememberUndoneWords = _settings.RememberUndone,
             Margin = _settings.Sureness switch { 0 => 4.5, 2 => 2.0, _ => Tested.Margin },   // the margins tested for each choice
             SpellLetters = _settings.AccentsOnly ? double.PositiveInfinity : Tested.SpellLetters,
+            SpellBudgetMs = 60,   // a slower check is dropped (the word stays as typed), so typing never stalls
         };
         _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app) && (Ui.Handle == 0 || _foreground != Ui.Handle);
         _pipeline.Enabled = _settings.On && !_offHere && !Uninstalled;

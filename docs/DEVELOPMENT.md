@@ -660,7 +660,7 @@ Epsilon 1.1 Spellcheck in 8-bit too (`SpellModel.Load(path, int8: true)`; bench 
 
 Same results, about a third faster. Not yet: 8-bit model files (a quarter of the download), no allocations in the hot loop. The app still loads 32-bit.
 
-**Data still to get:** Greek Wikipedia's edit history for real spelling mistakes (the history dumps are only served on days 1 to 6 of each month during Wikimedia's dump migration: next chance 1 to 6 January); on 17 Dec the December file was listed but answered 404). Notebook `wiki-typo-probe` (CPU) checks the dump mirrors and Wikipedia's live API as other ways in.
+**Typo Hunt (17 Dec).** The main Wikimedia server answers 404 for the history file outside days 1 to 6 of the month, but the `wiki-typo-probe` notebook found it on the dumps.wikimedia.your.org mirror (December, 2.46 GB) and November's on two more mirrors. Notebook `typo-hunt` (`tools/kaggle/typo_hunt.py`, CPU, internet on, private dataset `greek-ai-flow-words`: Greek word counts from the Wikipedia and news training text) reads every article edit in Greek Wikipedia's history and keeps those that changed one word into a close spelling of it (an accent, or one or two letters added, removed, swapped or replaced), where the new word is common (at least 20 uses) and the old one rare (under 1/50 of that). Edits that were undone later, and the undoing edits, are dropped. Output: `typo_hunt.jsonl.gz` (wrong, right, kind, the sentence and the sentence as typed when it is plain text), `stats.json`, `sample.txt`. Part of it, split by article, becomes the Typo Test; the rest is training.
 
 ## 6. Evaluation
 

@@ -117,6 +117,14 @@ def train(name, hidden, layers, lr, minutes, train_bin, dev_bin, vocab_json, out
     vocab = Vocab(chars)
     dev = [sample(l, rng, vocab) for l, _ in zip(pick_lines(dev_bin, chars, rng), range(3000))]
     model = SpellNet(len(chars), hidden, layers).to(device)
+    init = os.environ.get("SPELL_INIT")   # go on from a trained model (its weights only; a new clock and optimiser)
+    if init:
+        start = torch.load(init, map_location="cpu")
+        assert start["chars"] == chars, "the starting model has another alphabet"
+        model.load_state_dict(start["model"])
+        m = evaluate(model, dev, device)
+        say(f"start from {init}: fixed {m['fixed']:.2f}% · changed right {m['changed_right']:.3f}% · lines right {m['lines']:.1f}%")
+    warmup = int(os.environ.get("SPELL_WARMUP", str(WARMUP)))
     say(f"{sum(p.numel() for p in model.parameters()):,} parameters on {device}; {len(LABELS)} labels; {minutes} minutes")
     opt = torch.optim.AdamW(model.parameters(), lr=lr, betas=(0.9, 0.98), weight_decay=0.01)
     scaler = torch.amp.GradScaler(enabled=device.type == "cuda")
@@ -129,7 +137,7 @@ def train(name, hidden, layers, lr, minutes, train_bin, dev_bin, vocab_json, out
         progress = (time.time() - t0) / (minutes * 60)
         if progress >= 1:
             break
-        rate = lr * min(1.0, (step + 1) / WARMUP) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * progress)))
+        rate = lr * min(1.0, (step + 1) / warmup) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * progress)))
         for g in opt.param_groups:
             g["lr"] = rate
         ids, labs = ids.to(device, non_blocking=True), labs.to(device, non_blocking=True)

@@ -144,6 +144,10 @@ A sentence counts as right only if every character matches; one wrong word makes
 
 <p align="center"><img src="docs/images/night-audit.png" width="900" alt="Night audit: v0.6.4 against v0.6.3, v0.6.2 and Epsilon 1"></p>
 
+**Long mixed texts.** 10 texts of about 100 words each, typed in one go with the Greek keyboard on. Each mixes Greek with no accents, Greek with a spelling mistake, Greek with English words, and correct Greek. Words left wrong: **22 of 1,056** with the spellcheck model, 43 without it, 56 with the older Epsilon 1. The model fixed 93.6% of the words that needed a fix (85.0% without it), and the words that were already right stay right either way (99.1% vs 99.0%).
+
+<p align="center"><img src="docs/images/hundred-word-texts.png" width="900" alt="10 texts of about 100 words: with and without the spellcheck model"></p>
+
 **What the numbers say**
 
 - **Mixed Greek and English is the biggest win.** A dictionary has to guess one word at a time, while the model reads the whole sentence.

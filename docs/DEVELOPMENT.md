@@ -541,6 +541,17 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 - Bench: `--keep w1,w2` puts words on the "left alone" list.
 - Most other mixed-set differences between versions are sentences whose reference text itself has spelling mistakes or English names typed in Greek; neither version is right on those.
 
+#### 100-word mixed texts (2026-12-17)
+
+- **Test:** 10 texts of 98–116 words (`$S/t100/make.py`, seed 17): test sentences drawn in turn from dev no_accents, spell_fix, mixed and el_ok (spell_fix, mixed and el_ok from sentence 500 on, so not those of the earlier checks; only sentences starting on the Greek keyboard), each text typed in one go by the bench with the Greek keyboard on and never switched by hand. Scored word by word (`$S/t100/score.py`); 15 words where the test sentence itself lacks an accent are not counted. Not limited in time (`SpellBudgetMs` 0), so the old spelling mode gets its best chance. The texts are not in the repository (the sets include subtitle lines).
+- **Results** (Epsilon 1 with spelling on / Epsilon 1.1 with spelling on, no spellcheck model / with Epsilon 1 Spellcheck, v0.6.4 code): words wrong 56 / 43 / **22** of 1,056; words that needed a fix fixed 78.1 / 85.0 / **93.6%** of 233; words already right left alone 99.4 / 99.0 / 99.1% of 823. By sentence kind: no accents 88.4 / 92.2 / **97.8%**, spelling mistake 96.0 / 96.6 / **97.4%**, with English 98.0 / 97.6 / 97.6%, correct everyday Greek 100% for all. Spelling off: 77.5% of words right. Chart `docs/images/hundred-word-texts.png`.
+- **Left wrong with the model:** rare names (Αβορίγινες, Λύκαιον, Νάιτ), English words typed while the Greek keyboard was on (Falk, TSS, Tareytons, e-mail), mistakes outside the model's labels (Γροσωμανίδης, Απόλλον, Βρετανη for Βρετανοί). Without the model, two misspelled Greek words also became English (Λυκαιον → Lykaion, Αλβανια → Albania).
+
+#### Kaggle version 2: more training for Epsilon 1 Spellcheck (2026-12-17)
+
+- Both T4s go on training the 384×2 model of version 1 (the app's model) for 95 minutes, at learning rates 5e-4 and 1e-3 (warmup 300 steps, then cosine to 10%), with the corrected `NO_ACCENT_NEEDED` list, so lines with ποιος, γιος... are no longer thrown away. New in `spell_train.py`: `SPELL_INIT` (start from a model's weights) and `SPELL_WARMUP`. Starting model uploaded as the private dataset `$KAGGLE_USER/epsilon-1-spellcheck-start`.
+- Pushed 17 Dec at 05:02 UTC; about 4 steps per second per GPU. The starting model scores 97.70% on the version 2 dev lines (the dev lines changed with the list). To be compared with the app's model on the spelling sets and these 100-word texts before anything ships.
+
 ## 6. Evaluation
 
 Python engine on a split, with the dev split for tuning and the test split once at the end:

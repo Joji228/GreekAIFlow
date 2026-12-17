@@ -7,7 +7,9 @@
 # same. It learns from clean Greek lines that it spoils the way people type (no accents at all, some, an accent
 # on the wrong vowel, a sound-alike letter).
 #
-# GPU 0 trains the 384x2 model, GPU 1 the 512x2 one, side by side; each stops itself after MINUTES.
+# Version 2 (17 Dec): both GPUs go on training the 384x2 model of version 1 (the one in the app), with the
+# corrected list of one-syllable words that need no accent (ποιος, γιος...), at two learning rates; each stops
+# itself after MINUTES. Version 1 trained a 384x2 and a 512x2 model from scratch for 215 minutes.
 #
 # The training code (gaf/spellnet.py and tools/kaggle/spell_train.py in the repository) is put into SOURCE below
 # when this notebook is pushed, and written out as spelltrain.py to run.
@@ -18,16 +20,17 @@ SOURCE = None
 
 RUNS = {
     # name: (hidden size, layers, learning rate, GPU)
-    "spell-384x2": (384, 2, 2e-3, 0),
-    "spell-512x2": (512, 2, 1.5e-3, 1),
+    "spell-384x2-v2-lr5e-4": (384, 2, 5e-4, 0),
+    "spell-384x2-v2-lr1e-3": (384, 2, 1e-3, 1),
 }
-MINUTES = 215   # training time; with start-up and the last check the run takes about 3 h 45 min
+MINUTES = 95    # training time; with start-up and the last check the run takes about 1 h 50 min
 
 root = Path(os.environ.get("SPELL_ROOT", "/kaggle"))   # another folder only for a dry run elsewhere
 inputs = root / "input"
 train_bin = next(inputs.rglob("train_big.bin"))
 dev_bin = next(inputs.rglob("dev_big.bin"))
 vocab = next(p for p in inputs.rglob("vocab.json") if p.parent.name == "gaf")
+start = next(inputs.rglob("spell-384x2.pt"))   # the version 1 model to go on from
 work = root / "working"
 runs = work / "runs"
 runs.mkdir(parents=True, exist_ok=True)
@@ -54,7 +57,8 @@ procs = []
 for name, (hidden, layers, lr, gpu) in RUNS.items():
     cmd = [sys.executable, "-u", str(script), name, str(hidden), str(layers), str(lr), str(MINUTES),
            str(train_bin), str(dev_bin), str(vocab), str(runs)]
-    env = {**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu if gpu < gpus else 0), "SPELL_WORKERS": "2"}
+    env = {**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu if gpu < gpus else 0), "SPELL_WORKERS": "2",
+           "SPELL_INIT": str(start), "SPELL_WARMUP": "300"}
     out = open(runs / f"{name}.out", "w")
     procs.append((name, subprocess.Popen(cmd, cwd=work, env=env, stdout=out, stderr=subprocess.STDOUT), out))
     print("started", name, flush=True)

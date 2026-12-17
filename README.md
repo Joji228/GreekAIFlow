@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.gif" width="900" alt="Greek AI Flow fixing three mixed Greek and English sentences as they are typed: wrong keyboard, missing accents and typos">
+  <img src="docs/images/hero.svg" width="900" alt="Greek AI Flow fixing three mixed Greek and English sentences as they are typed: wrong keyboard, missing accents and typos">
   <br><sub>Real output of the app's engine, key by key. Green words were fixed by themselves.</sub>
 </p>
 

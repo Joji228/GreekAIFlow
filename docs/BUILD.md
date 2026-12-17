@@ -44,13 +44,13 @@ How to rebuild the data, train the models and run the tests. For every result so
    python3 -m gaf.export runs/gru384/model.pt data/gru384.gafm
    ```
    ```bash
-   dotnet run -c Release --project bench/GreekAIFlowBench -- data/gru384.gafm data/sets/dev_mixed.jsonl > data/results/cs_mixed.jsonl
+   dotnet run -c Release --project tests/GreekAIFlowBench -- data/gru384.gafm data/sets/dev_mixed.jsonl > data/results/cs_mixed.jsonl
    ```
    ```bash
    python3 -m gaf.score dev data/results/cs_mixed.jsonl
    ```
 
-5. Compare with GreekReFlow. This needs a checkout of GreekReFlow next to this repository; see `bench/GreekReFlowBench`.
+5. Compare with GreekReFlow. This needs a checkout of GreekReFlow next to this repository; see `tests/GreekReFlowBench`.
    ```bash
    python3 -m gaf.compare dev --ai data/results/AI.jsonl --ref data/results/greekreflow_dev.jsonl --out results.png
    ```
@@ -78,8 +78,7 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 | `.github/workflows/` | Builds and tests the Windows app on every push |
 | `gaf/` | Python: data, training, the reference engine, evaluation, charts |
 | `tools/` | Text extraction from Wikipedia and OpenSubtitles, the icon, and `kaggle/` for GPU training |
-| `bench/` | Runners that put Greek AI Flow and GreekReFlow through the same tests |
-| `tests/` | Python and C# tests, including a check that C# and Python give the same scores |
+| `tests/` | Python and C# tests (including a check that C# and Python give the same scores), the Everyday Test sentences (`everyday.txt`), and the runners that put Greek AI Flow and GreekReFlow through the same tests (`GreekAIFlowBench`, `GreekReFlowBench`) |
 | `docs/` | These notes, the development log, release notes and charts |
 
 The downloaded text and training data are not in the repository; the steps above rebuild them.

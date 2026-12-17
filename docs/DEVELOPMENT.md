@@ -32,7 +32,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - the line counts of the result files
 
 **State (2026-12-15, 22:30 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 4, a restart with lower learning rates; see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed (ask before pushing; likely v0.6.0): the Exceptions page redesign with an app picker, the "Remember words you undo" switch (off by default), a single tray click now does nothing, and a real updater (below).
-- **State (2026-12-17, about 12:30 Greek time):** **Preparing 1.0 (Epsilon 2)**, no GPU used. New training text from Kaggle (`tools/extract_kaggle.py`), Greek text with English words in Latin letters (`tools/make_codeswitch.py`), and a handwritten everyday test (`data/own/everyday.txt`): Epsilon 1.1 gets only 78% of those sentences right (work messages 62%), against 99.7% on the official keyboard tests. Plan and numbers in 5d. About 35 minutes of this week's Kaggle GPU time are left, kept for a short check of the next training script.
+- **State (2026-12-17, about 12:30 Greek time):** **Preparing 1.0 (Epsilon 2)**, no GPU used. New training text from Kaggle (`tools/extract_kaggle.py`), Greek text with English words in Latin letters (`tools/make_codeswitch.py`), and a handwritten everyday test (`tests/everyday.txt`): Epsilon 1.1 gets only 78% of those sentences right (work messages 62%), against 99.7% on the official keyboard tests. Plan and numbers in 5d. About 35 minutes of this week's Kaggle GPU time are left, kept for a short check of the next training script.
 - **State (2026-12-17, about 11:00 Greek time):** **v0.6.6**: only the About page's credit changes, to GreekFlow by @Tsasa2002 (the handle, as in the README). Same models and engine as v0.6.5. Next: planning for 1.0 (no work started).
 - **State (2026-12-17, about 10:45 Greek time):** README rewritten short: a hero animation (`docs/images/hero.svg`, an animated SVG: GitHub puts a play button on GIFs for visitors who ask for less motion) and one chart, v0.6.5 against GreekReFlow (`docs/images/vs-greekreflow.png`, numbers in 6, "v0.6.5 against GreekReFlow"). Build steps, repository layout, design notes and data credits moved to `docs/BUILD.md`; the full results stay here. The README footer is the only credit: the idea from GreekReFlow (Joji228), a fork of GreekFlow (@Tsasa2002).
 - **State (2026-12-17, about 10:30 Greek time):** **v0.6.5 released**: Epsilon 1.1 Spellcheck (Kaggle version 2, model A) as the Spelling page's model, file `epsilon-1.1-spellcheck.gafm` from the v0.6.5 release. The first model (`epsilon-1-spellcheck.gafm`, v0.6.3 release) is `Models.OldSpeller`: still loaded where it is the one downloaded, and the app downloads the new one by itself at start (`App.LoadSpeller`), then deletes the old file (`App.SpellerDownloaded`); if that fails the Spelling card shows Update. UI: Home's model tile says when the spellcheck model is in use; the Models page's In use card has a spellcheck line and a link to the Spelling page; Greek model rows shortened ("Μικτό 79% · … · 12 ms/λέξη") so they fit. Release text: `docs/release/WHATS-NEW-0.6.5.md`. Release run 49998642990: tests and the Windows self-test passed; the released `epsilon-1.1-spellcheck.gafm` matches the SHA-256 in `Models.cs`; under Wine, the released code with only the first model downloaded fetched the new one at start and deleted the old file. v0.6.4 (04:30): night-audit fixes.
@@ -64,10 +64,10 @@ Earlier the same day:
 3. Run the GreekReFlow baseline again on the new test sets; the commands are in section 6. This takes about 2 minutes.
 4. Optional: check the C# engine against Python with decide-now spelling (done on the old machine, identical on 6,000 sentences):
    ```bash
-   dotnet build -c Release bench/GreekAIFlowBench
+   dotnet build -c Release tests/GreekAIFlowBench
    ```
    ```bash
-   dotnet bench/GreekAIFlowBench/bin/Release/net10.0/GreekAIFlowBench.dll data/gru384.gafm --spelling --spell_now --spell_letters 8 data/sets/dev_spell_fix.jsonl data/sets/dev_spell_ok.jsonl data/sets/dev_el_ok.jsonl > data/results/cs_tuned_spell.jsonl
+   dotnet tests/GreekAIFlowBench/bin/Release/net10.0/GreekAIFlowBench.dll data/gru384.gafm --spelling --spell_now --spell_letters 8 data/sets/dev_spell_fix.jsonl data/sets/dev_spell_ok.jsonl data/sets/dev_el_ok.jsonl > data/results/cs_tuned_spell.jsonl
    ```
    ```bash
    python3 -m gaf.score dev data/results/cs_tuned_spell.jsonl
@@ -235,9 +235,9 @@ Greek AI Flow does the same jobs with a tiny language model that runs locally on
 | `tools/resume_jobs.sh`, `tools/clean_jsonl.py` | Restart unfinished long jobs after a machine restart (see section 0) |
 | `tools/extract_wiki.py`, `tools/extract_subs.py` | Corpus extraction |
 | `src/GreekAIFlow.Core/` | C# engine (net10.0, System.Numerics.Tensors): `CharModel`, `Keyboard`, `Spelling`, `LayoutEngine` |
-| `tests/` | Python tests (pytest) and C# tests (xunit), including Python/C# parity on a small model in `tests/GreekAIFlow.Tests/data/` |
-| `bench/GreekReFlowBench/` | Runs GreekReFlow on the same test sets. Needs a GreekReFlow checkout at `../joji228/greekreflow` relative to this repo's parent (see its `.csproj`). GPLv3. |
-| `bench/GreekAIFlowBench/` | Runs the C# engine on the test sets and reports ms per word |
+| `tests/` | Python tests (pytest) and C# tests (xunit), including Python/C# parity on a small model in `tests/GreekAIFlow.Tests/data/`; the Everyday Test (`everyday.txt`); the benchmark runners `GreekAIFlowBench` and `GreekReFlowBench` (moved from `bench/` on 17 Dec) |
+| `tests/GreekReFlowBench/` | Runs GreekReFlow on the same test sets. Needs a GreekReFlow checkout at `../joji228/greekreflow` relative to this repo's parent (see its `.csproj`). GPLv3. |
+| `tests/GreekAIFlowBench/` | Runs the C# engine on the test sets and reports ms per word |
 
 ### The `.gafm` model file
 
@@ -593,7 +593,7 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 | Test name | What it is |
 |---|---|
 | **Keyboard Tests** | The five dev sets: el_on_en, en_on_el, mixed, el_ok, en_ok |
-| **Everyday Test** | `data/own/everyday.txt`: 145 handwritten sentences, typed from both keyboards |
+| **Everyday Test** | `tests/everyday.txt`: 145 handwritten sentences, typed from both keyboards |
 | **Typo Test** | spell_fix, no_accents, and real typos from Typo Hunt kept out of training |
 | **Hands-Off Test** | Correct text must stay untouched (el_ok, en_ok, spell_ok, everyday sentences typed right) |
 | **Stopwatch** | Milliseconds per word on one core of a basic laptop CPU |
@@ -615,7 +615,7 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 - Spelling set, 435 wrong words: 387 mistakes left as typed, 29 right words changed, 19 fixed to the wrong word. Many are rare names or words with two mistakes (Λαροισα → Λάρισα).
 - Time per word with spelling on, one core: 8 ms keyboard model + 19 ms spellcheck model (the spellcheck model reads its window again, in both directions, at every check).
 
-**Everyday test (`data/own/everyday.txt`, written for this project, 145 sentences: work 40, friends 40, shopping 20, games/TV/music 15, plain Greek 30).** Each sentence typed from both keyboards without switching, spelling off; `bench --frames` not needed. Sentences fully right:
+**Everyday test (`tests/everyday.txt`, written for this project, 145 sentences: work 40, friends 40, shopping 20, games/TV/music 15, plain Greek 30).** Each sentence typed from both keyboards without switching, spelling off; `bench --frames` not needed. Sentences fully right:
 
 | | All | Work | Friends | Shopping | Games/TV | Plain Greek |
 |---|---|---|---|---|---|---|
@@ -637,7 +637,7 @@ English words right 88.8%, Greek words 98.4% (Epsilon 1.1). Typed with no accent
 - **Epsilon 2 fixes real typos too**: missing, extra, swapped and neighbouring-key letters, not only accents and sound-alike vowels. So the spelling part needs edit labels that can add and remove letters (the current 46 labels only replace one character); the noise used in training must copy real typing mistakes; and a test of real typos (from Greek Wikipedia's edit history) and of wrong fixes on correct text decides the confidence thresholds.
 - Greek web text comes through a Kaggle CPU notebook (no GPU time, no change to this environment).
 
-**Greek web text (FineWeb-2, ODC-By 1.0).** Probe notebook `greek-web-text-probe` (CPU, internet on): `data/ell_Grek` has 21 parquet files, 78.6 GB (about 130 billion characters; 191M characters per 112 MB); downloads ran at 53 MB/s; the HPLT 2.0 Greek folder was not found. Notebook `greek-web-text` from `tools/kaggle/greek_web_text.py` (CPU, internet on, dataset `greek-ai-flow-heldout`: MD5 fingerprints of every dev and test sentence and of `data/own/everyday.txt`, no text) writes `web_el.txt.gz` (a spread sample of about 5 billion characters) and `web_forum_el.txt.gz` (every page from a forum or discussion site), cleaned like the other sources, repeats kept once, held-out sentences dropped. Its output is the input of the training notebooks (`kernel_sources`).
+**Greek web text (FineWeb-2, ODC-By 1.0).** Probe notebook `greek-web-text-probe` (CPU, internet on): `data/ell_Grek` has 21 parquet files, 78.6 GB (about 130 billion characters; 191M characters per 112 MB); downloads ran at 53 MB/s; the HPLT 2.0 Greek folder was not found. Notebook `greek-web-text` from `tools/kaggle/greek_web_text.py` (CPU, internet on, dataset `greek-ai-flow-heldout`: MD5 fingerprints of every dev and test sentence and of `tests/everyday.txt`, no text) writes `web_el.txt.gz` (a spread sample of about 5 billion characters) and `web_forum_el.txt.gz` (every page from a forum or discussion site), cleaned like the other sources, repeats kept once, held-out sentences dropped. Its output is the input of the training notebooks (`kernel_sources`).
 
 **8-bit weights (17 Dec, `src/GreekAIFlow.Core/Matrix.cs`).** Weights become 8-bit numbers with one scale per row when the model loads (`CharModel.Load(path, int8: true)`, bench `--int8`); hidden states become 16-bit numbers with a fixed scale (they are always between -1 and 1). AVX2 when the CPU has it, SSE4.1 otherwise, plain code as a last resort. The file format is unchanged for now, so any `.gafm` can be tested. Epsilon 1.1, first 500 dev sentences per set plus the everyday test, spelling off, one core each:
 
@@ -676,10 +676,10 @@ python3 -m gaf.evaluate runs/gru384/model.pt dev --limit 300 --sets spell_fix,sp
 GreekReFlow on the same sets:
 
 ```bash
-dotnet build -c Release bench/GreekReFlowBench
+dotnet build -c Release tests/GreekReFlowBench
 ```
 ```bash
-dotnet bench/GreekReFlowBench/bin/Release/net10.0/GreekReFlowBench.dll data/sets/dev_*.jsonl > data/results/greekreflow_dev.jsonl
+dotnet tests/GreekReFlowBench/bin/Release/net10.0/GreekReFlowBench.dll data/sets/dev_*.jsonl > data/results/greekreflow_dev.jsonl
 ```
 ```bash
 python3 -m gaf.score dev data/results/greekreflow_dev.jsonl greekreflow_dev
@@ -691,10 +691,10 @@ C# engine:
 python3 -m gaf.export runs/gru384/model.pt data/gru384.gafm
 ```
 ```bash
-dotnet build -c Release bench/GreekAIFlowBench
+dotnet build -c Release tests/GreekAIFlowBench
 ```
 ```bash
-dotnet bench/GreekAIFlowBench/bin/Release/net10.0/GreekAIFlowBench.dll data/gru384.gafm data/sets/dev_el_on_en.jsonl
+dotnet tests/GreekAIFlowBench/bin/Release/net10.0/GreekAIFlowBench.dll data/gru384.gafm data/sets/dev_el_on_en.jsonl
 ```
 
 Add `--spelling` or `--margin x` to the C# bench to change its settings. Greeklish cases are skipped in C# until Greeklish is ported.
@@ -875,7 +875,7 @@ Full dev split, 2,000 sentences per set (no accents: 500), C# engine, same sente
 
 Speed in this run (one core, all sets running at once): 8–9 ms per word end with spelling off, 26–28 ms with the spellcheck model.
 
-**Hero GIF.** `bench/GreekAIFlowBench --frames FILE` writes the text box and the active keyboard after every key; the GIF is drawn from those frames (three sentences, each right in the engine with the spellcheck model: `Χρειαζομε βοιθεια με το Excel, ...` from the English keyboard, `Ειδα το νεο episode του Breaking Bad χθες, ηταν τελιο!` from the Greek one, `Θα σε παρω τηλεφωνο μετα το meeting, okay;` from the English one). Sentences the engine got wrong were not used, for example `report` and `restart` written in Greek letters (ρεπόρτ, ρεσταρτ), `link` → λινκ, `Kolonaki` → Κολονάκι, and `ξεκινα` left without its accent.
+**Hero GIF.** `tests/GreekAIFlowBench --frames FILE` writes the text box and the active keyboard after every key; the GIF is drawn from those frames (three sentences, each right in the engine with the spellcheck model: `Χρειαζομε βοιθεια με το Excel, ...` from the English keyboard, `Ειδα το νεο episode του Breaking Bad χθες, ηταν τελιο!` from the Greek one, `Θα σε παρω τηλεφωνο μετα το meeting, okay;` from the English one). Sentences the engine got wrong were not used, for example `report` and `restart` written in Greek letters (ρεπόρτ, ρεσταρτ), `link` → λινκ, `Kolonaki` → Κολονάκι, and `ξεκινα` left without its accent.
 
 ## 7. Known problems
 

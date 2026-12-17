@@ -9,7 +9,7 @@ fi
 pip install -q torch numpy matplotlib mwparserfromhell pytest
 git config user.name Joji228
 git config user.email Joji228@users.noreply.github.com
-# GreekReFlow, for the head-to-head benchmark (bench/GreekReFlowBench expects it here).
+# GreekReFlow, for the head-to-head benchmark (tests/GreekReFlowBench expects it here).
 [ -d ../joji228/greekreflow ] || git clone -q --depth 1 https://github.com/Joji228/GreekReFlow ../joji228/greekreflow
 python3 -m pytest -q tests
 echo "setup done"

@@ -16,3 +16,4 @@ data/spell/
 !models/*.pt
 !models/*.gafm
 data/*.log
+data/typo/

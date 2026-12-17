@@ -100,7 +100,7 @@ Earlier the same day:
 
    - Of the el_ok sentences that differ, most "errors" are modern spellings of old or unaccented text (Ολα → Όλα, Πιό → Πιο, στή → στη). Real new mistakes are few, such as γένν. → γενν. and τις → της.
 3. **Greeklish in C# (removed 16 Dec: the owner dropped Greeklish to focus on spelling and mixed Greek/English; the Python `gaf/greeklish.py` stays for its helpers and the old results).**
-   - The port is `src/GreekAIFlow.Core/Greeklish.cs` (`GreeklishEngine.Convert(context, word, after)`). It uses the same tables, beam and tie-breaks as Python.
+   - The port was `src/GreekAIFlow.Core/Greeklish.cs` (`GreeklishEngine.Convert(context, word, after)`, removed later with the Greeklish mode). It used the same tables, beam and tie-breaks as Python.
    - It steps the beam with `CharModel.ReadMany`.
    - Its output was identical to Python's on the first 200 dev Greeklish sentences.
    - Speed is about 69 ms per word with the CPU fully loaded by other jobs; measure it again when the CPU is free.

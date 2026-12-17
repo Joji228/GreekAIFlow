@@ -14,64 +14,20 @@ Usage: python tools/clean_typo_hunt.py typo_hunt.jsonl.gz caps.json words_el.tsv
 Writes data/typo/typo_train.jsonl, data/sets/dev_typo.jsonl, data/sets/test_typo.jsonl,
 data/typo/heldout_typo_md5.txt and data/typo/stats.json.
 """
-import collections, gzip, hashlib, json, re, sys, unicodedata
+import collections, gzip, hashlib, json, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from gaf.keyboard import ENGLISH, GREEK, keys_for
+from gaf.typos import strip, what   # the same kinds as the Typo Machine
 rows = [json.loads(l) for l in gzip.open(sys.argv[1], "rt", encoding="utf-8")]
 caps = json.load(open(sys.argv[2], encoding="utf-8"))
 COMMON = {w for w, n in (l.rstrip("\n").split("\t") for l in open(sys.argv[3], encoding="utf-8")) if int(n) >= 20}
 GREEK_WORD = re.compile(r"[α-ωάέήίόύώϊϋΐΰςΑ-ΩΆΈΉΊΌΎΏΪΫ]+")
 
-# Greek keyboard: the Greek letter on each key of the standard layout, by row (QWERTY positions)
-ROWS = [";ςερτυθιοπ", "ασδφγηξκλ", "ζχψωβνμ"]
-POS = {c: (r, i) for r, row in enumerate(ROWS) for i, c in enumerate(row)}
-OFFSET = [0, 0.25, 0.75]   # how far each row is shifted right on a real keyboard
-SOUND = [("αι", "ε"), ("ει", "ι"), ("οι", "ι"), ("υι", "ι"), ("η", "ι"), ("υ", "ι"), ("ω", "ο")]   # vowels that sound the same
-
-
-def sound(w):
-    for a, b in SOUND: w = w.replace(a, b)
-    return w
-SLIPS = {"missing letter", "extra letter", "swapped letters", "neighbouring key"}
-VARIANTS = [("κτ", "χτ"), ("φθ", "φτ"), ("σθ", "στ"), ("σχ", "σκ"), ("χθ", "χτ")]
-
-
-def strip(s):
-    return unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", s) if c not in "\u0301\u0308"))
-
-
-def base(c):
-    return strip(c).replace("ς", "σ")
-
-
-def neighbours(a, b):
-    a, b = base(a), base(b)
-    if a not in POS or b not in POS: return False
-    (r1, c1), (r2, c2) = POS[a], POS[b]
-    return a != b and abs(r1 - r2) <= 1 and abs((c1 + OFFSET[r1]) - (c2 + OFFSET[r2])) <= 1.0
-
-
-def what(wrong, right):
-    """What went wrong, from the typist's side."""
-    w, r = wrong.lower(), right.lower()
-    if strip(w) == strip(r): return "accent"
-    w, r = strip(w), strip(r)   # an accent slip on top of a letter slip counts as the letter slip
-    if sound(w) == sound(r): return "sound-alike vowel"
-    if len(w) == len(r) - 1:
-        for i in range(len(r)):
-            if r[:i] + r[i + 1:] == w: return "missing letter"
-    if len(w) == len(r) + 1:
-        for i in range(len(w)):
-            if w[:i] + w[i + 1:] == r: return "doubled letter" if (i > 0 and w[i] == w[i - 1]) or (i + 1 < len(w) and w[i] == w[i + 1]) else "extra letter"
-    if len(w) == len(r):
-        d = [i for i in range(len(w)) if w[i] != r[i]]
-        if len(d) == 2 and d[1] == d[0] + 1 and w[d[0]] == r[d[1]] and w[d[1]] == r[d[0]]: return "swapped letters"
-        if len(d) == 1:
-            a, b = w[d[0]], r[d[0]]
-            if neighbours(a, b): return "neighbouring key"
-            return "other letter"
-    return "other"
+SLIPS = {"missing letter", "extra letter", "swapped letters", "neighbouring key"}   # finger slips
+VARIANTS = [("κτ", "χτ"), ("φθ", "φτ"), ("σθ", "στ"), ("σχ", "σκ"), ("χθ", "χτ")]   # accepted variants
 
 
 def variant(wrong, right):
@@ -81,8 +37,6 @@ def variant(wrong, right):
     return False
 
 
-sys.path.insert(0, str(ROOT))
-from gaf.keyboard import ENGLISH, GREEK, keys_for
 
 
 def typable(s):

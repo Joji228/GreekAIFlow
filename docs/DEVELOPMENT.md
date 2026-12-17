@@ -670,6 +670,10 @@ Same results, about a third faster. Not yet: 8-bit model files (a quarter of the
 
 **v0.6.5 on the Typo Test (dev, Epsilon 1.1 + Epsilon 1.1 Spellcheck, spelling on): 15.5% of typos fixed**, 4.7% changed into another wrong word, 0.6% of sentences with another word changed. By kind: accent 45.7%, sound-alike vowel 37.6%, other single letter 4.4%, and 0% for missing, extra, doubled and swapped letters, the key next to it, and two or more slips. Today's spellcheck was trained on accent and vowel mistakes only and has no label that adds a letter. Chart: `$S/plan/typo_test.png` (local).
 
+**Typo Machine (17 Dec, `gaf/typos.py`, profile `gaf/typo_profile.json`).** `learn(rows)` counts how the 36,906 Typo Hunt training typos happen: the kind (missing letter 29%, accent 15%, sound-alike vowel 13%, extra letter 13%, key next to it 10%, swapped 6%, other letter 6%, two slips 4%, doubled 4%), where in the word (a missing letter is in the middle 84% of the time), which letter is dropped or added, which keys are hit instead (ι↔ο, α↔σ, τ↔ρ, ν↔μ most often), which vowel spellings are swapped (ο↔ω, η↔ι, αι→ε, ει↔ι), how accents go wrong (moved 53%, dropped 43%, added 5%), and how often a letter slip also loses the accent. `TypoMachine(seed).word(w)` spoils a Greek word the same way (keeps a capital first letter; leaves Latin words and all-capital acronyms alone) and `.sentence(text, rate)` spoils about `rate` of the words of a sentence. `what(wrong, right)` names the kind of a typo; `tools/clean_typo_hunt.py` now uses it (outputs unchanged). Realism check: the Machine spoiling the correct words of 6,000 real typos gives every kind within 1.6 points of the real share; 5.5% of its typos land on another real word, against 8.1% of real ones. Tests: `tests/test_typos.py`. Chart: `$S/plan/typo_machine.png` (local).
+
+Casual typing is not in this profile: Wikipedia editors move an accent more often than they leave it out, and type carefully. The training mix adds whole sentences without accents (as in `dev_no_accents`) on top of the Machine.
+
 ## 6. Evaluation
 
 Python engine on a split, with the dev split for tuning and the test split once at the end:

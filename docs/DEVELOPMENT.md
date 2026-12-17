@@ -586,7 +586,14 @@ English words right 88.8%, Greek words 98.4% (Epsilon 1.1). Typed with no accent
 - `codeswitch_el.txt`: training lines whose English loanwords are written in Greek letters (λινκ, πάρτι, λάπτοπ), with the loanword written in Latin letters 70% of the time; names and capitalised words in mid-sentence left alone; at most 3,000 uses per word. Result: 6.8M chars, 34k lines. Many of the words that matter most for everyday typing (restart, report, deadline, password, file, settings, backup, browser) are not in the current text at all, not even in Greek letters: only new text, such as web text, can teach them.
 - All drop any line holding a dev or test sentence. Casual sources have real spelling mistakes: use them for the keyboard part, and as spelling targets only lines that pass an accent check.
 
-**Data still to get:** FineWeb-2 Greek (web text, ODC-By, tens of billions of words; needs Hugging Face access or a Kaggle CPU notebook); Greek Wikipedia's edit history for real spelling mistakes (the history dumps are only served on days 1 to 6 of each month during Wikimedia's dump migration: next chance 1 to 6 January).
+**Owner's decisions (17 Dec):**
+- Epsilon 2 is one model for keyboard and spelling, and it must be a big step, not an incremental one. A new big teacher is fine.
+- **Epsilon 2 fixes real typos too**: missing, extra, swapped and neighbouring-key letters, not only accents and sound-alike vowels. So the spelling part needs edit labels that can add and remove letters (the current 46 labels only replace one character); the noise used in training must copy real typing mistakes; and a test of real typos (from Greek Wikipedia's edit history) and of wrong fixes on correct text decides the confidence thresholds.
+- Greek web text comes through a Kaggle CPU notebook (no GPU time, no change to this environment).
+
+**Greek web text (FineWeb-2, ODC-By 1.0).** Probe notebook `greek-web-text-probe` (CPU, internet on): `data/ell_Grek` has 21 parquet files, 78.6 GB (about 130 billion characters; 191M characters per 112 MB); downloads ran at 53 MB/s; the HPLT 2.0 Greek folder was not found. Notebook `greek-web-text` from `tools/kaggle/greek_web_text.py` (CPU, internet on, dataset `greek-ai-flow-heldout`: MD5 fingerprints of every dev and test sentence and of `data/own/everyday.txt`, no text) writes `web_el.txt.gz` (a spread sample of about 5 billion characters) and `web_forum_el.txt.gz` (every page from a forum or discussion site), cleaned like the other sources, repeats kept once, held-out sentences dropped. Its output is the input of the training notebooks (`kernel_sources`).
+
+**Data still to get:** Greek Wikipedia's edit history for real spelling mistakes (the history dumps are only served on days 1 to 6 of each month during Wikimedia's dump migration: next chance 1 to 6 January).
 
 ## 6. Evaluation
 

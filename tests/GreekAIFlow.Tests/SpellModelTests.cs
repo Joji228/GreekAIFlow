@@ -51,6 +51,8 @@ public class SpellModelTests(ITestOutputHelper output)
         Assert.False(SpellRules.Allowed("σελ. 4 (επιμ. Νίκου)", 8, 12, "επίμ"));   // abbreviation
         Assert.False(SpellRules.Allowed("ο Λεύκος", 2, 8, "Λεύκός"));             // two accents
         Assert.True(SpellRules.Allowed("Θα σε παρω", 6, 10, "πάρω"));
+        Assert.False(SpellRules.Allowed("Δεν το ακύρωσες; 'κουσε καλέ", 18, 23, "'κουσέ"[1..]));  // lost first letter: no accent
+        Assert.True(SpellRules.Allowed("σ'αγαπω πολυ", 2, 7, "αγαπώ"));            // apostrophe inside: still fixed
         Assert.True(SpellRules.NameLike("ήρθε ο Στώντον", 7));
         Assert.False(SpellRules.NameLike("Τέλος. Ηταν εκεί", 7));
         Assert.True(SpellRules.AddsAccentOnly("Ηταν", "Ήταν"));

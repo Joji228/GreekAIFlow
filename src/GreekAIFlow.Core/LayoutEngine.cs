@@ -448,6 +448,9 @@ public sealed class LayoutEngine
     private KeyAction Keep(Word word, CharModel.State context, string sep, bool portable, bool lineEnds, string tail, Layout typedIn)
     {
         _spellGuess = null;   // set again below by a spelling check, if one runs
+        string typed = word.Screen;
+        // A word typed with σ at the end (the S key, not W): with spelling on, it gets its ς at once.
+        if (typedIn == Layout.Greek && Settings.Spelling && !word.NoSpell) word.Screen = FinalSigma(word.Screen, sep);
         if (typedIn == Layout.Greek && Settings.Spelling && Settings.SpellLater && !lineEnds && sep.Length > 0 && !word.NoSpell)
         {
             // With the spellcheck model, a missing accent is added now; the rest waits for the next word.
@@ -456,25 +459,23 @@ public sealed class LayoutEngine
             if (Speller != null && Settings.SpellAccentsNow) { now = AccentNow(word.Screen); read = now ?? _spellGuess ?? word.Screen; }
             word.After = context.Clone();
             _model.Read(word.After, read);
-            string old = word.Screen;
             if (now != null) word.Screen = now;
             AddToHistory(word, sep, portable, lineEnds);
             _pending = word;   // judged when the next word ends, or at Flush
-            return now == null ? KeyAction.PassThrough : new KeyAction(true, old.Length, now + sep);
+            return word.Screen == typed ? KeyAction.PassThrough : new KeyAction(true, typed.Length, word.Screen + sep);
         }
         if (typedIn == Layout.Greek && !word.NoSpell && Spell(context, word.Screen, tail) is string better)
         {
-            string old = word.Screen;
             word.Screen = better;
             word.After = context.Clone();
             _model.Read(word.After, better);
             AddToHistory(word, sep, portable, lineEnds);
-            return new KeyAction(true, old.Length, better + sep, PressEnter: lineEnds);
+            return new KeyAction(true, typed.Length, better + sep, PressEnter: lineEnds);
         }
         word.After = context.Clone();
         _model.Read(word.After, typedIn == Layout.Greek && Settings.Spelling ? _spellGuess ?? word.Screen : word.Screen);
         AddToHistory(word, sep, portable, lineEnds);
-        return KeyAction.PassThrough;
+        return word.Screen == typed ? KeyAction.PassThrough : new KeyAction(true, typed.Length, word.Screen + sep, PressEnter: lineEnds);
     }
 
     private int ChooseSpan(Layout typedIn, Layout target, string altWithTail)
@@ -651,10 +652,16 @@ public sealed class LayoutEngine
     public static string? Retype(IReadOnlyList<Key> keys, Layout layout, string after = "")
     {
         string? text = Keyboard.Type(keys, layout);
-        if (layout != Layout.Greek || text == null) return text;
+        return layout != Layout.Greek || text == null ? text : FinalSigma(text, after);
+    }
+
+    /// <summary>A Greek word's last σ written as ς (no Greek word ends in σ), unless a period follows: "δισ.".</summary>
+    public static string FinalSigma(string text, string after = "")
+    {
         int last = text.Length - 1;
         while (last >= 0 && !char.IsLetter(text[last])) last--;
-        if ((text[(last + 1)..] + after).StartsWith('.')) return text;
+        string next = text[(last + 1)..] + after;
+        if (next.StartsWith('.') || next.StartsWith('\'') || next.StartsWith('’')) return text;   // σελ. 4, δώσ' μου
         return last >= 1 && text[last] == 'σ' && char.IsLetter(text[last - 1]) ? text[..last] + "ς" + text[(last + 1)..] : text;
     }
 

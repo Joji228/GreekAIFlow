@@ -308,6 +308,10 @@ public static class SpellRules
         return before.Length > 0 && before[^1] is not ('.' or '!' or '?' or ';' or '·' or '\n');
     }
 
+    /// <summary>The word lost its first letter ('κουσε for άκουσε): its accent went with it, so it gets no fix.</summary>
+    public static bool Elided(string text, int start) =>
+        start > 0 && text[start - 1] is '\'' or '’' && (start == 1 || !char.IsLetter(text[start - 2]));
+
     /// <summary>False when a rule forbids the fix: abbreviations, accents on one-syllable words, two accents.</summary>
     public static bool Allowed(string text, int start, int end, string fix)
     {
@@ -315,6 +319,7 @@ public static class SpellRules
         char last = char.ToLowerInvariant(word[^1]);
         if (end < text.Length && text[end] == '.' && !Vowels.Contains(last) && last is not ('ς' or 'ν')) return false;
         if (NoAccentNeeded.Contains(word.ToLowerInvariant()) && Strip(fix) == word) return false;
+        if (Elided(text, start)) return false;
         int accents = 0;
         foreach (char c in fix) if (c != 'ϊ' && c != 'ϋ' && Plain.ContainsKey(c)) accents++;
         return accents <= 1;

@@ -125,6 +125,24 @@ public class InputPipelineTests
         Assert.Contains("παιδιά της οικογένειας και", screen.Text);
     }
 
+    /// <summary>With spelling on, a Greek word typed with σ at the end (the S key) gets its ς; "δισ." keeps its σ.</summary>
+    [Fact]
+    public void FinalSigmaWithSpellingOn()
+    {
+        if (RepoFile("epsilon-1.1.gafm") is not string kb || RepoFile("epsilon-1-spellcheck.gafm") is not string sp) return;
+        var engine = new LayoutEngine(CharModel.Load(kb)) { Speller = SpellModel.Load(sp) };
+        engine.Settings = engine.Settings with { Spelling = true };
+        var p = new InputPipeline(engine);
+        var screen = new Screen(p, Layout.Greek);
+        // ο πατερασ μου ηταν καλοσ ανθρωποσ
+        screen.Type("o pateras moy htan kalos anurvpos ");
+        p.Flush(new List<Output>());
+        Assert.Equal("ο πατέρας μου ήταν καλός άνθρωπος ", screen.Text);
+        Assert.Equal("δώσ'", LayoutEngine.FinalSigma("δώσ'"));   // δώσε with its last letter dropped
+        Assert.Equal("δώσ", LayoutEngine.FinalSigma("δώσ", "'"));
+        Assert.Equal("σελ.", LayoutEngine.FinalSigma("σελ."));
+    }
+
     /// <summary>A window that applies keys as Windows would, plus whatever the pipeline sends.</summary>
     private sealed class Screen(InputPipeline pipeline, Layout layout)
     {

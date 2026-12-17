@@ -140,6 +140,10 @@ A sentence counts as right only if every character matches; one wrong word makes
 
 <p align="center"><img src="docs/images/spellcheck-app.png" width="900" alt="Epsilon 1 Spellcheck in the app against v0.6.2 and Epsilon 1"></p>
 
+**v0.6.4** keeps all of this and fixes three small spelling slips found in a night-long audit: a Greek word typed on the Greek keyboard with σ at the end now gets its ς (καλοσ → καλός), cut-off words keep no accent ('κουσε, not 'κουσέ), and δώσ' μου stays as typed. Keyboard fixes are the same as v0.6.2 on all four keyboard tests.
+
+<p align="center"><img src="docs/images/night-audit.png" width="900" alt="Night audit: v0.6.4 against v0.6.3, v0.6.2 and Epsilon 1"></p>
+
 **What the numbers say**
 
 - **Mixed Greek and English is the biggest win.** A dictionary has to guess one word at a time, while the model reads the whole sentence.

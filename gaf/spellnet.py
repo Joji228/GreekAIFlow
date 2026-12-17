@@ -220,6 +220,10 @@ def label_probs(model, vocab, texts):
 MARKED = {c for c in ACCENTED if c not in "ϊϋΪΫ"}   # letters with a tonos
 SENTENCE_END = set(".!?;·\n")
 
+def elided(text, start):
+    """The word lost its first letter ('κουσε for άκουσε): its accent went with it, so add none."""
+    return start > 0 and text[start - 1] in "'’" and (start == 1 or not text[start - 2].isalpha())
+
 def fix_span(text, probs, start, end, sure=0.5, name_sure=0.98):
     """text[start:end] fixed where the model is sure enough of every change in it; else as typed.
     Rules on top of the model:
@@ -242,6 +246,8 @@ def fix_span(text, probs, start, end, sure=0.5, name_sure=0.98):
     if probs[start:end][changed, labs[changed]].min() < sure:
         return word
     if word.lower() in NO_ACCENT_NEEDED and strip(fixed) == word:
+        return word
+    if elided(text, start):
         return word
     if sum(c in MARKED for c in fixed) > 1:
         return word

@@ -19,6 +19,7 @@ List<string> files = new();
 HashSet<string> skip = new();
 int stream = 1;
 string? keyTimes = null;
+string[] keep = [];
 for (int i = 1; i < args.Length; i++)
 {
     switch (args[i])
@@ -54,6 +55,7 @@ for (int i = 1; i < args.Length; i++)
             Console.Error.WriteLine($"{n} letters: {clock.Elapsed.TotalMilliseconds / 200:F2} ms");
             return;
         case "--respelled_margin": settings = settings with { RespelledMargin = double.Parse(args[++i]) }; break;
+        case "--keep": keep = args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries); break;
         case "--stream": stream = int.Parse(args[++i]); break;
         case "--key_times": keyTimes = args[++i]; break;
         case "--skip":
@@ -85,6 +87,7 @@ for (int first = 0; first < cases.Count; first += stream)
 {
     var group = cases.Skip(first).Take(stream).ToList();
     LayoutEngine engine = new LayoutEngine(model, settings) { Speller = speller };
+    engine.ReplaceKeptWords(keep);
     Box box = new Box(engine, group[0].Start);
     // One long text: each case's words follow the last case's, as if typed in one go.
     box.TypeText(string.Join(" ", group.Select(g => g.Typed)));

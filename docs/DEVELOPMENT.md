@@ -564,6 +564,52 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 
 **Goal (owner):** a big step up, not an incremental one, in one model that does keyboard and spelling, fast on a basic laptop CPU. A new big teacher is fine if needed.
 
+**Names for 1.0 (owner's request: every model, run, data set and test has a name).** Use these names everywhere: notebooks, charts, logs, release notes.
+
+| Name | What it is |
+|---|---|
+| **Epsilon 2 Big** | The new teachers, trained on Kaggle GPUs, never shipped in the app. Two of them: |
+| · Epsilon 2 Big Reader | reads text and predicts the next letter (knows which keyboard you meant) |
+| · Epsilon 2 Big Fixer | reads the whole sentence and fixes typos (can add, remove and swap letters) |
+| **Epsilon 2** | The app model: one small model for keyboard and spelling, taught by Epsilon 2 Big |
+| **Epsilon 2 Preview** | The best Epsilon 2 candidate so far, in the 0.9 beta the owner uses every day |
+| **Epsilon 1.2** | Safety net: if Epsilon 2 misses its targets, 1.0 ships improved separate models instead |
+
+| Run name | What it is |
+|---|---|
+| **Dry Run** | A short GPU test of the training script before the weekly quota resets; its model is thrown away |
+| **Pilot A1 / Pilot A2** | Small CPU training runs for Checkpoint A: one model for both jobs (A1) against two models (A2) |
+| **Big Reader C1, C2…** / **Big Fixer C1, C2…** | Each Epsilon 2 Big training run (C = candidate) |
+| **Epsilon 2 C1, C2…** | Each Epsilon 2 training run; the winner becomes Epsilon 2 Preview, then Epsilon 2 |
+
+| Data name | What it is |
+|---|---|
+| **Agora** | Greek web text from FineWeb-2 (`web_el.txt.gz`) |
+| **Kafeneio** | Casual Greek: forum pages, tweets, reviews (`web_forum_el.txt.gz`, `tweets_el.txt`, `reviews_el.txt`) |
+| **Mixtape** | Greek sentences with English words in Latin letters (`codeswitch_el.txt`) |
+| **Typo Machine** | The code that makes realistic typos for training (missing, extra, swapped and neighbouring-key letters) |
+| **Typo Hunt** | Real typos people fixed on Greek Wikipedia (edit history, 1 to 6 January) |
+
+| Test name | What it is |
+|---|---|
+| **Keyboard Tests** | The five dev sets: el_on_en, en_on_el, mixed, el_ok, en_ok |
+| **Everyday Test** | `data/own/everyday.txt`: 145 handwritten sentences, typed from both keyboards |
+| **Typo Test** | spell_fix, no_accents, and real typos from Typo Hunt kept out of training |
+| **Hands-Off Test** | Correct text must stay untouched (el_ok, en_ok, spell_ok, everyday sentences typed right) |
+| **Stopwatch** | Milliseconds per word on one core of a basic laptop CPU |
+
+| Checkpoint | Question |
+|---|---|
+| **A: One or Two** | Does one model do both jobs as well as two separate ones? (Pilot A1 against Pilot A2) |
+| **B: Teacher Check** | Is Epsilon 2 Big clearly better than Epsilon 1 Big and Epsilon 1.1 Spellcheck? |
+| **C: Finish Line** | Does Epsilon 2 reach every target? If not, ship Epsilon 1.2 |
+
+**Run log (every training run gets a line):**
+
+| Run | Date | Where | Result |
+|---|---|---|---|
+| (none yet) | | | |
+
 **What the current models get wrong (v0.6.5, full dev split):**
 - Mixed set, 462 wrong words: names 162, one or two letters 141, ordinary English words 62, acronyms 60, Greek words made English 37. Names, single letters and acronyms are mostly guesses no model can win (Sam typed on the Greek keyboard is just as likely Σαμ), so this test tops out around 85%.
 - Spelling set, 435 wrong words: 387 mistakes left as typed, 29 right words changed, 19 fixed to the wrong word. Many are rare names or words with two mistakes (Λαροισα → Λάρισα).
@@ -603,9 +649,18 @@ English words right 88.8%, Greek words 98.4% (Epsilon 1.1). Typed with no accent
 | everyday (290) | 78.3% | 78.3% |
 | ms per word end (mixed) | 8.75 | 6.17 |
 
-Not yet: the spellcheck model in 8-bit, 8-bit model files (a quarter of the download), no allocations in the hot loop. The app still loads 32-bit.
+Epsilon 1.1 Spellcheck in 8-bit too (`SpellModel.Load(path, int8: true)`; bench `--speller` follows `--int8`). Spelling on, with Epsilon 1.1, first 500 dev sentences per set plus the everyday test typed with no accents, one core each:
 
-**Data still to get:** Greek Wikipedia's edit history for real spelling mistakes (the history dumps are only served on days 1 to 6 of each month during Wikimedia's dump migration: next chance 1 to 6 January).
+| Test | 32-bit | 8-bit | Outputs that differ | ms per word end, 32-bit → 8-bit |
+|---|---|---|---|---|
+| spell_fix | 79.2% | 79.2% | 1 of 500 | 27.9 → 18.8 |
+| spell_ok | 99.2% | 99.2% | 0 | 25.2 → 17.9 |
+| no_accents (words needing an accent) | 94.5% | 94.6% | 1 of 500 | 26.9 → 19.0 |
+| everyday, no accents (290) | 70.7% | 70.7% | 0 | 22.6 → 15.8 |
+
+Same results, about a third faster. Not yet: 8-bit model files (a quarter of the download), no allocations in the hot loop. The app still loads 32-bit.
+
+**Data still to get:** Greek Wikipedia's edit history for real spelling mistakes (the history dumps are only served on days 1 to 6 of each month during Wikimedia's dump migration: next chance 1 to 6 January); on 17 Dec the December file was listed but answered 404). Notebook `wiki-typo-probe` (CPU) checks the dump mirrors and Wikipedia's live API as other ways in.
 
 ## 6. Evaluation
 

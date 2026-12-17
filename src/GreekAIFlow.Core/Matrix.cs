@@ -48,14 +48,19 @@ internal sealed class Matrix
     /// <summary>Row r times x. <paramref name="xq"/> is x from <see cref="Quantize"/> (used only when 8-bit).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public float Dot(int r, float[] x, short[]? xq) =>
-        _q == null ? TensorPrimitives.Dot(_f.AsSpan(r * Cols, Cols), x) : DotInt8(_q, r * Cols, xq!, Cols) * _rowScale![r];
+        _q == null ? TensorPrimitives.Dot(_f.AsSpan(r * Cols, Cols), x) : DotInt8(_q, r * Cols, xq, Cols) * _rowScale![r];
+
+    /// <summary>Row r times x, for x a piece of a longer array (<paramref name="xq"/> its quantized copy when 8-bit).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public float Dot(int r, ReadOnlySpan<float> x, ReadOnlySpan<short> xq) =>
+        _q == null ? TensorPrimitives.Dot(_f.AsSpan(r * Cols, Cols), x) : DotInt8(_q, r * Cols, xq, Cols) * _rowScale![r];
 
     public bool NeedsQuantized => _q != null;
 
-    private static int DotInt8(sbyte[] w, int offset, short[] a, int n)
+    private static int DotInt8(sbyte[] w, int offset, ReadOnlySpan<short> a, int n)
     {
         ref sbyte wr = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(w), offset);
-        ref short ar = ref MemoryMarshal.GetArrayDataReference(a);
+        ref short ar = ref MemoryMarshal.GetReference(a);
         int i = 0, sum = 0;
         if (Avx2.IsSupported && n >= 32)
         {

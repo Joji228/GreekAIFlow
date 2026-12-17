@@ -39,7 +39,7 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_budget": settings = settings with { SpellBudgetMs = double.Parse(args[++i]) }; break;
         case "--spell_prune": settings = settings with { SpellPrune = double.Parse(args[++i]) }; break;
         case "--spell_name_extra": settings = settings with { SpellNameExtra = double.Parse(args[++i]) }; break;
-        case "--speller": speller = SpellModel.Load(args[++i]); break;
+        case "--speller": speller = SpellModel.Load(args[++i], args.Contains("--int8")); break;
         case "--one_core": if (speller != null) speller.TwoCores = false; break;
         case "--spell_sure": settings = settings with { SpellSure = double.Parse(args[++i]) }; break;
         case "--spell_name_sure": settings = settings with { SpellNameSure = double.Parse(args[++i]) }; break;

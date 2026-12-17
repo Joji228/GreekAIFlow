@@ -16,8 +16,14 @@ public sealed class SpellModel
     private readonly string[] _labels;
     // Per direction (0 forward, 1 backward): layer 0's input projection per character, W_ih · emb[c] + b_ih.
     private readonly float[][] _inputTable = new float[2][];
-    private readonly float[][][] _wih, _whh, _bih, _bhh;   // [direction][layer]
-    private readonly float[] _wout, _bout;
+    private readonly Matrix?[][] _wih;                     // [direction][layer]; layer 0's is folded into _inputTable
+    private readonly Matrix[][] _whh;
+    private readonly float[][][] _bih, _bhh;
+    private readonly Matrix _wout;
+    private readonly float[] _bout;
+
+    /// <summary>True when the weights are kept as 8-bit numbers (see <see cref="Matrix"/>).</summary>
+    public bool Int8 => _wout.Int8;
 
     public const int Keep = 0, Delete = 1;
     public int Hidden => _hidden;
@@ -27,7 +33,7 @@ public sealed class SpellModel
     /// <summary>Use two CPU cores (one per reading direction) when the computer has them.</summary>
     public bool TwoCores { get; set; } = Environment.ProcessorCount >= 2;
 
-    private SpellModel(JsonElement config, string[] vocab, Dictionary<string, float[]> t)
+    private SpellModel(JsonElement config, string[] vocab, Dictionary<string, float[]> t, bool int8)
     {
         _hidden = config.GetProperty("hidden").GetInt32();
         _layers = config.GetProperty("layers").GetInt32();
@@ -38,17 +44,18 @@ public sealed class SpellModel
         for (int i = 0; i < vocab.Length; i++) if (vocab[i].Length == 1) _index[vocab[i][0]] = i;
         int H = _hidden, g = 3 * H;
         float[] embed = t["emb.weight"];   // (vocab + 1 pad row, emb)
-        _wih = new float[2][][]; _whh = new float[2][][]; _bih = new float[2][][]; _bhh = new float[2][][];
+        _wih = new Matrix?[2][]; _whh = new Matrix[2][]; _bih = new float[2][][]; _bhh = new float[2][][];
         for (int d = 0; d < 2; d++)
         {
             string sfx = d == 0 ? "" : "_reverse";
-            _wih[d] = new float[_layers][]; _whh[d] = new float[_layers][]; _bih[d] = new float[_layers][]; _bhh[d] = new float[_layers][];
+            _wih[d] = new Matrix?[_layers]; _whh[d] = new Matrix[_layers]; _bih[d] = new float[_layers][]; _bhh[d] = new float[_layers][];
             for (int l = 0; l < _layers; l++)
             {
-                _wih[d][l] = t[$"rnn.weight_ih_l{l}{sfx}"]; _whh[d][l] = t[$"rnn.weight_hh_l{l}{sfx}"];
+                if (l > 0) _wih[d][l] = new Matrix(t[$"rnn.weight_ih_l{l}{sfx}"], g, 2 * H, int8);
+                _whh[d][l] = new Matrix(t[$"rnn.weight_hh_l{l}{sfx}"], g, H, int8);
                 _bih[d][l] = t[$"rnn.bias_ih_l{l}{sfx}"]; _bhh[d][l] = t[$"rnn.bias_hh_l{l}{sfx}"];
             }
-            float[] wih0 = _wih[d][0], bih0 = _bih[d][0];
+            float[] wih0 = t[$"rnn.weight_ih_l0{sfx}"], bih0 = _bih[d][0];
             float[] table = new float[_vocabSize * g];
             for (int c = 0; c < _vocabSize; c++)
             {
@@ -58,7 +65,7 @@ public sealed class SpellModel
             _inputTable[d] = table;
         }
 
-        _wout = t["out.weight"]; _bout = t["out.bias"];
+        _wout = new Matrix(t["out.weight"], _labelCount, 2 * H, int8); _bout = t["out.bias"];
     }
 
     /// <summary>True if the file is a spellcheck model (its header says "kind": "spell").</summary>
@@ -75,13 +82,14 @@ public sealed class SpellModel
         catch (Exception) { return false; }
     }
 
-    public static SpellModel Load(string path)
+    /// <param name="int8">Keep the weights as 8-bit numbers: a quarter of the memory and faster (see <see cref="Matrix"/>).</param>
+    public static SpellModel Load(string path, bool int8 = false)
     {
         using Stream stream = File.OpenRead(path);
-        return Load(stream);
+        return Load(stream, int8);
     }
 
-    public static SpellModel Load(Stream stream)
+    public static SpellModel Load(Stream stream, bool int8 = false)
     {
         using BinaryReader r = new BinaryReader(stream);
         if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "GAFM") throw new InvalidDataException("not a Greek AI Flow model");
@@ -101,7 +109,7 @@ public sealed class SpellModel
             Buffer.BlockCopy(bytes, 0, data, 0, bytes.Length);
             tensors[t.GetProperty("name").GetString()!] = data;
         }
-        return new SpellModel(config.Clone(), vocab, tensors);
+        return new SpellModel(config.Clone(), vocab, tensors, int8);
     }
 
     private int Id(char c) => _index.TryGetValue(c, out int i) ? i : 0;
@@ -143,11 +151,13 @@ public sealed class SpellModel
             x = y;
         }
         var result = new float[T][];
+        short[] xq = Quantized(x);
         for (int t = 0; t < T; t++)
         {
             float[] row = new float[_labelCount];
             ReadOnlySpan<float> h = x.AsSpan(t * 2 * H, 2 * H);
-            for (int k = 0; k < _labelCount; k++) row[k] = TensorPrimitives.Dot(_wout.AsSpan(k * 2 * H, 2 * H), h) + _bout[k];
+            ReadOnlySpan<short> hq = xq.Length == 0 ? default : xq.AsSpan(t * 2 * H, 2 * H);
+            for (int k = 0; k < _labelCount; k++) row[k] = _wout.Dot(k, h, hq) + _bout[k];
             TensorPrimitives.SoftMax(row, row);
             result[t] = row;
         }
@@ -163,15 +173,16 @@ public sealed class SpellModel
             for (int t = 0; t < T; t++) Array.Copy(_inputTable[d], ids[t] * g, gx, t * g, g);
         else
         {
-            float[] wih = _wih[d][l], bih = _bih[d][l];
-            MatMat(wih, input, T, inSize, bih, gx, g);
+            MatMat(_wih[d][l]!, input, T, inSize, _bih[d][l], gx, g);
         }
-        float[] whh = _whh[d][l], bhh = _bhh[d][l];
+        Matrix whh = _whh[d][l]; float[] bhh = _bhh[d][l];
         float[] h = new float[H], gh = new float[g];
+        short[] hq = new short[whh.Int8 ? H : 0];
         for (int step = 0; step < T; step++)
         {
             int t = d == 0 ? step : T - 1 - step;
-            MatVec(whh, h, bhh, gh);
+            if (whh.Int8) Matrix.Quantize(h, hq);
+            for (int r = 0; r < g; r++) gh[r] = whh.Dot(r, h, hq) + bhh[r];
             int o = t * g;
             for (int i = 0; i < H; i++)
             {
@@ -187,41 +198,25 @@ public sealed class SpellModel
     private static float Sigmoid(float x) => 1f / (1f + MathF.Exp(-x));
 
     /// <summary>
-    /// y = W·v + b for a row-major W (rows × v.Length), four rows at a time so each piece of v is loaded once
-    /// for four rows (the hot loop of the model: about 4 million multiply-adds a letter for 384×2).
+    /// For every letter t: y[t] = W·x[t] + b. Each weight row is used for all letters before the next one is read,
+    /// so the weights come from memory once per text, not once per letter.
     /// </summary>
-    /// <summary>
-    /// For every letter t: y[t] = W·x[t] + b. Four weight rows at a time, used for all letters before the next
-    /// four are loaded, so the 3.5 MB of weights are read from memory once, not once per letter.
-    /// </summary>
-    private static void MatMat(float[] w, float[] x, int T, int cols, float[] b, float[] y, int rows)
+    private static void MatMat(Matrix w, float[] x, int T, int cols, float[] b, float[] y, int rows)
     {
-        ReadOnlySpan<float> ws = w, xs = x;
-        int r = 0;
-        for (; r + 4 <= rows; r += 4)
-        {
-            ReadOnlySpan<float> w0 = ws.Slice(r * cols, cols), w1 = ws.Slice((r + 1) * cols, cols),
-                                w2 = ws.Slice((r + 2) * cols, cols), w3 = ws.Slice((r + 3) * cols, cols);
+        short[] xq = new short[w.Int8 ? x.Length : 0];
+        if (w.Int8) Matrix.Quantize(x, xq);
+        for (int r = 0; r < rows; r++)
             for (int t = 0; t < T; t++)
-            {
-                ReadOnlySpan<float> xt = xs.Slice(t * cols, cols);
-                int o = t * rows + r;
-                y[o] = TensorPrimitives.Dot(w0, xt) + b[r];
-                y[o + 1] = TensorPrimitives.Dot(w1, xt) + b[r + 1];
-                y[o + 2] = TensorPrimitives.Dot(w2, xt) + b[r + 2];
-                y[o + 3] = TensorPrimitives.Dot(w3, xt) + b[r + 3];
-            }
-        }
-        for (; r < rows; r++)
-            for (int t = 0; t < T; t++) y[t * rows + r] = TensorPrimitives.Dot(ws.Slice(r * cols, cols), xs.Slice(t * cols, cols)) + b[r];
+                y[t * rows + r] = w.Dot(r, x.AsSpan(t * cols, cols), w.Int8 ? xq.AsSpan(t * cols, cols) : default) + b[r];
     }
 
-    /// <summary>y = W·v + b for a row-major W (rows × v.Length).</summary>
-    private static void MatVec(float[] w, ReadOnlySpan<float> v, float[] b, Span<float> y)
+    /// <summary>x as 16-bit numbers (all of it; hidden states are between -1 and 1).</summary>
+    private short[] Quantized(float[] x)
     {
-        ReadOnlySpan<float> ws = w;
-        int cols = v.Length;
-        for (int r = 0; r < y.Length; r++) y[r] = TensorPrimitives.Dot(ws.Slice(r * cols, cols), v) + b[r];
+        if (!_wout.Int8) return Array.Empty<short>();
+        short[] q = new short[x.Length];
+        Matrix.Quantize(x, q);
+        return q;
     }
 
     /// <summary>

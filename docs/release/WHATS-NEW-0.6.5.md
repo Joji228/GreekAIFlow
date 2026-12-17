@@ -5,7 +5,6 @@
 - **More spelling mistakes fixed:** 79% of sentences with a mistake (77% with the first spellcheck model, 74% without one).
 - **Correct Greek changed less often:** 99.2% left as it is (98.6% before).
 - **Long texts:** in 10 mixed texts of about 100 words, 19 words were left wrong (22 with the first spellcheck model, 43 without one).
-- **It no longer puts an accent on ποιος, γιος and the like** in the cases the first model sometimes did.
 - **If you already downloaded the first spellcheck model,** the app fetches the new one by itself and replaces it. The old one keeps working until then. If the download fails, the Spelling page shows an **Update** button.
 
 **Small changes in the app**

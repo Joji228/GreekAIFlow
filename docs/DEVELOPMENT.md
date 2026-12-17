@@ -550,7 +550,11 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 #### Kaggle version 2: more training for Epsilon 1 Spellcheck (2026-12-17)
 
 - Both T4s go on training the 384×2 model of version 1 (the app's model) for 95 minutes, at learning rates 5e-4 and 1e-3 (warmup 300 steps, then cosine to 10%), with the corrected `NO_ACCENT_NEEDED` list, so lines with ποιος, γιος... are no longer thrown away. New in `spell_train.py`: `SPELL_INIT` (start from a model's weights) and `SPELL_WARMUP`. Starting model uploaded as the private dataset `$KAGGLE_USER/epsilon-1-spellcheck-start`.
-- Pushed 17 Dec at 05:02 UTC; about 4 steps per second per GPU. The starting model scores 97.70% on the version 2 dev lines (the dev lines changed with the list). To be compared with the app's model on the spelling sets and these 100-word texts before anything ships.
+- Pushed 17 Dec at 05:02 UTC; about 4 steps per second per GPU; 23,579 and 23,556 steps; the whole run took 96 minutes of GPU time (about 35 minutes of this week's quota left). Models in `data/spell/spell-384x2-v2-lr5e-4.pt` (A) and `spell-384x2-v2-lr1e-3.pt` (B), kept out of git. Training chart `docs/images/spellcheck-v2-training.png`.
+- **Practice check** (3,000 spoiled dev lines; start → A / B): lines fully right 86.6 → 89.3 / 89.5%; right letters changed 0.132 → 0.088 / 0.093%; wrong letters fixed 97.70 → 97.94 / 97.97%.
+- **In the app's engine** (first 500 per set, `$S/v2eval/eval.sh`, `compare.py`; today's model → A / B): spell_fix 76.8 → **79.2** / 80.2%; spell_ok 98.6 → **99.2** / 98.2%; el_ok 98.2 → 97.8 / 98.2%; no-accent words 94.1 → 94.5 / 94.4%; mixed 77.0 → 76.6 / 76.6%; 100-word texts, words wrong 22 → 19 / 19. Chart `docs/images/spellcheck-v2.png`.
+- A's two el_ok losses are old spellings it modernises (βοηθήση → βοηθήσει, Δώσέ → Δώσε); in mixed it loses μυστικώς → μυστικός and the abbreviation λατιν. → λάτιν. (the abbreviation rule lets words ending in ν through) and gains FIFA. Several of A's spell_ok "gains" are sentences whose reference has a mistake it now leaves alone (τις δεκαετίας).
+- **Recommended: A** (the best on correct Greek, 2.4 points more spelling fixes, the same size and speed). Not shipped yet: the app counts a model as installed when its file exists, so an improved model needs a new file name (or an update check) for people who already downloaded the first one.
 
 ## 6. Evaluation
 

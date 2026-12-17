@@ -106,7 +106,7 @@ internal static partial class Ui
         [
             (Texts.TileFixed, App.FixesTotal.ToString("#,0", Texts.Culture), Texts.TileFixedSub(App.FixesSession)),
             (Texts.TileSpeed, speed, Texts.TileSpeedSub),
-            (Texts.TileModel, Models.Current.Name, Texts.TileModelSub(App.Parameters)),
+            (Texts.TileModel, Models.Current.Name, App.Speller != null ? Texts.TileModelSubSpeller : Texts.TileModelSub(App.Parameters)),
         ];
         // One height for the three: the tallest description decides it (long translations wrap to two lines).
         float subH = tiles.Max(t => c.Measure(t.Sub, Font.Small, tw - 32).H);
@@ -254,21 +254,37 @@ internal static partial class Ui
     private static float SpellerCard(Canvas c, float y)
     {
         var info = Models.Speller;
-        bool installed = Models.Installed(info);
+        var here = Models.SpellerHere;   // the first model counts until the improved one has replaced it
+        bool installed = here != null, outdated = Models.SpellerOutdated;
         int? progress = Models.Progress(info);
-        string download = Models.DownloadFailed(info) ? Texts.TryAgain : Texts.DownloadSize(info.Bytes);
-        float deleteW = c.Measure(Texts.Delete, Font.SmallBold).W + 30;
-        float rightW = installed ? 60 + 14 + deleteW : progress != null ? 160 : ButtonWidth(c, download) - 6 + 18;
+        bool failed = Models.DownloadFailed(info);
+        string download = outdated ? Texts.UpdateSize(info.Bytes) : failed ? Texts.TryAgain : Texts.DownloadSize(info.Bytes);
+        // Right side: the switch (and Delete, or Update when an improved model is out) once a model is here; a
+        // progress bar while downloading; else Download.
+        string second = outdated && progress == null ? download : Texts.Delete;
+        float secondW = outdated && progress == null ? ButtonWidth(c, second) - 6 : c.Measure(Texts.Delete, Font.SmallBold).W + 30;
+        float rightW = installed ? 60 + 14 + (progress != null ? 160 : secondW) : progress != null ? 160 : ButtonWidth(c, download) - 6 + 18;
         float tw = CW - 18 - rightW - 16;
+        string name = (here ?? info).Name;
         string desc = App.SpellerError is { } error ? Texts.ModelFailed(error)
             : installed && App.SpellerLoading ? Texts.Loading
+            : outdated && progress != null ? Texts.SpellerUpdating(info.Name)
+            : outdated && failed ? Texts.SpellerUpdateFailed(info.Name)
+            : outdated ? Texts.SpellerUpdateReady(info.Name)
             : Texts.SpellerDesc;
-        float titleH = c.Measure(info.Name, Font.BodyBold, tw).H, descH = c.Measure(desc, Font.Small, tw).H;
+        float titleH = c.Measure(name, Font.BodyBold, tw).H, descH = c.Measure(desc, Font.Small, tw).H;
         float h = MathF.Max(64, 16 + titleH + 6 + descH + 16);
         var row = new RectF(X0, y, CW, h);
         Card(c, row);
         const string id = "s:speller";
         bool on = installed && S.Spellcheck;
+        void Bar(float right, int p)
+        {
+            var track = new RectF(right - 150, y + h / 2 - 2, 110, 4);
+            c.Fill(track, Pal.OffTrack, 2);
+            c.Fill(new RectF(track.X, track.Y, track.W * p / 100f, 4), Pal.Clay, 2);
+            c.Text($"{p}%", right - 34, y + h / 2 - 9, 34, Font.SmallBold, Pal.Cream, Align.Far);
+        }
         if (installed)
         {
             float hover = HoverOf(id);
@@ -276,25 +292,23 @@ internal static partial class Ui
             Toggle(c, id, X0 + CW - 60, y + h / 2 - 12, on, hover);
             Hotspot(id, row, () => App.Change(s => { s.Spellcheck = !s.Spellcheck; if (s.Spellcheck) s.Spelling = true; }));
             FocusRing(c, id, row.Inflate(-2), 9);
-            QuietButton(c, id + ":delete", X0 + CW - 60 - 14, y + h / 2 - 16, Texts.Delete, () => Models.Delete(info));
+            if (progress is int p) Bar(X0 + CW - 60 - 14, p);
+            else if (outdated)
+                Button(c, id + ":update", new RectF(X0 + CW - 60 - 14 - secondW, y + h / 2 - 16, secondW, 32), second, true, () => Models.Download(info));
+            else
+                QuietButton(c, id + ":delete", X0 + CW - 60 - 14, y + h / 2 - 16, Texts.Delete, () => Models.Delete(info));
         }
         else if (progress is int p)
-        {
-            float right = X0 + CW - 18;
-            var track = new RectF(right - 150, y + h / 2 - 2, 110, 4);
-            c.Fill(track, Pal.OffTrack, 2);
-            c.Fill(new RectF(track.X, track.Y, track.W * p / 100f, 4), Pal.Clay, 2);
-            c.Text($"{p}%", right - 34, y + h / 2 - 9, 34, Font.SmallBold, Pal.Cream, Align.Far);
-        }
+            Bar(X0 + CW - 18, p);
         else
         {
             float dw = ButtonWidth(c, download) - 6;
             Button(c, id + ":get", new RectF(X0 + CW - 18 - dw, y + h / 2 - 16, dw, 32), download, true, () => Models.Download(info));
         }
         float ty = y + (h - titleH - 6 - descH) / 2;
-        float nw = c.Measure(info.Name, Font.BodyBold).W;
-        c.Line(info.Name, new RectF(X0 + 18, ty, MathF.Min(nw + 4, tw), titleH), Font.BodyBold, on ? Pal.ClayHi : Pal.Cream);
-        if (nw + 4 + 80 < tw) Tag(c, Texts.TagNew, X0 + 18 + nw + 12, ty + titleH / 2 - 9, Pal.ClayHi);
+        float nw = c.Measure(name, Font.BodyBold).W;
+        c.Line(name, new RectF(X0 + 18, ty, MathF.Min(nw + 4, tw), titleH), Font.BodyBold, on ? Pal.ClayHi : Pal.Cream);
+        if (nw + 4 + 80 < tw) Tag(c, outdated ? Texts.TagUpdate : Texts.TagNew, X0 + 18 + nw + 12, ty + titleH / 2 - 9, Pal.ClayHi);
         c.Text(desc, X0 + 18, ty + titleH + 6, tw, Font.Small, App.SpellerError != null ? Pal.Ochre : Pal.Stone);
         return row.Bottom;
     }
@@ -499,9 +513,24 @@ internal static partial class Ui
         var m = App.Model;
 
         // In use: a drop-down to switch, and the facts of the model loaded now.
-        var card = new RectF(X0, y, CW, 84);
+        var card = new RectF(X0, y, CW, 84 + 30);
         Card(c, card);
         c.Text(Caps(Texts.InUse), left, y + 14, 200, Font.Label, Pal.Stone);
+        // The spellcheck model, under the keyboard model: which one, whether it is on, and a link to its page.
+        {
+            var here = Models.SpellerHere;
+            string state = here == null ? Texts.SpellerNotHere : !S.Spellcheck || !S.Spelling ? Texts.SpellerOff
+                : App.Speller != null ? Texts.SpellerOn : Texts.Loading;
+            string link = Texts.OpenSpelling + " ›";
+            float lw = c.Measure(link, Font.SmallBold).W;
+            var linkR = new RectF(card.Right - pad - lw - 8, y + 82, lw + 8, 22);
+            float lh = HoverOf("models:spelling");
+            c.Line(link, new RectF(linkR.X + 4, linkR.Y, lw + 2, linkR.H), Font.SmallBold, Pal.Mix(Pal.Clay, Pal.ClayHi, lh));
+            Hotspot("models:spelling", linkR, () => Go(Page.Spelling));
+            FocusRing(c, "models:spelling", linkR, 6);
+            c.Line(Texts.SpellerLine((here ?? Models.Speller).Name, state), new RectF(left, y + 82, linkR.X - left - 12, 22), Font.Small,
+                here != null && S.Spellcheck && S.Spelling ? Pal.Text2 : Pal.Stone);
+        }
         var field = new RectF(left, y + 34, 250, 36);
         string shown = Models.Switching is { } s ? Texts.LoadingModel(s.Name) : current.Name;
         float fh = MathF.Max(HoverOf("models:pick"), _modelPicker ? 1 : 0);

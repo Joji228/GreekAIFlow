@@ -113,7 +113,7 @@ public class InputPipelineTests
     [Fact]
     public void SpellcheckModelKeepsWorkingInLongSentences()
     {
-        if (RepoFile("epsilon-1.1.gafm") is not string kb || RepoFile("epsilon-1-spellcheck.gafm") is not string sp) return;
+        if (RepoFile("epsilon-1.1.gafm") is not string kb || RepoFile("epsilon-1.1-spellcheck.gafm") is not string sp) return;
         var engine = new LayoutEngine(CharModel.Load(kb)) { Speller = SpellModel.Load(sp) };
         engine.Settings = engine.Settings with { Spelling = true };
         var p = new InputPipeline(engine);
@@ -129,7 +129,7 @@ public class InputPipelineTests
     [Fact]
     public void FinalSigmaWithSpellingOn()
     {
-        if (RepoFile("epsilon-1.1.gafm") is not string kb || RepoFile("epsilon-1-spellcheck.gafm") is not string sp) return;
+        if (RepoFile("epsilon-1.1.gafm") is not string kb || RepoFile("epsilon-1.1-spellcheck.gafm") is not string sp) return;
         var engine = new LayoutEngine(CharModel.Load(kb)) { Speller = SpellModel.Load(sp) };
         engine.Settings = engine.Settings with { Spelling = true };
         var p = new InputPipeline(engine);

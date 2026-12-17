@@ -10,7 +10,7 @@
     <AssemblyName>GreekAIFlow</AssemblyName>
     <Product>Greek AI Flow</Product>
     <Description>Fixes text typed in the wrong keyboard language, with a small model that runs on your computer</Description>
-    <Version>0.6.4</Version>
+    <Version>0.6.5</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- One small native exe, no .NET needed on the PC -->

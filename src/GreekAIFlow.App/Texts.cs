@@ -129,8 +129,25 @@ internal static class Texts
     public static string SpellingShort => T("Missing accents and common misspellings in Greek.", "Τόνοι που λείπουν και συχνά ορθογραφικά λάθη.");
     public static string SpellerLabel => T("Spellcheck model", "Μοντέλο ορθογραφίας");
     public static string SpellerDesc => T(
-        "A second AI model, trained only on Greek spelling. Accents are added as soon as a word ends. In tests it fixed 94% of words typed with no accents (81% without it).",
-        "Ένα δεύτερο μοντέλο AI, μόνο για την ελληνική ορθογραφία. Οι τόνοι μπαίνουν μόλις τελειώσει η λέξη. Στις δοκιμές διόρθωσε το 94% των λέξεων χωρίς τόνους (81% χωρίς αυτό).");
+        "A second AI model, trained only on Greek spelling. Accents are added as soon as a word ends. In tests it gave 94% of words typed with no accents their accents, and fixed 79% of sentences with a spelling mistake (81% and 74% without it).",
+        "Ένα δεύτερο μοντέλο AI, μόνο για την ελληνική ορθογραφία. Οι τόνοι μπαίνουν μόλις τελειώσει η λέξη. Στις δοκιμές έβαλε τόνο στο 94% των λέξεων χωρίς τόνους και διόρθωσε το 79% των προτάσεων με ορθογραφικό λάθος (81% και 74% χωρίς αυτό).");
+    public static string SpellerUpdateReady(string name) => T(
+        $"{name} is ready: trained longer, it fixes more spelling mistakes and changes correct Greek less often. The model you have keeps working until then.",
+        $"Το {name} είναι έτοιμο: εκπαιδεύτηκε περισσότερο, διορθώνει περισσότερα λάθη και αλλάζει λιγότερο το σωστό κείμενο. Το μοντέλο που έχετε δουλεύει ως τότε.");
+    public static string SpellerUpdating(string name) => T(
+        $"Getting {name}, the improved version. The model you have keeps working meanwhile.",
+        $"Λήψη του {name}, της βελτιωμένης έκδοσης. Το μοντέλο που έχετε δουλεύει στο μεταξύ.");
+    public static string UpdateSize(long bytes) => T($"Update · {MB(bytes)} MB", $"Ενημέρωση · {MB(bytes)} MB");
+    public static string SpellerUpdateFailed(string name) => T(
+        $"Getting {name}, the improved version, failed (no internet?). The model you have keeps working; Update tries again.",
+        $"Η λήψη του {name}, της βελτιωμένης έκδοσης, απέτυχε (χωρίς internet;). Το μοντέλο που έχετε δουλεύει· η Ενημέρωση ξαναδοκιμάζει.");
+    public static string SpellerLine(string name, string state) => T($"Spellcheck model: {name} · {state}", $"Ορθογραφία: {name} · {state}");
+    public static string OpenSpelling => T("Spelling page", "Σελίδα ορθογραφίας");
+    public static string SpellerNotHere => T("not downloaded", "δεν έχει ληφθεί");
+    public static string SpellerOn => T("in use", "σε χρήση");
+    public static string SpellerOff => T("off", "ανενεργό");
+    public static string TagUpdate => T("Update", "Ενημέρωση");
+    public static string TileModelSubSpeller => T("with the spellcheck model, offline", "με το μοντέλο ορθογραφίας, χωρίς internet");
     public static string TagNew => T("New", "Νέο");
     public static string Examples => T("Examples", "Παραδείγματα");
     /// <summary>Checked with the engine: each is fixed in a short sentence.</summary>
@@ -203,7 +220,7 @@ internal static class Texts
     private static string MB(long bytes) => (bytes / 1e6).ToString("0", Culture);
     public static string ModelLine(ModelInfo m) => m.Tested
         ? T($"Mixed text {m.Mixed:0}% · spelling {m.Spelling:0}% · {m.Ms:0} ms a word · {MB(m.Bytes)} MB",
-            $"Μικτό κείμενο {m.Mixed:0}% · ορθογραφία {m.Spelling:0}% · {m.Ms:0} ms ανά λέξη · {MB(m.Bytes)} MB")
+            $"Μικτό {m.Mixed:0}% · ορθογραφία {m.Spelling:0}% · {m.Ms:0} ms/λέξη · {MB(m.Bytes)} MB")
         : T($"Added by you · {MB(m.Bytes)} MB · not tested", $"Το προσθέσατε εσείς · {MB(m.Bytes)} MB · χωρίς δοκιμές");
     public static string ModelsHint => T("Mixed text: Greek and English in one sentence, fixed. Spelling: mistakes fixed with spelling on. Same 500 sentences each.",
         "Μικτό κείμενο: ελληνικά και αγγλικά στην ίδια πρόταση, διορθώθηκαν. Ορθογραφία: λάθη που διορθώθηκαν με την ορθογραφία ενεργή. Ίδιες 500 προτάσεις στο καθένα.");

@@ -26,7 +26,7 @@ internal static class Models
 {
     public const string BuiltInResource = "epsilon-1.1.gafm";
     private const string Release = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.1/";
-    private const string SpellRelease = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.3/";
+    private const string SpellRelease = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.5/";
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GreekAIFlow", "models");
 
@@ -50,9 +50,21 @@ internal static class Models
     /// The spellcheck model: a second model, used next to the keyboard model when spelling is on. It is not in the
     /// list of keyboard models; the Spelling page downloads, switches and deletes it.
     /// </summary>
-    public static readonly ModelInfo Speller = new("epsilon-1-spellcheck.gafm", "Epsilon 1 Spellcheck", 14_973_771,
-        SpellRelease + "epsilon-1-spellcheck.gafm", "700231e30125f04c3792e16ef0494730b32c55f53780aedf27d7886933d79193",
+    public static readonly ModelInfo Speller = new("epsilon-1.1-spellcheck.gafm", "Epsilon 1.1 Spellcheck", 14_973_771,
+        SpellRelease + "epsilon-1.1-spellcheck.gafm", "c3fa07bd0fe568c25e9888cde09cd1685cded03aadeaa66f4488897cbb62ce9d",
         double.NaN, double.NaN, double.NaN, double.NaN);
+
+    /// <summary>
+    /// The first spellcheck model (v0.6.3 and v0.6.4). Still used where it is the one downloaded, until the app has
+    /// fetched <see cref="Speller"/> in its place (by itself at start, or with Update on the Spelling page).
+    /// </summary>
+    public static readonly ModelInfo OldSpeller = new("epsilon-1-spellcheck.gafm", "Epsilon 1 Spellcheck", 14_973_771,
+        "", "", double.NaN, double.NaN, double.NaN, double.NaN);
+
+    /// <summary>The spellcheck model on this PC: the current one, else the first one, else none.</summary>
+    public static ModelInfo? SpellerHere => Installed(Speller) ? Speller : File.Exists(PathOf(OldSpeller)) ? OldSpeller : null;
+    /// <summary>Only the first spellcheck model is here: an improved one can be downloaded.</summary>
+    public static bool SpellerOutdated => SpellerHere == OldSpeller;
 
     /// <summary>The model in use now.</summary>
     public static ModelInfo Current { get; private set; } = BuiltIn;
@@ -81,7 +93,8 @@ internal static class Models
                 {
                     string id = Path.GetFileName(file);
                     if (Catalog.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
-                        || id.Equals(Speller.Id, StringComparison.OrdinalIgnoreCase)) continue;
+                        || id.Equals(Speller.Id, StringComparison.OrdinalIgnoreCase)
+                        || id.Equals(OldSpeller.Id, StringComparison.OrdinalIgnoreCase)) continue;
                     list.Add(new(id, Path.GetFileNameWithoutExtension(file), new FileInfo(file).Length, "", "",
                         double.NaN, double.NaN, double.NaN, double.NaN));
                 }
@@ -218,7 +231,11 @@ internal static class Models
     {
         if (m.BuiltIn || m == Current || Switching == m) return;
         if (m == Speller) App.DropSpeller();
-        try { File.Delete(PathOf(m)); }
+        try
+        {
+            File.Delete(PathOf(m));
+            if (m == Speller) File.Delete(PathOf(OldSpeller));   // Delete on the Spelling page removes either
+        }
         catch (Exception e) { App.Log(e); Error = e.Message; }
         Failed.Remove(m.Id);
         Ui.Refresh();

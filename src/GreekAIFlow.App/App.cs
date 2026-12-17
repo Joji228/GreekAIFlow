@@ -197,11 +197,13 @@ internal static unsafe class App
     public static bool SpellerLoading { get; private set; }
     public static string? SpellerError { get; private set; }
 
+    /// <summary>The spellcheck model loaded now (the current one or, until it is updated, the first one).</summary>
+    public static ModelInfo? SpellerInfo { get; private set; }
+
     /// <summary>Loads the spellcheck model in the background when it is downloaded and switched on.</summary>
     public static void LoadSpeller()
     {
-        var info = Models.Speller;
-        if (Speller != null || SpellerLoading || !_settings.Spellcheck || !Models.Installed(info)) return;
+        if (Speller != null || SpellerLoading || !_settings.Spellcheck || Models.SpellerHere is not { } info) return;
         SpellerLoading = true;
         SpellerError = null;
         Task.Run(() =>
@@ -212,8 +214,9 @@ internal static unsafe class App
                 OnMain(() =>
                 {
                     SpellerLoading = false;
-                    if (!_settings.Spellcheck || !Models.Installed(info)) return;
+                    if (!_settings.Spellcheck || Models.SpellerHere != info) return;
                     Speller = speller;
+                    SpellerInfo = info;
                     _engine.Speller = speller;
                     _pipeline.Reset();
                     Ui.Refresh();
@@ -224,10 +227,14 @@ internal static unsafe class App
                 OnMain(() => { Log(e); SpellerLoading = false; SpellerError = e.Message; Ui.Refresh(); });
             }
         });
+        // Someone with the first spellcheck model gets the improved one by itself; it replaces the first once checked.
+        if (Models.SpellerOutdated && !Models.DownloadFailed(Models.Speller)) Models.Download(Models.Speller);
     }
 
     public static void SpellerDownloaded()
     {
+        if (Speller != null && SpellerInfo != Models.Speller) DropSpeller();   // the first model: swap it for the new one
+        try { File.Delete(Models.PathOf(Models.OldSpeller)); } catch (Exception e) { Log(e); }
         if (_settings.Spellcheck) LoadSpeller();
         else Change(s => s.Spellcheck = true);   // loads it
     }
@@ -236,6 +243,7 @@ internal static unsafe class App
     public static void DropSpeller()
     {
         Speller = null;
+        SpellerInfo = null;
         _engine.Speller = null;
         _pipeline.Reset();
     }

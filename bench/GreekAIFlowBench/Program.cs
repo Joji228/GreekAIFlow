@@ -12,7 +12,7 @@ using System.Text.Json;
 using GreekAIFlow;
 
 Console.OutputEncoding = new UTF8Encoding(false);
-CharModel model = CharModel.Load(args[0]);
+CharModel model = CharModel.Load(args[0], args.Contains("--int8"));
 LayoutSettings settings = new LayoutSettings();
 SpellModel? speller = null;
 List<string> files = new();
@@ -59,6 +59,7 @@ for (int i = 1; i < args.Length; i++)
         case "--keep": keep = args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries); break;
         case "--stream": stream = int.Parse(args[++i]); break;
         case "--key_times": keyTimes = args[++i]; break;
+        case "--int8": break;   // read above, when the model is loaded
         case "--frames": frames = args[++i]; Box.Frames = new(); break;
         case "--skip":
             string done = args[++i];

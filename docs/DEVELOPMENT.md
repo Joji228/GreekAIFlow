@@ -593,6 +593,18 @@ English words right 88.8%, Greek words 98.4% (Epsilon 1.1). Typed with no accent
 
 **Greek web text (FineWeb-2, ODC-By 1.0).** Probe notebook `greek-web-text-probe` (CPU, internet on): `data/ell_Grek` has 21 parquet files, 78.6 GB (about 130 billion characters; 191M characters per 112 MB); downloads ran at 53 MB/s; the HPLT 2.0 Greek folder was not found. Notebook `greek-web-text` from `tools/kaggle/greek_web_text.py` (CPU, internet on, dataset `greek-ai-flow-heldout`: MD5 fingerprints of every dev and test sentence and of `data/own/everyday.txt`, no text) writes `web_el.txt.gz` (a spread sample of about 5 billion characters) and `web_forum_el.txt.gz` (every page from a forum or discussion site), cleaned like the other sources, repeats kept once, held-out sentences dropped. Its output is the input of the training notebooks (`kernel_sources`).
 
+**8-bit weights (17 Dec, `src/GreekAIFlow.Core/Matrix.cs`).** Weights become 8-bit numbers with one scale per row when the model loads (`CharModel.Load(path, int8: true)`, bench `--int8`); hidden states become 16-bit numbers with a fixed scale (they are always between -1 and 1). AVX2 when the CPU has it, SSE4.1 otherwise, plain code as a last resort. The file format is unchanged for now, so any `.gafm` can be tested. Epsilon 1.1, first 500 dev sentences per set plus the everyday test, spelling off, one core each:
+
+| Test | 32-bit | 8-bit |
+|---|---|---|
+| el_on_en / en_on_el | 99.8 / 99.8% | 99.8 / 99.8% |
+| mixed | 80.8% | 80.8% (4 outputs differ) |
+| el_ok / en_ok | 99.8 / 99.8% | 99.8 / 99.8% |
+| everyday (290) | 78.3% | 78.3% |
+| ms per word end (mixed) | 8.75 | 6.17 |
+
+Not yet: the spellcheck model in 8-bit, 8-bit model files (a quarter of the download), no allocations in the hot loop. The app still loads 32-bit.
+
 **Data still to get:** Greek Wikipedia's edit history for real spelling mistakes (the history dumps are only served on days 1 to 6 of each month during Wikimedia's dump migration: next chance 1 to 6 January).
 
 ## 6. Evaluation

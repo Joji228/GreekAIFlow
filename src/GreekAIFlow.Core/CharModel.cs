@@ -15,15 +15,21 @@ public sealed class CharModel
     private readonly Dictionary<char, int> _index = new();
     // Layer 0's input projection for each character, precomputed: W_ih · embed[c] + b_ih.
     private readonly float[] _inputTable;
-    private readonly float[][] _wih, _whh, _bih, _bhh;   // per layer (layer 0's W_ih is folded into _inputTable)
-    private readonly float[] _wout, _bout;
+    private readonly Matrix?[] _wih;                     // per layer (layer 0's W_ih is folded into _inputTable)
+    private readonly Matrix[] _whh;
+    private readonly float[][] _bih, _bhh;
+    private readonly Matrix _wout;
+    private readonly float[] _bout;
+
+    /// <summary>True when the weights are kept as 8-bit numbers (see <see cref="Matrix"/>).</summary>
+    public bool Int8 => _wout.Int8;
 
     public int Hidden => _hidden;
     public int Layers => _layers;
     public int VocabSize => _vocabSize;
     public const int Newline = 1, Unknown = 0;
 
-    private CharModel(int hidden, int layers, string[] vocab, Dictionary<string, float[]> t)
+    private CharModel(int hidden, int layers, string[] vocab, Dictionary<string, float[]> t, bool int8)
     {
         _hidden = hidden; _layers = layers; _vocabSize = vocab.Length;
         for (int i = 0; i < vocab.Length; i++) if (vocab[i].Length == 1) _index[vocab[i][0]] = i;
@@ -36,22 +42,24 @@ public sealed class CharModel
             for (int r = 0; r < g; r++)
                 _inputTable[c * g + r] = TensorPrimitives.Dot(wih0.AsSpan(r * hidden, hidden), e) + bih0[r];
         }
-        _wih = new float[layers][]; _whh = new float[layers][]; _bih = new float[layers][]; _bhh = new float[layers][];
+        _wih = new Matrix?[layers]; _whh = new Matrix[layers]; _bih = new float[layers][]; _bhh = new float[layers][];
         for (int l = 0; l < layers; l++)
         {
-            _wih[l] = t[$"rnn.weight_ih_l{l}"]; _whh[l] = t[$"rnn.weight_hh_l{l}"];
+            if (l > 0) _wih[l] = new Matrix(t[$"rnn.weight_ih_l{l}"], g, hidden, int8);
+            _whh[l] = new Matrix(t[$"rnn.weight_hh_l{l}"], g, hidden, int8);
             _bih[l] = t[$"rnn.bias_ih_l{l}"]; _bhh[l] = t[$"rnn.bias_hh_l{l}"];
         }
-        _wout = t["out.weight"]; _bout = t["out.bias"];
+        _wout = new Matrix(t["out.weight"], _vocabSize, hidden, int8); _bout = t["out.bias"];
     }
 
-    public static CharModel Load(string path)
+    /// <param name="int8">Keep the weights as 8-bit numbers: a quarter of the memory and faster (see <see cref="Matrix"/>).</param>
+    public static CharModel Load(string path, bool int8 = false)
     {
         using Stream stream = File.OpenRead(path);
-        return Load(stream);
+        return Load(stream, int8);
     }
 
-    public static CharModel Load(Stream stream)
+    public static CharModel Load(Stream stream, bool int8 = false)
     {
         using BinaryReader r = new BinaryReader(stream);
         if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "GAFM") throw new InvalidDataException("not a Greek AI Flow model");
@@ -69,7 +77,7 @@ public sealed class CharModel
             Buffer.BlockCopy(bytes, 0, data, 0, bytes.Length);
             tensors[t.GetProperty("name").GetString()!] = data;
         }
-        return new CharModel(config.GetProperty("hidden").GetInt32(), config.GetProperty("layers").GetInt32(), vocab, tensors);
+        return new CharModel(config.GetProperty("hidden").GetInt32(), config.GetProperty("layers").GetInt32(), vocab, tensors, int8);
     }
 
     public int Id(char c) => _index.TryGetValue(c, out int i) ? i : Unknown;
@@ -128,7 +136,8 @@ public sealed class CharModel
     public void Logits(State s, float[] logits)
     {
         float[] h = s.H[_layers - 1];
-        for (int v = 0; v < _vocabSize; v++) logits[v] = TensorPrimitives.Dot(_wout.AsSpan(v * _hidden, _hidden), h) + _bout[v];
+        short[]? hq = Q(h);
+        for (int v = 0; v < _vocabSize; v++) logits[v] = _wout.Dot(v, h, hq) + _bout[v];
     }
 
     private static double LogSoftmaxAt(float[] logits, int id)
@@ -149,9 +158,13 @@ public sealed class CharModel
         {
             if (l == 0) Array.Copy(_inputTable, id * g, gx, 0, g);
             else
-                for (int r = 0; r < g; r++) gx[r] = TensorPrimitives.Dot(_wih[l].AsSpan(r * H, H), input) + _bih[l][r];
+            {
+                short[]? iq = Q(input!);
+                for (int r = 0; r < g; r++) gx[r] = _wih[l]!.Dot(r, input!, iq) + _bih[l][r];
+            }
             float[] h = s.H[l];
-            for (int r = 0; r < g; r++) gh[r] = TensorPrimitives.Dot(_whh[l].AsSpan(r * H, H), h) + _bhh[l][r];
+            short[]? hq = Q(h);
+            for (int r = 0; r < g; r++) gh[r] = _whh[l].Dot(r, h, hq) + _bhh[l][r];
             for (int i = 0; i < H; i++)
             {
                 float rg = Sigmoid(gx[i] + gh[i]);
@@ -179,25 +192,21 @@ public sealed class CharModel
                 for (int b = 0; b < n; b++) Array.Copy(_inputTable, ids[b] * g, gx, b * g, g);
             else
             {
-                float[] wih = _wih[l], bih = _bih[l];
+                Matrix wih = _wih[l]!; float[] bih = _bih[l];
+                short[]?[] iq = input.Select(Q).ToArray();
                 Rows(g, n, (r0, r1) =>
                 {
                     for (int r = r0; r < r1; r++)
-                    {
-                        ReadOnlySpan<float> w = wih.AsSpan(r * H, H);
-                        for (int b = 0; b < n; b++) gx[b * g + r] = TensorPrimitives.Dot(w, input[b]) + bih[r];
-                    }
+                        for (int b = 0; b < n; b++) gx[b * g + r] = wih.Dot(r, input[b], iq[b]) + bih[r];
                 });
             }
-            float[] whh = _whh[l], bhh = _bhh[l];
+            Matrix whh = _whh[l]; float[] bhh = _bhh[l];
             int layer = l;
+            short[]?[] hq = states.Select(st => Q(st.H[layer])).ToArray();
             Rows(g, n, (r0, r1) =>
             {
                 for (int r = r0; r < r1; r++)
-                {
-                    ReadOnlySpan<float> w = whh.AsSpan(r * H, H);
-                    for (int b = 0; b < n; b++) gh[b * g + r] = TensorPrimitives.Dot(w, states[b].H[layer]) + bhh[r];
-                }
+                    for (int b = 0; b < n; b++) gh[b * g + r] = whh.Dot(r, states[b].H[layer], hq[b]) + bhh[r];
             });
             for (int b = 0; b < n; b++)
             {
@@ -220,13 +229,11 @@ public sealed class CharModel
     {
         int n = states.Count, V = _vocabSize, H = _hidden;
         int top = _layers - 1;
+        short[]?[] hq = states.Select(st => Q(st.H[top])).ToArray();
         Rows(V, n, (v0, v1) =>
         {
             for (int v = v0; v < v1; v++)
-            {
-                ReadOnlySpan<float> w = _wout.AsSpan(v * H, H);
-                for (int b = 0; b < n; b++) logp[b * V + v] = TensorPrimitives.Dot(w, states[b].H[top]) + _bout[v];
-            }
+                for (int b = 0; b < n; b++) logp[b * V + v] = _wout.Dot(v, states[b].H[top], hq[b]) + _bout[v];
         });
         for (int b = 0; b < n; b++)
         {
@@ -357,4 +364,13 @@ public sealed class CharModel
     }
 
     private static float Sigmoid(float x) => 1f / (1f + MathF.Exp(-x));
+
+    /// <summary>A hidden vector as 16-bit numbers when the weights are 8-bit; null otherwise.</summary>
+    private short[]? Q(float[] x)
+    {
+        if (!_wout.Int8) return null;
+        short[] q = new short[x.Length];
+        Matrix.Quantize(x, q);
+        return q;
+    }
 }

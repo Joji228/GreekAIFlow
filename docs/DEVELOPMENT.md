@@ -32,6 +32,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - the line counts of the result files
 
 **State (2026-12-15, 22:30 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 4, a restart with lower learning rates; see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed (ask before pushing; likely v0.6.0): the Exceptions page redesign with an app picker, the "Remember words you undo" switch (off by default), a single tray click now does nothing, and a real updater (below).
+- **State (2026-12-17, about 12:30 Greek time):** **Preparing 1.0 (Epsilon 2)**, no GPU used. New training text from Kaggle (`tools/extract_kaggle.py`), Greek text with English words in Latin letters (`tools/make_codeswitch.py`), and a handwritten everyday test (`data/own/everyday.txt`): Epsilon 1.1 gets only 78% of those sentences right (work messages 62%), against 99.7% on the official keyboard tests. Plan and numbers in 5d. About 35 minutes of this week's Kaggle GPU time are left, kept for a short check of the next training script.
 - **State (2026-12-17, about 11:00 Greek time):** **v0.6.6**: only the About page's credit changes, to GreekFlow by @Tsasa2002 (the handle, as in the README). Same models and engine as v0.6.5. Next: planning for 1.0 (no work started).
 - **State (2026-12-17, about 10:45 Greek time):** README rewritten short: a hero GIF (`docs/images/hero.gif`) and one chart, v0.6.5 against GreekReFlow (`docs/images/vs-greekreflow.png`, numbers in 6, "v0.6.5 against GreekReFlow"). Build steps, repository layout, design notes and data credits moved to `docs/BUILD.md`; the full results stay here. The README footer is the only credit: the idea from GreekReFlow (Joji228), a fork of GreekFlow (@Tsasa2002).
 - **State (2026-12-17, about 10:30 Greek time):** **v0.6.5 released**: Epsilon 1.1 Spellcheck (Kaggle version 2, model A) as the Spelling page's model, file `epsilon-1.1-spellcheck.gafm` from the v0.6.5 release. The first model (`epsilon-1-spellcheck.gafm`, v0.6.3 release) is `Models.OldSpeller`: still loaded where it is the one downloaded, and the app downloads the new one by itself at start (`App.LoadSpeller`), then deletes the old file (`App.SpellerDownloaded`); if that fails the Spelling card shows Update. UI: Home's model tile says when the spellcheck model is in use; the Models page's In use card has a spellcheck line and a link to the Spelling page; Greek model rows shortened ("Μικτό 79% · … · 12 ms/λέξη") so they fit. Release text: `docs/release/WHATS-NEW-0.6.5.md`. Release run 49998642990: tests and the Windows self-test passed; the released `epsilon-1.1-spellcheck.gafm` matches the SHA-256 in `Models.cs`; under Wine, the released code with only the first model downloaded fetched the new one at start and deleted the old file. v0.6.4 (04:30): night-audit fixes.
@@ -558,6 +559,34 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 - A's two el_ok losses are old spellings it modernises (βοηθήση → βοηθήσει, Δώσέ → Δώσε); in mixed it loses μυστικώς → μυστικός and the abbreviation λατιν. → λάτιν. (the abbreviation rule lets words ending in ν through) and gains FIFA. Several of A's spell_ok "gains" are sentences whose reference has a mistake it now leaves alone (τις δεκαετίας).
 - **Recommended: A** (the best on correct Greek, 2.4 points more spelling fixes, the same size and speed). Shipped in v0.6.5 as **Epsilon 1.1 Spellcheck** (`models/epsilon-1.1-spellcheck.gafm`, SHA-256 c3fa07bd…); a new file name, because the app counts a model as installed when its file exists.
 - **Checks before v0.6.5:** unit tests 16 of 16; hand-made scenarios 11 of 15 (same as before; one more word fixed, σχόλιο) and 5 of 8 (Κιουρί now right); one core, 150 no-accents sentences: 22.7 ms per word end (the first model 22.3); screenshots of every page in both languages with the first model, the new one and none (`$S/ui65/`).
+
+### 5d. Preparing 1.0: Epsilon 2 (from 2026-12-17)
+
+**Goal (owner):** a big step up, not an incremental one, in one model that does keyboard and spelling, fast on a basic laptop CPU. A new big teacher is fine if needed.
+
+**What the current models get wrong (v0.6.5, full dev split):**
+- Mixed set, 462 wrong words: names 162, one or two letters 141, ordinary English words 62, acronyms 60, Greek words made English 37. Names, single letters and acronyms are mostly guesses no model can win (Sam typed on the Greek keyboard is just as likely Σαμ), so this test tops out around 85%.
+- Spelling set, 435 wrong words: 387 mistakes left as typed, 29 right words changed, 19 fixed to the wrong word. Many are rare names or words with two mistakes (Λαροισα → Λάρισα).
+- Time per word with spelling on, one core: 8 ms keyboard model + 19 ms spellcheck model (the spellcheck model reads its window again, in both directions, at every check).
+
+**Everyday test (`data/own/everyday.txt`, written for this project, 145 sentences: work 40, friends 40, shopping 20, games/TV/music 15, plain Greek 30).** Each sentence typed from both keyboards without switching, spelling off; `bench --frames` not needed. Sentences fully right:
+
+| | All | Work | Friends | Shopping | Games/TV | Plain Greek |
+|---|---|---|---|---|---|---|
+| Epsilon 1 | 74.5% | 56.2% | 77.5% | 70.0% | 70.0% | 100% |
+| Epsilon 1.1 | 78.3% | 62.5% | 85.0% | 65.0% | 76.7% | 100% |
+| Epsilon 1.1 Large | 76.9% | 62.5% | 77.5% | 67.5% | 80.0% | 100% |
+
+English words right 88.8%, Greek words 98.4% (Epsilon 1.1). Typed with no accents and spelling on (with Epsilon 1.1 Spellcheck): 70.7% of sentences. Typical misses: English words written in Greek letters (λινκ, λαπτοπ, ρεσταρτ, σπριντ, φιλε), and the Greek article Το left as English "To" before an English word. The larger model is no better, so the limit is the training text (Wikipedia and subtitles, where English words are written in Greek letters), not the size.
+
+**New training text (git-ignored, in `data/text/`):**
+- `tweets_el.txt` 31.8M chars from minatzana/279k-greek-tweets (licence "other": training only). Casual Greek, often without accents, with English in Latin letters.
+- `news_el.txt` 204.8M chars from kpittos/news-articles (CC0).
+- `reviews_el.txt` 45.0M chars from nikosfragkis/greek-movies-dataset and nikosfragkis/skroutz-shop-reviews-sentiment-analysis (licence "other": training only).
+- `codeswitch_el.txt`: training lines whose English loanwords are written in Greek letters (λινκ, πάρτι, λάπτοπ), with the loanword written in Latin letters 70% of the time; names and capitalised words in mid-sentence left alone; at most 3,000 uses per word. Result: 6.8M chars, 34k lines. Many of the words that matter most for everyday typing (restart, report, deadline, password, file, settings, backup, browser) are not in the current text at all, not even in Greek letters: only new text, such as web text, can teach them.
+- All drop any line holding a dev or test sentence. Casual sources have real spelling mistakes: use them for the keyboard part, and as spelling targets only lines that pass an accent check.
+
+**Data still to get:** FineWeb-2 Greek (web text, ODC-By, tens of billions of words; needs Hugging Face access or a Kaggle CPU notebook); Greek Wikipedia's edit history for real spelling mistakes (the history dumps are only served on days 1 to 6 of each month during Wikimedia's dump migration: next chance 1 to 6 January).
 
 ## 6. Evaluation
 

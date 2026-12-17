@@ -19,6 +19,7 @@ List<string> files = new();
 HashSet<string> skip = new();
 int stream = 1;
 string? keyTimes = null;
+string? frames = null;
 string[] keep = [];
 for (int i = 1; i < args.Length; i++)
 {
@@ -58,6 +59,7 @@ for (int i = 1; i < args.Length; i++)
         case "--keep": keep = args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries); break;
         case "--stream": stream = int.Parse(args[++i]); break;
         case "--key_times": keyTimes = args[++i]; break;
+        case "--frames": frames = args[++i]; Box.Frames = new(); break;
         case "--skip":
             string done = args[++i];
             if (File.Exists(done))
@@ -106,6 +108,7 @@ for (int first = 0; first < cases.Count; first += stream)
     dropped += engine.SpellChecksDropped;
     worst = Math.Max(worst, box.Worst);
 }
+if (frames != null) File.WriteAllLines(frames, Box.Frames!.Select(f => Row(f.Layout == Layout.Greek ? "el" : "en", f.Text)));
 if (keyTimes != null) File.WriteAllLines(keyTimes, Box.KeyTimes.Select(k => $"{k.Ms:F3} {(k.End ? 1 : 0)}"));
 Box.Times.Sort();
 double Pct(double q) => Box.Times.Count == 0 ? 0 : Box.Times[Math.Min(Box.Times.Count - 1, (int)(q * Box.Times.Count))];
@@ -134,6 +137,8 @@ sealed class Box(LayoutEngine engine, Layout active)
     public static double TotalMs;
     public static readonly List<double> Times = new();
     public static readonly List<(double Ms, bool End)> KeyTimes = new();
+    /// <summary>With --frames: the text and keyboard after every key (and after the pause at the end).</summary>
+    public static List<(string Text, Layout Layout)>? Frames;
     public double Worst;
     public long WordEnds;
     public TimeSpan Time;
@@ -159,12 +164,21 @@ sealed class Box(LayoutEngine engine, Layout active)
     public void Flush()
     {
         KeyAction a = engine.Flush();
-        if (!a.Swallow) return;
-        _text.Length -= Math.Min(a.Backspaces, _text.Length);
-        _text.Append(a.Text);
+        if (a.Swallow)
+        {
+            _text.Length -= Math.Min(a.Backspaces, _text.Length);
+            _text.Append(a.Text);
+        }
+        Frames?.Add((Text, active));
     }
 
     private void Press(KeyEvent e)
+    {
+        PressCore(e);
+        if (e.Kind != KeyKind.Other) Frames?.Add((Text, active));
+    }
+
+    private void PressCore(KeyEvent e)
     {
         e = e with { Layout = active };
         bool ends = e.Kind != KeyKind.Key || !Keyboard.IsWordKey(e.Key);

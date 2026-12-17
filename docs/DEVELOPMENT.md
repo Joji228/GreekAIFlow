@@ -32,6 +32,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - the line counts of the result files
 
 **State (2026-12-15, 22:30 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 4, a restart with lower learning rates; see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed (ask before pushing; likely v0.6.0): the Exceptions page redesign with an app picker, the "Remember words you undo" switch (off by default), a single tray click now does nothing, and a real updater (below).
+- **State (2026-12-17, about 10:45 Greek time):** README rewritten short: a hero GIF (`docs/images/hero.gif`) and one chart, v0.6.5 against GreekReFlow (`docs/images/vs-greekreflow.png`, numbers in 6, "v0.6.5 against GreekReFlow"). Build steps, repository layout, design notes and data credits moved to `docs/BUILD.md`; the full results stay here. The README footer is the only credit: the idea from GreekReFlow (Joji228), a fork of GreekFlow (@Tsasa2002). The app's About page still names GreekFlow's author in full; change it to the handle in the next app release.
 - **State (2026-12-17, about 10:30 Greek time):** **v0.6.5 released**: Epsilon 1.1 Spellcheck (Kaggle version 2, model A) as the Spelling page's model, file `epsilon-1.1-spellcheck.gafm` from the v0.6.5 release. The first model (`epsilon-1-spellcheck.gafm`, v0.6.3 release) is `Models.OldSpeller`: still loaded where it is the one downloaded, and the app downloads the new one by itself at start (`App.LoadSpeller`), then deletes the old file (`App.SpellerDownloaded`); if that fails the Spelling card shows Update. UI: Home's model tile says when the spellcheck model is in use; the Models page's In use card has a spellcheck line and a link to the Spelling page; Greek model rows shortened ("Μικτό 79% · … · 12 ms/λέξη") so they fit. Release text: `docs/release/WHATS-NEW-0.6.5.md`. Release run 49998642990: tests and the Windows self-test passed; the released `epsilon-1.1-spellcheck.gafm` matches the SHA-256 in `Models.cs`; under Wine, the released code with only the first model downloaded fetched the new one at start and deleted the old file. v0.6.4 (04:30): night-audit fixes.
 - **State (2026-12-16, 22:00 Greek time):** **Epsilon 1 Spellcheck trained and tested** (section 5c). Recommended: the 384×2 model at sure 0.9: on every spelling test it beats v0.6.2 spelling mode (words given their accents 93.7% vs 80.9%), at 18 ms per word. Not in the app yet: next is a C# version and a switch in the app, after the owner agrees.
 - **State (2026-12-16, evening):** **v0.6.2 released** (run 49825679641; the release text is the standard one: this session may not edit releases, so the owner can paste `docs/release/WHATS-NEW-0.6.2.md` into it). v0.6.2 = engine rule fixes (whole-sentence keyboard re-check, accents no longer stop after an unaccented word) and a layout audit (pages scroll; Home tiles, Models rows and About fit long Greek text). Same Epsilon 1.1 model, no retraining. See "Engine fixes for v0.6.2" in section 6. The model download links in `Models.cs` stay on the v0.6.1 release, which keeps the four `.gafm` files.
@@ -752,6 +753,25 @@ Full dev results (2,000 sentences a set; no-accents 500), Epsilon 1.1:
 - Models rows: the description stops before the buttons.
 - About: the three buttons go on two rows when one does not fit; long values wrap and their rows grow; the uninstall text wraps.
 - Settings rows leave 16 px more before the switch.
+
+### v0.6.5 against GreekReFlow (2026-12-17, for the README)
+
+Full dev split, 2,000 sentences per set (no accents: 500), C# engine, same sentences and same simulated text box for both. Keyboard sets with spelling fixes off; spelling sets with spelling fixes on and Epsilon 1.1 Spellcheck, one core. GreekReFlow from `data/results/greekreflow_dev.jsonl`; on the no-accents set it has no mode, so its output is the typed text.
+
+| Test (sentences exactly right) | v0.6.5 | GreekReFlow |
+|---|---|---|
+| Greek typed on the English keyboard | **99.8%** | 98.7% |
+| English typed on the Greek keyboard | **99.7%** | 95.6% |
+| Greek and English in one sentence | **79.0%** | 55.1% |
+| Correct Greek left alone | **99.9%** | 99.4% |
+| Correct English left alone | **99.9%** | 99.7% |
+| Greek spelling mistake fixed | **79.4%** | 0.0% |
+| Correct Greek left alone (spelling on) | **98.7%** | 98.5% |
+| No accents: words that needed an accent, given it | **94.5%** | 0.0% |
+
+Speed in this run (one core, all sets running at once): 8–9 ms per word end with spelling off, 26–28 ms with the spellcheck model.
+
+**Hero GIF.** `bench/GreekAIFlowBench --frames FILE` writes the text box and the active keyboard after every key; the GIF is drawn from those frames (three sentences, each right in the engine with the spellcheck model: `Χρειαζομε βοιθεια με το Excel, ...` from the English keyboard, `Ειδα το νεο episode του Breaking Bad χθες, ηταν τελιο!` from the Greek one, `Θα σε παρω τηλεφωνο μετα το meeting, okay;` from the English one). Sentences the engine got wrong were not used, for example `report` and `restart` written in Greek letters (ρεπόρτ, ρεσταρτ), `link` → λινκ, `Kolonaki` → Κολονάκι, and `ξεκινα` left without its accent.
 
 ## 7. Known problems
 

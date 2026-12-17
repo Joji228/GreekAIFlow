@@ -1,0 +1,100 @@
+# Building Greek AI Flow
+
+How to rebuild the data, train the models and run the tests. For every result so far and the known problems, see [DEVELOPMENT.md](DEVELOPMENT.md).
+
+**Requirements**
+- .NET SDK 10.
+- Python 3 with `torch`, `numpy`, `matplotlib` and `mwparserfromhell`.
+- Disk space for about 2.5 GB of downloaded text.
+
+1. Get the text. The downloads go to `data/raw/`:
+   - `https://dumps.wikimedia.org/elwiki/latest/elwiki-latest-pages-articles.xml.bz2`
+   - `https://dumps.wikimedia.org/enwiki/latest/enwiki-latest-pages-articles1.xml-p1p41242.bz2`
+   - `https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/moses/el-en.txt.zip`
+
+   Then extract the text:
+   ```bash
+   python3 tools/extract_wiki.py data/raw/elwiki-latest-pages-articles.xml.bz2 data/text/wiki_el.txt
+   ```
+   ```bash
+   python3 tools/extract_wiki.py data/raw/enwiki-latest-pages-articles1.xml-p1p41242.bz2 data/text/wiki_en.txt 250000000
+   ```
+   ```bash
+   python3 tools/extract_subs.py data/raw/el-en.txt.zip OpenSubtitles.el-en.el data/text/subs_el.txt 150000000
+   ```
+   ```bash
+   python3 tools/extract_subs.py data/raw/el-en.txt.zip OpenSubtitles.el-en.en data/text/subs_en.txt 150000000
+   ```
+
+2. Build the test sets and the training data:
+   ```bash
+   python3 -m gaf.data 2000
+   ```
+   ```bash
+   python3 -m gaf.prepare 300
+   ```
+
+3. Train. This takes about 2 hours on 4 CPU cores. Add `--resume` to continue after an interruption.
+   ```bash
+   python3 -m gaf.train gru384 --hidden 384 --layers 2 --chars 100 --eval_every 500
+   ```
+
+4. Export the model for C# and run the C# engine on the tests:
+   ```bash
+   python3 -m gaf.export runs/gru384/model.pt data/gru384.gafm
+   ```
+   ```bash
+   dotnet run -c Release --project bench/GreekAIFlowBench -- data/gru384.gafm data/sets/dev_mixed.jsonl > data/results/cs_mixed.jsonl
+   ```
+   ```bash
+   python3 -m gaf.score dev data/results/cs_mixed.jsonl
+   ```
+
+5. Compare with GreekReFlow. This needs a checkout of GreekReFlow next to this repository; see `bench/GreekReFlowBench`.
+   ```bash
+   python3 -m gaf.compare dev --ai data/results/AI.jsonl --ref data/results/greekreflow_dev.jsonl --out results.png
+   ```
+
+6. Bigger models train on Kaggle's free GPUs. `tools/kaggle/` has the notebook scripts for Epsilon 1 Big and Epsilon 1.1, and `kg.py`, a small wrapper around the Kaggle command line.
+
+To run the tests:
+
+```bash
+python3 -m pytest -q tests
+```
+```bash
+dotnet test -c Release tests/GreekAIFlow.Tests
+```
+
+[DEVELOPMENT.md](DEVELOPMENT.md) has the full notes: every setting, every result so far, and known problems.
+
+## Repository layout
+
+| Path | What is there |
+|---|---|
+| `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, spelling, guardrails, and the key handling the app uses |
+| `src/GreekAIFlow.App/` | The Windows tray app, in plain Win32 compiled to native code: keyboard hook, sending fixes, switching the keyboard, tray menu |
+| `models/` | The app's models as `.gafm` files for C#: `epsilon-1.1.gafm` (built into the app), `epsilon-1.1-large.gafm`, `epsilon-1.1-small.gafm`, `epsilon-1.1-spellcheck.gafm`, and Epsilon 1 as `gru384.gafm` / `gru384.pt` (`gru384` is its training-run name). Also the models' licence |
+| `.github/workflows/` | Builds and tests the Windows app on every push |
+| `gaf/` | Python: data, training, the reference engine, evaluation, charts |
+| `tools/` | Text extraction from Wikipedia and OpenSubtitles, the icon, and `kaggle/` for GPU training |
+| `bench/` | Runners that put Greek AI Flow and GreekReFlow through the same tests |
+| `tests/` | Python and C# tests, including a check that C# and Python give the same scores |
+| `docs/` | These notes, the development log, release notes and charts |
+
+The downloaded text and training data are not in the repository; the steps above rebuild them.
+
+## Design
+
+<img src="images/icon.png" width="64" align="right" alt="">
+
+The look comes from Greek **red-figure pottery**: figures left in the colour of fired clay on a black glaze.
+
+- **The mark** is a **ρ**, for **ροή** ("flow"), drawn from plain geometry: a ring and a stem whose tail sweeps left like a wave. It sits on a black-glaze disc with a clay rim. `tools/make_icon.py` draws it for the exe and the README, and the app draws the same shapes for the tray at the exact size Windows asks for.
+- **Colours:** black glaze `#1F1A17`, clay `#E2703A`, cream `#F4E9DA`, stone `#8A817C` for "paused".
+- **The tray ρ:** clay when on, stone grey when paused, dimmed in programs where you keep it off.
+
+## Data credits
+
+- [Wikipedia](https://dumps.wikimedia.org/) text, CC BY-SA.
+- [OpenSubtitles](https://www.opensubtitles.org/) through [OPUS](https://opus.nlpl.eu/): P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*.

@@ -266,7 +266,7 @@ internal static class Texts
     public static string Report => T("Report a problem", "Αναφορά προβλήματος");
     public static string MadeBy => T("Made by", "Δημιουργός");
     public static string InspiredBy => T("Inspired by", "Έμπνευση");
-    public static string InspiredValue => T("GreekReFlow, and GreekFlow by Efstathios Tsasakos", "GreekReFlow, και GreekFlow του Efstathios Tsasakos");
+    public static string InspiredValue => T("GreekReFlow, and GreekFlow by @Tsasa2002", "GreekReFlow, και GreekFlow του @Tsasa2002");
     public static string TheMark => T("The ρ", "Το ρ");
     public static string TheMarkValue => T("stands for ροή, flow. Colours of red-figure pottery.", "από τη λέξη ροή. Χρώματα ερυθρόμορφων αγγείων.");
     public static string YourSettings => T("Your settings", "Οι ρυθμίσεις σας");

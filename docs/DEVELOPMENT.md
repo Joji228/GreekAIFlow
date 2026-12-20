@@ -369,7 +369,7 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
 - The account is phone-verified: 2× Tesla T4.
 
 **On Kaggle (all private)**
-- Dataset `greek-ai-flow-training-text`: `train_big.bin` (1,090.5M characters, 2.2 GB) and `dev_big.bin`, plus an old copy of the code.
+- Dataset `greek-ai-flow-training-text` (**deleted 20 Dec**: unused since the Epsilon 2 Library; rebuild it from `greek-ai-flow-text` with the command below if ever needed): `train_big.bin` (1,090.5M characters, 2.2 GB) and `dev_big.bin`, plus an old copy of the code.
   - Built with `python3 -m gaf.prepare 1200 --unaccented 0.02 --caps 0.02 --out big --keep_vocab --extra`.
   - `--extra` adds `data/text/subs_{el,en}_b.txt`, made by `tools/extract_subs.py ... 12` (offset 12: other subtitle runs). Lines that hold a dev or test sentence are dropped: 17,604 Greek and 61,013 English.
   - It stays private: the subtitle text is not ours to republish. Wikipedia alone would be fine.

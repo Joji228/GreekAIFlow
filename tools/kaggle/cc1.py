@@ -219,6 +219,16 @@ def train(args, minutes, resume, tag):
         reader, rv = load_teacher("reader", device); fixer, fv = load_teacher("fixer", device)
         if rv != vocab or fv != vocab: raise SystemExit("a teacher's alphabet differs from the Library's")
     lm_T = min(LM_T, reader.config["ctx"]) if reader is not None else LM_T
+    if reader is not None and device.type == "cuda" and not args.no_compile:
+        # the Big Reader's guesses are the slowest part of a step: fused GPU code, tried first, plain mode if it fails
+        try:
+            fast = torch.compile(reader)
+            with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16):
+                fast(torch.randint(0, len(vocab), (args.lm_batch, lm_T), device=device))
+            reader = fast
+            if rank == 0: print("Big Reader compiled", flush=True)
+        except Exception as e:
+            if rank == 0: print(f"Big Reader compile failed, plain mode: {e!r}"[:400], flush=True)
     opt = torch.optim.AdamW([{"params": [p for p in model.parameters() if p.dim() >= 2], "weight_decay": 0.01},
                              {"params": [p for p in model.parameters() if p.dim() < 2], "weight_decay": 0.0}],
                             lr=args.lr, betas=(0.9, 0.99), fused=device.type == "cuda")
@@ -286,7 +296,7 @@ def train(args, minutes, resume, tag):
             ta = torch.cat([t_a.reshape(-1, V), t_a.new_zeros(1, V)])[idx]; ti = torch.cat([t_i.reshape(-1, W), t_i.new_zeros(1, W)])[idx]
             m = (ya != -100).float()
             kd_fx = kd(la, ta, m) + kd(li, ti, m)
-            loss = 0.5 * (ce_lm + kd_lm) + args.fix_weight * 0.5 * (ce_fx + kd_fx)
+            loss = (1 - args.kd_lm) * ce_lm + args.kd_lm * kd_lm + args.fix_weight * ((1 - args.kd_fix) * ce_fx + args.kd_fix * kd_fx)
         else:
             kd_lm = kd_fx = torch.zeros((), device=device)
             loss = ce_lm + args.fix_weight * ce_fx
@@ -329,9 +339,11 @@ def main():
     ap.add_argument("--lm_batch", type=int, default=128)
     ap.add_argument("--fix_batch", type=int, default=48)
     ap.add_argument("--fix_weight", type=float, default=1.0)
-    ap.add_argument("--lr", type=float, default=2e-3)
-    ap.add_argument("--warmup", type=int, default=500)
-    ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--lr", type=float, default=1e-3)      # Epsilon 1.1 512x2 used 1.2e-3; a bigger GRU wants a little less
+    ap.add_argument("--warmup", type=int, default=2000)
+    ap.add_argument("--kd_lm", type=float, default=0.7)    # share of the Big Reader in the next-letter lesson (Epsilon 1.1: 0.7)
+    ap.add_argument("--kd_fix", type=float, default=0.5)   # share of the Big Fixer in the fix lesson: it sees more than CC1, so half
+    ap.add_argument("--workers", type=int, default=1)       # per GPU; the Kaggle machine has 4 CPU cores
     ap.add_argument("--save_every", type=float, default=30)
     ap.add_argument("--eval_every", type=int, default=5000)
     ap.add_argument("--dev_chars", type=int, default=200_000)
@@ -339,6 +351,7 @@ def main():
     ap.add_argument("--dry_run", action="store_true")
     ap.add_argument("--tiny", action="store_true")
     ap.add_argument("--no_teachers", action="store_true")
+    ap.add_argument("--no_compile", action="store_true")
     if len(sys.argv) == 1 and KAGGLE_ARGS:
         sys.argv += KAGGLE_ARGS.split()
     args = ap.parse_args()

@@ -578,7 +578,7 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 | Run name | What it is |
 |---|---|
 | **Dry Run** | A short GPU test of the training script before the weekly quota resets; its model is thrown away |
-| **Pilot A1 / Pilot A2** | Small CPU training runs for Checkpoint A: one model for both jobs (A1) against two models (A2) |
+| **Pilot A1 / Pilot A2** | Dropped (20 Dec): the owner chose one model |
 | **Big Reader C1, C2…** / **Big Fixer C1, C2…** | Each Epsilon 2 Big training run (C = candidate) |
 | **CC1, CC2…** | Each candidate for Epsilon 2, the one model that does everything (keyboard switching, spellcheck, real typos), so the app runs a single model; the winner becomes Epsilon 2 Preview, then Epsilon 2 |
 
@@ -606,6 +606,34 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 | **C: Finish Line** | Does Epsilon 2 reach every target? If not, ship Epsilon 1.2 |
 
 **CC1 budget (owner, 20 Dec).** CC1 replaces both of today's models, so it may cost what they cost together, not 8 MB / 8 ms: about **27 ms per word on one core** (8 ms keyboard model + 19 ms spellcheck, measured on one 2.1 GHz server core, slower than the owner's i7-4770 and Ryzen 5 5500U, both with AVX2) and about **28 MB** of model files (13.4 MB + 15.0 MB). Speed is the real limit, not size: one model that reads each letter once (today's spellcheck reads its window again at every check) can spend that time on a much bigger network. Sizes are picked with the Stopwatch before any training.
+
+**CC1 strategy (20 Dec, after the audit below).** One model, no word list in the app: everything it knows about Greek and English it learns from the Library. Checkpoint A is settled by the owner (one model), so Pilot A1/A2 is dropped; whether sharing costs anything is checked inside the CC runs instead.
+
+*The model.*
+- **Trunk:** a streaming GRU in 8-bit that reads every typed character once, as today's keyboard model does. Stopwatch (`$S/plan/stopwatch.png`, random weights, one 2.1 GHz core, keyboard work only, ms per word): 512×2 4.8 (today's size), 640×2 7.2, 768×2 9.8, **768×3 15.5, 1024×2 16.4**, 1024×3 26.7, 1280×2 29.3, 1536×2 36.2. About 1.3 ms per million weights. The two bold sizes leave about 11 ms of the 27 ms budget for spelling; CC1 trains one of them (picked by a 1-hour head-to-head after Big Reader C1), with 768×2 as the fallback if the owner's computers are slower than this core.
+- **Keyboard head:** next-character prediction, used as today to compare the Greek and English readings of each word (99.7 to 99.9% on the Keyboard Tests; not changed).
+- **Spelling and typo head:** at each word end a small backward layer (about 256 wide) reads the trunk's output for the last two words, so it sees the next word, and gives each letter one of: keep, delete, replace with a letter (accents included), plus a second label: insert a letter after it. That covers missing, extra, doubled and swapped letters, neighbouring keys, sound-alike vowels and accents; today's spellcheck cannot add a letter (0% on missing letters). The trunk then checks the fix: it is applied only when the head is sure and the fixed words read better than the typed ones, as the engine does today. The big trunk runs once per letter; only the small layer looks back, so this costs far less than today's spellcheck, which reads its whole window again at every check.
+- **Why a GRU and not a transformer:** the 8-bit GRU path in the C# engine exists and is measured; a small transformer on the CPU would need a new engine and a cache of past letters. A transformer student is the CC2 idea if CC1 falls short.
+
+*How it learns.*
+1. **Dry Run** (about 0.5 GPU hours): the training code on real Library files: it saves and resumes, the loss falls, and the speed tells the true hours of each run.
+2. **Big Reader C1** (about 10 h): a causal transformer of about 50M weights reading 2 to 3 billion characters of the Library (Greek and English, tidy and rest, no accents and capitals mixed in during training). **Gate:** clearly better dev bits per character than Epsilon 1 Big, else stop and rethink.
+3. **Big Fixer C1** (about 8 h): a transformer of about 30M weights that reads the whole spoiled sentence both ways and writes the edit labels. Inputs: tidy Library lines spoiled by the Typo Machine (its learned mix), whole sentences without accents, Greek words typed on the English keyboard and the reverse, and the 36,906 real Typo Hunt fixes; targets are tidy lines only. **Gate:** beats 77.5% on the Typo Test (dev) while changing at most 0.5% of correct words; a teacher that sees the whole sentence must clear the bar easily, or CC1 cannot.
+4. **CC1** (about 8 h): the student learns next characters from the Big Reader's predictions and the real text, and edits from the Big Fixer's labels and the true labels (half each), with the same spoiled inputs, both corruptions sometimes in the same word (a Greek word with a slip, typed on the English keyboard).
+5. **Into the app:** 8-bit export, the new head in the C# engine, all tests, then the Stopwatch on the owner's two computers.
+- About 3.5 GPU hours are kept in reserve this week. Each run stays under 9 hours (Kaggle stops at 12) and saves every half hour.
+
+*The bar CC1 must clear (dev sets, then test once at the end).* Typo Test **above 77.5%** (today 15.2%) with **at most 0.7% of correct words changed** (Hands-Off); Keyboard Tests at least today's; Everyday Test 95%; spell_fix 88%; no-accent 97%; at most 27 ms per word on one core.
+The 77.5% comes from a one-off measurement, not from the design: a word list plus Epsilon 1.1 choosing among close real words fixed 77.5% of the Typo Test's judge half (tuned on the other half; 65% with the word list alone), but also changed 1.5% of correct words, mostly names. It shows how much room there is; CC1 has to get there with no word list.
+
+*Audit: what could go wrong, and what guards it.*
+- **One model, two jobs:** spelling could pull the trunk away from good next-letter prediction and hurt keyboard switching. Guard: the Keyboard Tests and dev bits per character after every CC run; the loss weights move toward the keyboard head if they slip.
+- **No word list:** rare correct words and names could be "fixed". Guard: most training words are correct words labelled keep; the Hands-Off Test gates every candidate; the sure threshold is tuned on dev for at most 0.7% changes.
+- **Typos that are not like Wikipedia's:** the Typo Machine learned from careful editors. Guard: whole sentences without accents and Kafeneio-style casual text in the mix; the Everyday Test.
+- **Teacher sees more than the student:** the Big Fixer reads the whole sentence, CC1 only up to the next word. Guard: half the edit signal is the true label, so CC1 is never pushed to guess what it cannot see.
+- **The owner's computers:** both have AVX2 but small caches (8 MB on the i7-4770, 4 MB per core group on the Ryzen 5 5500U), so a 13 MB model may run slower than on the test core. Guard: a Windows Stopwatch build run on both before the size is final; 768×2 (7 MB) as the fallback.
+- **Test leaks:** the Library removed every dev and test phrase of 25+ characters; teachers label training text only.
+- **GPU time:** 30 h a week. Each stage has a gate, so a bad run stops before the next one is paid for.
 
 **Run log (every training run gets a line):**
 

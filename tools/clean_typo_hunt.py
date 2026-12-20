@@ -6,7 +6,7 @@ Keeps a fix of a name (a word usually capitalised) only when it is a finger slip
 χθ/χτ, ευ/εύ only in old forms), and keeps at most 3 copies of the same fix. Labels each fix with what went wrong
 (accent, missing letter, extra letter, swapped letters, neighbouring key, sound-alike vowel, other).
 Articles are split by a hash of their title: 10% Typo Test, 10% dev, the rest training; names only go to training. Dev and test keep one row per
-fix and only rows with a plain sentence whose other Greek words are all common, correctly written words; their sentences are also written as held-out fingerprints, so later training
+fix and only rows with a plain sentence whose other Greek words are all common words, written the usual way (see accented); their sentences are also written as held-out fingerprints, so later training
 text can drop them.
 
 Usage: python tools/clean_typo_hunt.py typo_hunt.jsonl.gz caps.json words_el.tsv
@@ -23,7 +23,11 @@ from gaf.keyboard import ENGLISH, GREEK, keys_for
 from gaf.typos import strip, what   # the same kinds as the Typo Machine
 rows = [json.loads(l) for l in gzip.open(sys.argv[1], "rt", encoding="utf-8")]
 caps = json.load(open(sys.argv[2], encoding="utf-8"))
-COMMON = {w for w, n in (l.rstrip("\n").split("\t") for l in open(sys.argv[3], encoding="utf-8")) if int(n) >= 20}
+COUNT = {w: int(n) for w, n in (l.rstrip("\n").split("\t") for l in open(sys.argv[3], encoding="utf-8"))}
+COMMON = {w for w, n in COUNT.items() if n >= 20}
+BEST = collections.Counter()                     # spelling without accents -> count of its most common written form
+for w, n in COUNT.items():
+    BEST[strip(w)] = max(BEST[strip(w)], n)
 GREEK_WORD = re.compile(r"[α-ωάέήίόύώϊϋΐΰςΑ-ΩΆΈΉΊΌΎΏΪΫ]+")
 
 SLIPS = {"missing letter", "extra letter", "swapped letters", "neighbouring key"}   # finger slips
@@ -52,9 +56,13 @@ SYLLABLE = re.compile(r"αι|ει|οι|ου|υι|αυ|ευ|ηυ|[αεηιουω]
 
 
 def accented(w):
-    """Greek words of more than one syllable carry an accent (written in capitals they need not)."""
-    l = strip(w.lower())
-    return w.isupper() or len(SYLLABLE.findall(l)) < 2 or l != w.lower()
+    """The word carries its accent the usual way: among the ways of writing it (with the accent on any letter, or
+    none), it is at least 5% as common as the most common one. So «από» and «για» pass, while «απο» and «γιά» do not.
+    Words of one syllable (πού / που) and words in capitals need no check."""
+    l = w.lower()
+    if w.isupper() or len(SYLLABLE.findall(strip(l))) < 2:
+        return True
+    return COUNT.get(l, 0) >= 0.05 * BEST[strip(l)]
 
 
 def clean_rest(s, wrong, right):

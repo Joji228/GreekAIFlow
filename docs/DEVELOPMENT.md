@@ -623,7 +623,7 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 5. **Into the app:** 8-bit export, the new head in the C# engine, all tests, then the Stopwatch on the owner's two computers.
 - About 3.5 GPU hours are kept in reserve this week. Each run stays under 9 hours (Kaggle stops at 12) and saves every half hour.
 
-*The bar CC1 must clear (dev sets, then test once at the end).* Typo Test **above 77.5%** (today 15.2%) with **at most 0.7% of correct words changed** (Hands-Off); Keyboard Tests at least today's; Everyday Test 95%; spell_fix 88%; no-accent 97%; at most 27 ms per word on one core.
+*The bar CC1 must clear (dev sets, then test once at the end).* **The owner's rule (20 Dec): CC1 must be at least as good as today's two models (v0.6.5) on every test, set by set, with no exception; then better on the new jobs.** On top of that: Typo Test **above 77.5%** (today 15.2%) with **at most 0.7% of correct words changed** (Hands-Off); Keyboard Tests at least today's; Everyday Test 95%; spell_fix 88%; no-accent 97%; at most 27 ms per word on one core.
 The 77.5% comes from a one-off measurement, not from the design: a word list plus Epsilon 1.1 choosing among close real words fixed 77.5% of the Typo Test's judge half (tuned on the other half; 65% with the word list alone), but also changed 1.5% of correct words, mostly names. It shows how much room there is; CC1 has to get there with no word list.
 
 *Audit: what could go wrong, and what guards it.*

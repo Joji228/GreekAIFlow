@@ -1,0 +1,133 @@
+"""Typo lessons for the Epsilon 2 models: a sentence as typed, and for each typed character how to fix it.
+
+Every typed character gets two labels:
+  action  KEEP, DELETE, or REPLACE by a character  (wrong letter, sound-alike vowel, accent, neighbouring key...)
+  insert  NONE, or a character to add right after it (a missing letter)
+A missing letter at the start of a word goes on the character before the word (the space, or the newline that
+starts every lesson). Swapped letters are two replacements. Two letters missing side by side cannot be written this
+way; such a word is left correct instead (about 1 typo in 100).
+
+Lessons come from clean text (the Library's tidy lines) spoiled in the ways people actually type:
+  - Typo Machine typos (gaf/typos.py), in the mix learned from real Greek Wikipedia fixes
+  - whole sentences without accents, or some words without accents
+  - real fixes from Typo Hunt (data/typo/typo_train.jsonl), as they were typed
+  - clean sentences, where every label is KEEP (so the model learns to leave correct text alone)
+English words are never spoiled: their labels are always KEEP.
+"""
+import json, random, re, unicodedata
+from .typos import TypoMachine
+
+KEEP, DELETE = 0, 1           # action labels; REPLACE by character id c is 2 + c
+NONE = 0                      # insert labels; INSERT character id c is 1 + c
+GREEK = re.compile(r"[α-ωάέήίόύώϊϋΐΰςΑ-ΩΆΈΉΊΌΎΏΪΫ]")
+
+
+def strip_accents(s):
+    return unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", s) if c not in "\u0301\u0308"))
+
+
+def align(typed, right):
+    """Per typed character: (action, insert) as characters: action '=' keep, '' delete, or the replacement;
+    insert '' or the character to add after it; plus the insert before the first character. None if two
+    characters would have to be added in the same place."""
+    n, m = len(typed), len(right)
+    d = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1): d[i][0] = i
+    for j in range(m + 1): d[0][j] = j
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            sub = 0 if typed[i - 1] == right[j - 1] else (0.6 if strip_accents(typed[i - 1]) == strip_accents(right[j - 1]) else 1)
+            d[i][j] = min(d[i - 1][j - 1] + sub, d[i - 1][j] + 1, d[i][j - 1] + 1)
+    acts = [None] * n; ins = [""] * (n + 1)     # ins[k]: added after typed character k-1 (ins[0]: before the word)
+    i, j = n, m
+    while i > 0 or j > 0:
+        if i > 0 and j > 0:
+            sub = 0 if typed[i - 1] == right[j - 1] else (0.6 if strip_accents(typed[i - 1]) == strip_accents(right[j - 1]) else 1)
+            if abs(d[i][j] - (d[i - 1][j - 1] + sub)) < 1e-9:
+                acts[i - 1] = "=" if sub == 0 else right[j - 1]; i -= 1; j -= 1; continue
+        if i > 0 and abs(d[i][j] - (d[i - 1][j] + 1)) < 1e-9:
+            acts[i - 1] = ""; i -= 1; continue
+        if ins[i]:
+            return None                          # a second letter missing in the same place
+        ins[i] = right[j - 1]; j -= 1
+    return acts, ins
+
+
+def apply(typed, acts, ins):
+    """The fixed text, from the typed text and its labels (characters, as align gives them; ins has len+1)."""
+    out = [ins[0]]
+    for c, a, x in zip(typed, acts, ins[1:]):
+        out.append(c if a == "=" else a)
+        out.append(x)
+    return "".join(out)
+
+
+class Lessons:
+    """Makes lessons from clean lines. vocab: the Library's alphabet (list of characters, ids by position)."""
+
+    def __init__(self, vocab, real_rows=(), seed=0, typo_rate=(0.03, 0.15)):
+        self.vocab = vocab
+        self.id = {c: i for i, c in enumerate(vocab)}
+        self.rng = random.Random(seed)
+        self.machine = TypoMachine(seed=seed)
+        self.real = [r for r in real_rows if r.get("typed") and r.get("sentence")]
+        self.typo_rate = typo_rate
+
+    def encode(self, text, acts, ins):
+        """ids, action labels, insert labels, all of the same length (text starts with the newline)."""
+        unk = 0
+        x = [self.id.get(c, unk) for c in text]
+        a = [KEEP if t == "=" else DELETE if t == "" else 2 + self.id.get(t, unk) for t in acts]
+        b = [NONE if t == "" else 1 + self.id.get(t, unk) for t in ins]
+        return x, a, b
+
+    def label(self, typed_words, right_words):
+        """Labels for a whole line, word by word. Returns (typed text, acts, ins) with the leading newline."""
+        text, acts, ins = ["\n"], ["="], [""]
+        for k, (t, r) in enumerate(zip(typed_words, right_words)):
+            if k:
+                text.append(" "); acts.append("="); ins.append("")
+            if t == r:
+                text.append(t); acts += ["="] * len(t); ins += [""] * len(t); continue
+            al = align(t, r)
+            if al is None:                       # cannot be written as labels: use the correct word
+                text.append(r); acts += ["="] * len(r); ins += [""] * len(r); continue
+            a, i = al
+            if i[0]:                             # added before the word: after the space or newline before it
+                if ins[-1]: text.append(r); acts += ["="] * len(r); ins += [""] * len(r); continue
+                ins[-1] = i[0]
+            text.append(t); acts += a; ins += i[1:]
+        return "".join(text), acts, ins
+
+    def spoil(self, line):
+        """A spoiled version of a clean line: a list of typed words (same count as the line's words) and the kind."""
+        words = line.split(" ")
+        r = self.rng.random()
+        if r < 0.20:
+            return words, "clean"
+        if r < 0.65:
+            typed, _ = self.machine.sentence(line, rate=self.rng.uniform(*self.typo_rate))
+            t = typed.split(" ")
+            if len(t) != len(words): return words, "clean"
+            if self.rng.random() < 0.25:         # typos while typing without accents
+                t = [strip_accents(w) if GREEK.search(w) else w for w in t]
+                return t, "typos, no accents"
+            return t, "typos"
+        if r < 0.85:
+            return [strip_accents(w) if GREEK.search(w) else w for w in words], "no accents"
+        return [strip_accents(w) if GREEK.search(w) and self.rng.random() < 0.5 else w for w in words], "some accents missing"
+
+    def make(self, line):
+        """One lesson from a clean line, or from a real Typo Hunt fix now and then."""
+        if self.real and self.rng.random() < 0.10:
+            r = self.rng.choice(self.real)
+            tw, rw = r["typed"].split(" "), r["sentence"].split(" ")
+            if len(tw) == len(rw):
+                return self.label(tw, rw) + ("real",)
+        words = line.split(" ")
+        typed, kind = self.spoil(line)
+        return self.label(typed, words) + (kind,)
+
+
+def load_real(path):
+    return [json.loads(l) for l in open(path, encoding="utf-8")]

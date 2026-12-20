@@ -202,7 +202,8 @@ def evaluate(model, vocab, lib_devs, fix_devs, device, tag, step, used, sure=(0.
 def train(args, minutes, resume, tag):
     ddp = "LOCAL_RANK" in os.environ
     if ddp:
-        torch.distributed.init_process_group("nccl")
+        if not torch.distributed.is_initialized():   # once per process: a second start after a stop can fail to connect
+            torch.distributed.init_process_group("nccl", device_id=torch.device("cuda", int(os.environ["LOCAL_RANK"])))
         rank, world = torch.distributed.get_rank(), torch.distributed.get_world_size()
         device = torch.device("cuda", int(os.environ["LOCAL_RANK"])); torch.cuda.set_device(device)
     else:
@@ -315,7 +316,7 @@ def train(args, minutes, resume, tag):
     rate = seen / (time.time() - t0); used += time.time() - t0; t0 = time.time()
     save()
     res = evaluate(model, vocab, lib_devs, fix_devs, device, tag, step, used) if rank == 0 else {}
-    if ddp: torch.distributed.barrier(); torch.distributed.destroy_process_group()
+    if ddp: torch.distributed.barrier()
     return {"step": step, "rate": rate, "dev": res, "device": device, "lib_devs": lib_devs}
 
 def main():

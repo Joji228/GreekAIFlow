@@ -26,23 +26,34 @@ def strip_accents(s):
     return unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", s) if c not in "\u0301\u0308"))
 
 
+_BASE = {}
+
+
+def _base(c):
+    b = _BASE.get(c)
+    if b is None:
+        b = _BASE[c] = strip_accents(c)
+    return b
+
+
 def align(typed, right):
     """Per typed character: (action, insert) as characters: action '=' keep, '' delete, or the replacement;
     insert '' or the character to add after it; plus the insert before the first character. None if two
     characters would have to be added in the same place."""
     n, m = len(typed), len(right)
+    tb, rb = [_base(c) for c in typed], [_base(c) for c in right]
     d = [[0] * (m + 1) for _ in range(n + 1)]
     for i in range(n + 1): d[i][0] = i
     for j in range(m + 1): d[0][j] = j
     for i in range(1, n + 1):
         for j in range(1, m + 1):
-            sub = 0 if typed[i - 1] == right[j - 1] else (0.6 if strip_accents(typed[i - 1]) == strip_accents(right[j - 1]) else 1)
+            sub = 0 if typed[i - 1] == right[j - 1] else (0.6 if tb[i - 1] == rb[j - 1] else 1)
             d[i][j] = min(d[i - 1][j - 1] + sub, d[i - 1][j] + 1, d[i][j - 1] + 1)
     acts = [None] * n; ins = [""] * (n + 1)     # ins[k]: added after typed character k-1 (ins[0]: before the word)
     i, j = n, m
     while i > 0 or j > 0:
         if i > 0 and j > 0:
-            sub = 0 if typed[i - 1] == right[j - 1] else (0.6 if strip_accents(typed[i - 1]) == strip_accents(right[j - 1]) else 1)
+            sub = 0 if typed[i - 1] == right[j - 1] else (0.6 if tb[i - 1] == rb[j - 1] else 1)
             if abs(d[i][j] - (d[i - 1][j - 1] + sub)) < 1e-9:
                 acts[i - 1] = "=" if sub == 0 else right[j - 1]; i -= 1; j -= 1; continue
         if i > 0 and abs(d[i][j] - (d[i - 1][j] + 1)) < 1e-9:

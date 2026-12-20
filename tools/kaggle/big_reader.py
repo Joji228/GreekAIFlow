@@ -191,7 +191,8 @@ def lr_at(frac, step, base, warmup):
 def train(args, minutes, resume, tag):
     ddp = "LOCAL_RANK" in os.environ
     if ddp:
-        torch.distributed.init_process_group("nccl")
+        if not torch.distributed.is_initialized():   # once per process: a second start after a stop can fail to connect
+            torch.distributed.init_process_group("nccl", device_id=torch.device("cuda", int(os.environ["LOCAL_RANK"])))
         rank, world = torch.distributed.get_rank(), torch.distributed.get_world_size()
         device = torch.device("cuda", int(os.environ["LOCAL_RANK"])); torch.cuda.set_device(device)
     else:
@@ -212,6 +213,17 @@ def train(args, minutes, resume, tag):
         step, used = st["step"], st["used"]
         if rank == 0: print(f"[{tag}] resumed at step {step}, {used/60:.1f} min used, last loss {st.get('loss')}", flush=True)
     net = torch.nn.parallel.DistributedDataParallel(model, device_ids=[device.index]) if ddp else model
+    if args.compile and device.type == "cuda":
+        # fused GPU code: faster steps. Tried first on a throwaway copy, so a failure only means the plain mode.
+        try:
+            test = Reader(len(lib.vocab), **size).to(device)
+            with torch.autocast("cuda", dtype=torch.float16):
+                torch.compile(test)(torch.randint(0, len(lib.vocab), (2, T), device=device)).float().mean().backward()
+            del test
+            net = torch.compile(net)
+            if rank == 0: print(f"[{tag}] compiled", flush=True)
+        except Exception as e:
+            if rank == 0: print(f"[{tag}] compile failed, plain mode: {e!r}"[:400], flush=True)
     if rank == 0:
         OUT.mkdir(parents=True, exist_ok=True)
         print(f"[{tag}] {sum(p.numel() for p in model.parameters())/1e6:.1f}M weights, {world} GPU(s), batch {B}x{T} per GPU", flush=True)
@@ -270,7 +282,7 @@ def train(args, minutes, resume, tag):
     rate = seen / (time.time() - t0)
     used += time.time() - t0; t0 = time.time()      # the final save must not count this session twice
     save(); res = evaluate()
-    if ddp: torch.distributed.barrier(); torch.distributed.destroy_process_group()
+    if ddp: torch.distributed.barrier()
     return {"step": step, "rate": rate, "loss": loss_avg, "dev": res, "device": device, "lib": lib, "model": model}
 
 def main():
@@ -285,6 +297,7 @@ def main():
     ap.add_argument("--resume_from", default="")
     ap.add_argument("--dry_run", action="store_true")
     ap.add_argument("--tiny", action="store_true", help="a tiny model, for a quick test on a CPU")
+    ap.add_argument("--no_compile", dest="compile", action="store_false")
     if len(sys.argv) == 1 and KAGGLE_ARGS:
         sys.argv += KAGGLE_ARGS.split()
     args = ap.parse_args()

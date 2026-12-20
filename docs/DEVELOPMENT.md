@@ -605,6 +605,8 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 | **B: Teacher Check** | Is Epsilon 2 Big clearly better than Epsilon 1 Big and Epsilon 1.1 Spellcheck? |
 | **C: Finish Line** | Does Epsilon 2 reach every target? If not, ship Epsilon 1.2 |
 
+**CC1 budget (owner, 20 Dec).** CC1 replaces both of today's models, so it may cost what they cost together, not 8 MB / 8 ms: about **27 ms per word on one core** (8 ms keyboard model + 19 ms spellcheck, measured on one 2.1 GHz server core, slower than the owner's i7-4770 and Ryzen 5 5500U, both with AVX2) and about **28 MB** of model files (13.4 MB + 15.0 MB). Speed is the real limit, not size: one model that reads each letter once (today's spellcheck reads its window again at every check) can spend that time on a much bigger network. Sizes are picked with the Stopwatch before any training.
+
 **Run log (every training run gets a line):**
 
 | Run | Date | Where | Result |

@@ -39,18 +39,18 @@ def rotary(x, cos, sin):
     return torch.stack((a * cos - b * sin, a * sin + b * cos), -1).flatten(-2)
 
 class Block(nn.Module):
-    def __init__(self, d, heads, ff):
+    def __init__(self, d, heads, ff, causal=True):
         super().__init__()
-        self.heads = heads
+        self.heads, self.causal = heads, causal
         self.n1, self.n2 = RMSNorm(d), RMSNorm(d)
         self.qkv = nn.Linear(d, 3 * d, bias=False); self.proj = nn.Linear(d, d, bias=False)
         self.up = nn.Linear(d, 2 * ff, bias=False); self.down = nn.Linear(ff, d, bias=False)
-    def forward(self, x, cos, sin):
+    def forward(self, x, cos, sin, mask=None):
         B, T, D = x.shape
         q, k, v = self.qkv(self.n1(x)).view(B, T, 3, self.heads, D // self.heads).transpose(1, 3).unbind(2)
         cos, sin = cos.to(q.dtype), sin.to(q.dtype)
         q, k = rotary(q, cos, sin), rotary(k, cos, sin)
-        x = x + self.proj(F.scaled_dot_product_attention(q, k, v, is_causal=True).transpose(1, 2).reshape(B, T, D))
+        x = x + self.proj(F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=self.causal and mask is None).transpose(1, 2).reshape(B, T, D))
         g, u = self.up(self.n2(x)).chunk(2, -1)
         return x + self.down(F.silu(g) * u)
 
@@ -268,7 +268,7 @@ def train(args, minutes, resume, tag):
         if rank == 0 and args.eval_every and step % args.eval_every == 0:
             evaluate()
     rate = seen / (time.time() - t0)
-    used += time.time() - t0
+    used += time.time() - t0; t0 = time.time()      # the final save must not count this session twice
     save(); res = evaluate()
     if ddp: torch.distributed.barrier(); torch.distributed.destroy_process_group()
     return {"step": step, "rate": rate, "loss": loss_avg, "dev": res, "device": device, "lib": lib, "model": model}

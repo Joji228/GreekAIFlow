@@ -28,23 +28,38 @@ for _p in [HERE / "big_reader.py"] + sorted(_IN.rglob("big_reader.py")):
     if _p.exists(): sys.path.insert(0, str(_p.parent)); break
 import big_reader as BR
 import big_fixer as BF
-from gaf.lessons import Lessons, load_real
+from gaf.lessons import Lessons, load_real, align, KEEP, NONE
 from gaf.writer import WordWriter, window_ids
 
 OUT = Path(os.environ.get("CC2_OUT", "/kaggle/working/cc2"))
 LM_T = 256
 
 class CC2(nn.Module):
-    def __init__(self, vocab_size, hidden=1024, layers=2, enc=256, dec=256, emb=64):
+    """The trunk, the word writer, and CC1's letter tagger (back, act, ins: the same names and shapes as CC1's, so it
+    continues from CC1's). The app changes a word when the two heads agree on it, or when one is very sure: two
+    judges that work differently rarely make the same mistake (CPU trial, 21 Dec)."""
+    def __init__(self, vocab_size, hidden=1024, layers=2, enc=256, dec=256, emb=64, head=256, **_):
         super().__init__()
-        self.config = dict(vocab_size=vocab_size, hidden=hidden, layers=layers, enc=enc, dec=dec, emb=emb, kind="cc2")
+        self.config = dict(vocab_size=vocab_size, hidden=hidden, layers=layers, enc=enc, dec=dec, emb=emb, head=head, kind="cc2")
         self.embed = nn.Embedding(vocab_size, hidden)
         self.rnn = nn.GRU(hidden, hidden, layers, batch_first=True)
         self.out = nn.Linear(hidden, vocab_size)
         self.writer = WordWriter(vocab_size, hidden, enc, dec, emb)
+        self.back = nn.GRU(hidden, head, 1, batch_first=True)
+        self.act = nn.Linear(hidden + head, 2 + vocab_size)
+        self.ins = nn.Linear(hidden + head, 1 + vocab_size)
     def trunk(self, ids):
         h, _ = self.rnn(self.embed(ids))
         return h
+    def fixes(self, h, idx, lens):
+        """The tagger, as CC1's fixes: action and insert logits over CC1 windows (tag_windows), last character first."""
+        H = h.shape[-1]
+        flat = torch.cat([h.reshape(-1, H), h.new_zeros(1, H)])
+        g = flat[idx]
+        o, _ = self.back(pack_padded_sequence(g, lens.cpu(), batch_first=True, enforce_sorted=False))
+        o, _ = pad_packed_sequence(o, batch_first=True, total_length=idx.shape[1])
+        f = torch.cat([g, o.to(g.dtype)], -1)
+        return self.act(f), self.ins(f)
 
 # ------------------------------------------------------------------ windows and targets
 def word_spans(words):
@@ -65,6 +80,43 @@ def windows(lines, T):
     idx = torch.full((len(wins), L), len(lines) * T, dtype=torch.long); lens = torch.empty(len(wins), dtype=torch.long)
     for k, w in enumerate(wins): idx[k, :len(w)] = torch.tensor(w); lens[k] = len(w)
     return idx, lens
+
+def tag_windows(lines, T):
+    """CC1's windows (tools/kaggle/cc1.py word_windows): window k covers word k-1, the space, word k and the
+    character after it, last character first; that last character is not taught. Returns idx, taught mask, lens."""
+    wins = []
+    for i, tw in enumerate(lines):
+        n = 1 + len(" ".join(tw)); sp = word_spans(tw)
+        for k, (a, e) in enumerate(sp):
+            first = 0 if k == 0 else sp[k - 1][0]
+            stop = e + 1 if e < n else e
+            pos = list(range(first, stop)); taught = [True] * len(pos)
+            if e < n: taught[-1] = False
+            wins.append(([i * T + p for p in reversed(pos)], list(reversed(taught))))
+    L = max(len(p) for p, _ in wins)
+    idx = torch.full((len(wins), L), len(lines) * T, dtype=torch.long)
+    msk = torch.zeros((len(wins), L), dtype=torch.bool); lens = torch.empty(len(wins), dtype=torch.long)
+    for w, (p, t) in enumerate(wins):
+        idx[w, :len(p)] = torch.tensor(p); msk[w, :len(t)] = torch.tensor(t); lens[w] = len(p)
+    return idx, msk, lens
+
+def tag_labels(lines, right, idmap, T):
+    """CC1's labels (gaf/lessons.py) for the typed lines: action and insert ids per typed character, -100 where a word
+    cannot be written as labels (two letters missing side by side: the writer still learns those)."""
+    A = torch.full((len(lines), T), -100, dtype=torch.long); B = torch.full((len(lines), T), -100, dtype=torch.long)
+    for i, (tw, rw) in enumerate(zip(lines, right)):
+        acts, ins = [KEEP], [NONE]                     # the newline
+        for k, (t, r) in enumerate(zip(tw, rw)):
+            if k: acts.append(KEEP); ins.append(NONE)  # the space
+            al = align(t, r) if t != r else (["="] * len(t), [""] * (len(t) + 1))
+            if al is None or (al[1][0] and ins[-1] not in (NONE, -100)):
+                acts += [-100] * len(t); ins[-1] = -100; ins += [-100] * len(t); continue
+            a, b = al
+            if b[0]: ins[-1] = 1 + idmap.get(b[0], 0)
+            acts += [KEEP if c == "=" else 1 if c == "" else 2 + idmap.get(c, 0) for c in a]
+            ins += [NONE if c == "" else 1 + idmap.get(c, 0) for c in b[1:]]
+        A[i, :len(acts)] = torch.tensor(acts); B[i, :len(ins)] = torch.tensor(ins)
+    return A, B
 
 def targets(words, idmap, EOW):
     T = max(len(w) for w in words) + 1
@@ -102,22 +154,46 @@ class WordLessons(torch.utils.data.IterableDataset):
             flat_t = [w for tw in lines for w in tw]; flat_r = [w for rw in right for w in rw]
             y = targets(flat_r, idmap, EOW)
             fix = torch.tensor([a != b for a, b in zip(flat_t, flat_r)])
-            yield x, idx, lens, y, fix
+            ta, tb = tag_labels(lines, right, idmap, x.shape[1])
+            tidx, tmsk, tlens = tag_windows(lines, x.shape[1])
+            yield x, idx, lens, y, fix, ta, tb, tidx, tmsk, tlens
 
 # ------------------------------------------------------------------ deciding and scoring
+def tagger_read(pa, pi, word, rows, sure):
+    """The word as the tagger writes it: per letter where it is at least `sure` (sure None: its preferred labels).
+    rows: (place before the word, then each letter) as indices into pa/pi. Also returns the joint probability of
+    its preferred labels for the whole word."""
+    out, joint = [], 1.0
+    for k, r in enumerate(rows):
+        a, b = pa[r], pi[r]
+        if k > 0:
+            c = word[k - 1]; joint *= float(a.max())
+            if sure is None: act = int(a.argmax())
+            else: act = KEEP if 1 - float(a[KEEP]) < sure else int(a[1:].argmax()) + 1
+            out.append(c if act == KEEP else "" if act == 1 else VOCAB[act - 2])
+        joint *= float(b.max())
+        if sure is None: ins = int(b.argmax())
+        else: ins = NONE if 1 - float(b[NONE]) < sure else int(b[1:].argmax()) + 1
+        if ins != NONE: out.append(VOCAB[ins - 1])
+    return "".join(out), joint
+
+VOCAB = []
+
 @torch.no_grad()
 def judge(model, vocab, typed_list, device, k=4, chunk=64):
-    """For every word of every sentence: (best other word the writer can write, its margin over the typed word in
-    log-probability). Each word is judged with what the app has when it is typed: the text before it and the
-    character after it."""
+    """Every word of every sentence, judged with what the app has when it is typed (the text before it and the
+    character after it): a dict with the writer's best other word and its margin over the typed word (log), and the
+    tagger's readings (whole word with its joint probability; letter by letter at 0.5 and 0.7)."""
+    VOCAB[:] = vocab
     idmap = {c: i for i, c in enumerate(vocab)}; V = len(vocab)
     out = []
     model.eval()
     for k0 in range(0, len(typed_list), chunk):
         lines = [t.split(" ") for t in typed_list[k0:k0 + chunk]]
         lines = [[w if w else " " for w in tw] for tw in lines]
-        x = encode_lines(lines, idmap).to(device)
-        idx, lens = windows(lines, x.shape[1])
+        x = encode_lines(lines, idmap).to(device); T = x.shape[1]
+        idx, lens = windows(lines, T)
+        tidx, tmsk, tlens = tag_windows(lines, T)
         flat = [w for tw in lines for w in tw]
         y = targets(flat, idmap, V).to(device)
         with torch.autocast(device.type, dtype=torch.float16, enabled=device.type == "cuda"):
@@ -126,24 +202,42 @@ def judge(model, vocab, typed_list, device, k=4, chunk=64):
             enc = model.writer.encode(h, idx, lens, window_ids(x, idx))
             lp_typed = model.writer.word_logp(enc, y)
             toks, score, done = model.writer.beam(enc, torch.tensor([len(w) + 3 for w in flat]), k)
+            la, li = model.fixes(h, tidx.to(device), tlens)
         toks, score, done, lp_typed = toks.cpu(), score.cpu(), done.cpu(), lp_typed.float().cpu()
+        pa, pi = la.float().softmax(-1).cpu(), li.float().softmax(-1).cpu()
         w = 0
-        for tw in lines:
+        for i, tw in enumerate(lines):
             row = []
-            for word in tw:
+            for kk, (a, e) in enumerate(word_spans(tw)):
+                word = tw[kk]
                 best, margin = word, -99.0
                 for b in range(k):
                     if not done[w, b]: continue
                     cand = "".join(vocab[int(j)] for j in toks[w, b] if int(j) < V)
                     if cand != word:
                         best, margin = cand, float(score[w, b] - lp_typed[w]); break
-                row.append((word, best, margin)); w += 1
+                # the tagger: window w lists places last first; find the place before the word and its letters
+                pos = {int(p) - i * T: j for j, p in enumerate(tidx[w, :tlens[w]])}
+                rows = [pos[a - 1]] + [pos[p] for p in range(a, e)]
+                g, joint = tagger_read(pa[w], pi[w], word, rows, None)
+                c5, _ = tagger_read(pa[w], pi[w], word, rows, 0.5)
+                c7, _ = tagger_read(pa[w], pi[w], word, rows, 0.7)
+                row.append({"typed": word, "best": best, "margin": margin, "tag": g, "joint": joint, "tag5": c5, "tag7": c7})
+                w += 1
             out.append(row)
     model.train()
     return out
 
-def apply_margin(judged, margin):
-    return [" ".join(b if m >= margin else t for t, b, m in row) for row in judged]
+DECISIONS = {
+    **{f"writer m{m:g}": (lambda m: lambda r: r["best"] if r["margin"] >= m else r["typed"])(m) for m in (0.0, 1.0, 2.0, 3.0)},
+    "tagger letters 0.5": lambda r: r["tag5"], "tagger letters 0.7": lambda r: r["tag7"],
+    **{f"tagger whole {s}": (lambda s: lambda r: r["tag"] if r["joint"] >= s else r["typed"])(s) for s in (0.5, 0.7)},
+    **{f"agree m{m:g}": (lambda m: lambda r: r["best"] if r["best"] == r["tag"] and r["margin"] >= m else r["typed"])(m) for m in (-2.0, 0.0)},
+}
+
+def decide(judged, how):
+    f = DECISIONS[how]
+    return [" ".join(f(r) for r in row) for row in judged]
 
 def lm_bits(model, arr, device):
     class LM(nn.Module):
@@ -153,8 +247,6 @@ def lm_bits(model, arr, device):
     model.train()
     return r
 
-MARGINS = (0.0, 1.0, 2.0, 3.0, 4.0)
-
 def evaluate(model, vocab, lib_devs, fix_devs, device, tag, step, used):
     res = {}
     bits = {k: lm_bits(model, a, device) for k, a in lib_devs.items()}
@@ -163,14 +255,14 @@ def evaluate(model, vocab, lib_devs, fix_devs, device, tag, step, used):
     for name, rows in fix_devs.items():
         typed, right = [t for t, _ in rows], [r for _, r in rows]
         j = judge(model, vocab, typed, device)
-        for mg in MARGINS: res[f"{name}@m{mg:g}"] = BF.score(typed, right, apply_margin(j, mg))
+        for how in DECISIONS: res[f"{name}@{how}"] = BF.score(typed, right, decide(j, how))
     with open(OUT / "eval.csv", "a", newline="") as f:
         cw = csv.writer(f)
         cw.writerow([tag, step, round(used), "bits"] + [f"{k}={v:.4f}" for k, v in bits.items()])
         for k, v in res.items(): cw.writerow([tag, step, round(used), k] + [f"{a}={b:.4f}" for a, b in v.items()])
     print(f"[{tag}] step {step} bits/char " + "  ".join(f"{k} {v:.3f}" for k, v in bits.items()), flush=True)
     for k, v in res.items():
-        print(f"[{tag}] step {step} {k:26} " + "  ".join(f"{a} {b:.1%}" for a, b in v.items()), flush=True)
+        print(f"[{tag}] step {step} {k:36} " + "  ".join(f"{a} {b:.1%}" for a, b in v.items()), flush=True)
     res["bits"] = bits
     return res
 
@@ -193,7 +285,7 @@ def train(args, minutes, resume, tag):
     lib = BR.Library(root, seed=seed)
     vocab = lib.vocab
     hidden, layers, enc, dec, emb = (64, 1, 32, 32, 16) if args.tiny else (args.hidden, args.layers, args.enc, args.dec, args.emb)
-    model = CC2(len(vocab), hidden, layers, enc, dec, emb).to(device)
+    model = CC2(len(vocab), hidden, layers, enc, dec, emb, 32 if args.tiny else args.head).to(device)
     step, used, total = 0, 0.0, args.total_minutes * 60
     st = None
     if resume and (resume / "state.pt").exists():
@@ -207,7 +299,7 @@ def train(args, minutes, resume, tag):
             if p is None: raise SystemExit("--init_trunk auto: no cc1/model.pt in the inputs")
             ck = torch.load(p, map_location="cpu", weights_only=False)
             if ck["vocab"] != vocab: raise SystemExit("CC1's alphabet differs from the Library's")
-            sd = {k: v.float() for k, v in ck["model"].items() if k.split(".")[0] in ("embed", "rnn", "out")}
+            sd = {k: v.float() for k, v in ck["model"].items() if k.split(".")[0] in ("embed", "rnn", "out", "back", "act", "ins")}
             model.load_state_dict(sd, strict=False)
             if rank == 0: print(f"[{tag}] trunk from {p} (step {ck.get('step')})", flush=True)
         if args.writer_init:
@@ -260,7 +352,7 @@ def train(args, minutes, resume, tag):
     if rank == 0:
         OUT.mkdir(parents=True, exist_ok=True)
         n_all = sum(p.numel() for p in model.parameters()); n_head = sum(p.numel() for p in head)
-        print(f"[{tag}] CC2 {hidden}x{layers} + writer: {n_all/1e6:.2f}M weights ({n_head/1e6:.2f}M writer), {world} GPU(s); "
+        print(f"[{tag}] CC2 {hidden}x{layers} + writer + tagger: {n_all/1e6:.2f}M weights ({n_head/1e6:.2f}M writer), {world} GPU(s); "
               f"teacher {'on' if reader is not None else 'off'}; dev {[f'{k} {len(v)}' for k, v in fix_devs.items()]}", flush=True)
     log = open(OUT / "log.csv", "a", newline="") if rank == 0 else None
     t0 = time.time(); last_save = t0; seen = 0; avg = {}
@@ -284,12 +376,13 @@ def train(args, minutes, resume, tag):
         lr = BR.lr_at((elapsed - clock0) / total, step - step0, args.lr, args.warmup)
         for g in opt.param_groups: g["lr"] = lr * g["mult"]
         x, y = lib.batch(args.lm_batch, lm_T, device)
-        fx, idx, lens, fy, fix = next(data)
-        fx, idx, fy, fix = (t.to(device, non_blocking=True) for t in (fx, idx, fy, fix))
+        fx, idx, lens, fy, fix, ta, tb, tidx, tmsk, tlens = next(data)
+        fx, idx, fy, fix, ta, tb, tidx, tmsk = (t.to(device, non_blocking=True) for t in (fx, idx, fy, fix, ta, tb, tidx, tmsk))
         with torch.autocast(**ac):
             h_lm, h_fx = model.trunk(x), model.trunk(fx)
             lm = model.out(h_lm)
             lo = model.writer.logprobs(model.writer.encode(h_fx, idx, lens, window_ids(fx, idx)), fy)
+            la, li = model.fixes(h_fx, tidx, tlens)
             if reader is not None:
                 with torch.no_grad(): t_lm = reader(x)
         ce_lm = F.cross_entropy(lm.float().transpose(1, 2), y)
@@ -297,15 +390,18 @@ def train(args, minutes, resume, tag):
         valid = (fy != -100).float()
         wgt = valid * torch.where(fix, args.fix_weight, 1.0)[:, None]
         ce_fx = (tok * wgt).sum() / wgt.sum()
+        flat = lambda t: torch.cat([t.reshape(-1), t.new_full((1,), -100)])[tidx]
+        ya, yi = torch.where(tmsk, flat(ta), -100), torch.where(tmsk, flat(tb), -100)
+        ce_tag = F.cross_entropy(la.float().transpose(1, 2), ya, ignore_index=-100) + F.cross_entropy(li.float().transpose(1, 2), yi, ignore_index=-100)
         with torch.no_grad():
             ce_fix_words = (tok * valid)[fix].sum() / valid[fix].sum().clamp(min=1)
             ce_ok_words = (tok * valid)[~fix].sum() / valid[~fix].sum().clamp(min=1)
         if reader is not None:
             t = t_lm.float().log_softmax(-1); s = lm.float().log_softmax(-1)
             kd_lm = (t.exp() * (t - s)).sum(-1).mean()
-            loss = (1 - args.kd_lm) * ce_lm + args.kd_lm * kd_lm + args.fix_weight_all * ce_fx
+            loss = (1 - args.kd_lm) * ce_lm + args.kd_lm * kd_lm + args.fix_weight_all * ce_fx + args.tag_weight * ce_tag
         else:
-            kd_lm = torch.zeros((), device=device); loss = ce_lm + args.fix_weight_all * ce_fx
+            kd_lm = torch.zeros((), device=device); loss = ce_lm + args.fix_weight_all * ce_fx + args.tag_weight * ce_tag
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
         if ddp:
@@ -316,7 +412,7 @@ def train(args, minutes, resume, tag):
         scaler.step(opt); scaler.update()
         step += 1; seen += (x.numel() + fx.numel()) * world
         if step % 20 == 0 or step < 20:
-            vals = {"lm": ce_lm.item() / math.log(2), "kd_lm": kd_lm.item(), "write": ce_fx.item(),
+            vals = {"lm": ce_lm.item() / math.log(2), "kd_lm": kd_lm.item(), "write": ce_fx.item(), "tag": ce_tag.item(),
                     "fix_words": ce_fix_words.item(), "ok_words": ce_ok_words.item()}
             if not all(math.isfinite(v) for v in vals.values()): raise SystemExit(f"loss is not finite at step {step}: {vals}")
             avg = {k: v if k not in avg else 0.9 * avg[k] + 0.1 * v for k, v in vals.items()}
@@ -343,6 +439,8 @@ def main():
     ap.add_argument("--enc", type=int, default=256)
     ap.add_argument("--dec", type=int, default=256)
     ap.add_argument("--emb", type=int, default=64)
+    ap.add_argument("--head", type=int, default=256)              # CC1's tagger
+    ap.add_argument("--tag_weight", type=float, default=1.0)
     ap.add_argument("--minutes", type=float, default=470)
     ap.add_argument("--total_minutes", type=float, default=470)
     ap.add_argument("--lm_batch", type=int, default=128)

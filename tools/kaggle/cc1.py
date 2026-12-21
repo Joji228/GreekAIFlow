@@ -239,6 +239,9 @@ def train(args, minutes, resume, tag):
         model.load_state_dict(st["model"]); opt.load_state_dict(st["opt"]); scaler.load_state_dict(st["scaler"])
         step, used = st["step"], st["used"]
         if rank == 0: print(f"[{tag}] resumed at step {step}, {used/60:.1f} min used", flush=True)
+    # --fresh_clock: a continuation gets its own warm-up and learning-rate curve over --total_minutes
+    clock0, step0 = (used, step) if args.fresh_clock and tag == "run" and resume else (0.0, 0)
+    if step0 and rank == 0: print(f"[{tag}] fresh clock from step {step0}", flush=True)
     if ddp:          # every GPU starts from the same weights
         for p in model.parameters(): torch.distributed.broadcast(p.data, 0)
     real = sorted(BR.IN.rglob("typo_train.jsonl")) or sorted((HERE.parent.parent / "data" / "typo").glob("typo_train.jsonl"))
@@ -275,7 +278,7 @@ def train(args, minutes, resume, tag):
         stop = torch.tensor([float(time.time() - t0 > minutes * 60)], device=device)
         if ddp: torch.distributed.all_reduce(stop)
         if stop.item() > 0: break
-        lr = BR.lr_at(elapsed / total, step, args.lr, args.warmup)
+        lr = BR.lr_at((elapsed - clock0) / total, step - step0, args.lr, args.warmup)
         for g in opt.param_groups: g["lr"] = lr
         x, y = lib.batch(args.lm_batch, lm_T, device)
         fx, fa, fb, fpad, idx, msk, lens = next(data)
@@ -353,7 +356,8 @@ def main():
     ap.add_argument("--save_every", type=float, default=30)
     ap.add_argument("--eval_every", type=int, default=5000)
     ap.add_argument("--dev_chars", type=int, default=200_000)
-    ap.add_argument("--resume_from", default="")
+    ap.add_argument("--resume_from", default="")              # a folder with state.pt, or "auto": the CC run in the inputs
+    ap.add_argument("--fresh_clock", action="store_true")
     ap.add_argument("--dry_run", action="store_true")
     ap.add_argument("--tiny", action="store_true")
     ap.add_argument("--no_teachers", action="store_true")
@@ -367,6 +371,10 @@ def main():
         os.execvp(sys.executable, [sys.executable, "-m", "torch.distributed.run", "--standalone",
                                    f"--nproc_per_node={torch.cuda.device_count()}", __file__] + sys.argv[1:])
     rank0 = int(os.environ.get("RANK", "0")) == 0
+    if args.resume_from == "auto":
+        hits = [p.parent for p in sorted(_IN.rglob("cc1/state.pt"))]
+        if not hits: raise SystemExit("--resume_from auto: no cc1/state.pt in the inputs")
+        args.resume_from = str(hits[0])
     resume = Path(args.resume_from) if args.resume_from else None
     if resume and resume != OUT and rank0:
         OUT.mkdir(parents=True, exist_ok=True)

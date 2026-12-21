@@ -4,7 +4,7 @@ CC2 (tools/kaggle/cc2.py) is one model: a GRU trunk that reads every typed chara
 word writer (gaf/writer.py) that, when a word ends, writes it as it should be, and CC1's letter tagger, which labels
 each letter (keep, delete, replace, add one after). The app changes a word when the writer's best other word is the
 word the tagger makes and is at least AGREE (log) as likely as the typed one; a file without the tagger falls back to
-the writer alone, with a margin.
+the writer alone, with a margin. The tagger alone is enough when it is at least ALONE sure of the whole word.
 
   python3 -m gaf.cc2app export CC2/model.pt OUT.gafm [--parity OUT.json]
   python3 -m gaf.cc2app tiny CC2_OR_CC1/model.pt OUT.gafm OUT.json   (a small random CC2 for the C# parity test)
@@ -24,6 +24,7 @@ HEAD = ["writer." + n for n in ("back.weight_ih_l0", "back.weight_hh_l0", "back.
 TAGGER = [f"back.{w}_l0" for w in ("weight_ih", "weight_hh", "bias_ih", "bias_hh")] + ["act.weight", "act.bias", "ins.weight", "ins.bias"]
 BEAM = 4
 AGREE = -2.0
+ALONE = 0.9       # the tagger alone, when the joint probability of its labels for the word is at least this
 
 
 class CC2(nn.Module):
@@ -99,12 +100,13 @@ def tagger(m, vocab, text, start, end):
     return "".join(out), joint
 
 
-def agree(m, vocab, text, start, end, margin=AGREE):
-    """The word as CC2 fixes it with both heads: the writer's best other word, if the tagger makes the same word
-    and the writer finds it at least `margin` (log) as likely as the typed one."""
+def agree(m, vocab, text, start, end, margin=AGREE, alone=ALONE):
+    """The word as CC2 fixes it with both heads: the tagger's word if it is at least `alone` sure of it, or if the
+    writer's best other word is the same and the writer finds it at least `margin` (log) as likely as the typed one."""
     word = text[start:end]
-    tag, _ = tagger(m, vocab, text, start, end)
+    tag, joint = tagger(m, vocab, text, start, end)
     if tag == word: return word
+    if joint >= alone: return tag
     lp, cands = scores(m, vocab, text, start, end)
     other = next(((w, s) for w, s in cands if w != word), None)
     return tag if other is not None and other[0] == tag and other[1] - lp >= margin else word
@@ -127,7 +129,7 @@ def export(src, dst):
     sd = m.state_dict()
     names = [n for n in TRUNK + HEAD + TAGGER if n in sd]
     cfg = {k: config[k] for k in ("vocab_size", "hidden", "layers", "enc", "dec", "emb", "head") if config.get(k)}
-    header = {"config": dict(cfg, kind="cc2", dtype="f16", beam=BEAM, agree=AGREE), "vocab": vocab,
+    header = {"config": dict(cfg, kind="cc2", dtype="f16", beam=BEAM, agree=AGREE, alone=ALONE), "vocab": vocab,
               "tensors": [{"name": n, "shape": list(sd[n].shape)} for n in names]}
     blob = json.dumps(header, ensure_ascii=False).encode("utf-8")
     with open(dst, "wb") as f:

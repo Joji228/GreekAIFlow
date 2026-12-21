@@ -47,6 +47,9 @@ public sealed class WriterHead : TrunkReader, ISpeller
     public double Agree { get; set; } = -2.0;
     /// <summary>The same for a capitalised word in mid-sentence (probably a name).</summary>
     public double AgreeName { get; set; } = 0.0;
+    /// <summary>The tagger alone is enough when the probability of its labels for the whole word is at least this
+    /// (above 1: never). Not for a word that looks like a name.</summary>
+    public double Alone { get; set; } = 0.9;
 
     private WriterHead(CharModel trunk, Gafm.Contents file, bool int8) : base(trunk)
     {
@@ -59,6 +62,7 @@ public sealed class WriterHead : TrunkReader, ISpeller
         _emb = c.GetProperty("emb").GetInt32();
         if (c.TryGetProperty("beam", out JsonElement b)) Beam = b.GetInt32();
         if (c.TryGetProperty("agree", out JsonElement ag)) Agree = ag.GetDouble();
+        if (c.TryGetProperty("alone", out JsonElement al)) Alone = al.GetDouble();
         var t = file.Tensors;
         int H = _hidden, E = _enc, D = _dec;
         float[] T(string n) => t["writer." + n];
@@ -152,6 +156,7 @@ public sealed class WriterHead : TrunkReader, ISpeller
         var (pa, pi) = _tagger!.WordLabels(h, a, e, start, end);
         string tag = _tagger.Read(word, pa, pi, 2.0).Guess;
         if (tag == word) return (word, word);
+        if (!name && LetterTagger.Joint(pa, pi) >= Alone) return (tag, tag);
         if (WriterScores(h, x, start, end, deadline, false) is not var (typed, cands)) { Dropped++; return (word, word); }
         foreach (var (w, lp) in cands)
         {
@@ -183,6 +188,7 @@ public sealed class WriterHead : TrunkReader, ISpeller
         var (pa, pi) = _tagger.WordLabels(h, a, e, start, end);
         string tag = _tagger.Read(word, pa, pi, 2.0).Guess;
         if (tag == word) return word;
+        if (LetterTagger.Joint(pa, pi) >= Alone) return tag;
         var (typed, cands) = WriterScores(h, x, start, end, long.MaxValue, false)!.Value;
         foreach (var (w, lp) in cands)
             if (w != word) return w == tag && lp - typed >= Agree ? tag : word;

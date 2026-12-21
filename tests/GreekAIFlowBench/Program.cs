@@ -62,6 +62,7 @@ for (int i = 1; i < args.Length; i++)
         case "--cc2_agree": cc2!.Agree = double.Parse(args[++i]); break;
         case "--cc2_agree_name": cc2!.AgreeName = double.Parse(args[++i]); break;
         case "--cc2_writer_only": cc2!.UseAgree = false; break;
+        case "--cc2_alone": cc2!.Alone = double.Parse(args[++i]); break;
         case "--cc1_whole": cc1!.WholeWords = true; break;
         case "--cc1_budget": head!.BudgetMs = double.Parse(args[++i]); break;
         case "--cc1_key_budget": head!.KeyBudgetMs = double.Parse(args[++i]); break;

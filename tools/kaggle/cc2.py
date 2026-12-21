@@ -233,6 +233,9 @@ DECISIONS = {
     "tagger letters 0.5": lambda r: r["tag5"], "tagger letters 0.7": lambda r: r["tag7"],
     **{f"tagger whole {s}": (lambda s: lambda r: r["tag"] if r["joint"] >= s else r["typed"])(s) for s in (0.5, 0.7)},
     **{f"agree m{m:g}": (lambda m: lambda r: r["best"] if r["best"] == r["tag"] and r["margin"] >= m else r["typed"])(m) for m in (-2.0, 0.0)},
+    # agree, or the tagger alone when it is very sure of the whole word (the CPU trial's best: 21 Dec)
+    **{f"agree m-2 or tag {j}": (lambda j: lambda r: r["best"] if r["best"] == r["tag"] and r["margin"] >= -2.0
+                                 else r["tag"] if r["joint"] >= j else r["typed"])(j) for j in (0.8, 0.9, 0.95)},
 }
 
 def decide(judged, how):

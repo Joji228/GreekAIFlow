@@ -50,6 +50,8 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_name_sure": settings = settings with { SpellNameSure = double.Parse(args[++i]) }; break;
         case "--spell_context_chars": settings = settings with { SpellContextChars = int.Parse(args[++i]) }; break;
         case "--cc1_fresh": cc1!.ReuseStates = false; break;
+        case "--cc1_budget": cc1!.BudgetMs = double.Parse(args[++i]); break;
+        case "--cc1_key_budget": cc1!.KeyBudgetMs = double.Parse(args[++i]); break;
         case "--cc1_accent_sure": cc1!.AccentSure = double.Parse(args[++i]); break;
         case "--spell_wait": settings = settings with { SpellAccentsNow = false }; break;
         case "--time_speller":
@@ -124,7 +126,7 @@ double Pct(double q) => Box.Times.Count == 0 ? 0 : Box.Times[Math.Min(Box.Times.
 Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordEnds):F2} ms per word end on average, " +
                         $"99% under {Pct(0.99):F1} ms, 99.9% under {Pct(0.999):F1} ms, worst {worst:F1} ms" +
                         (dropped > 0 ? $"; {dropped} spelling checks dropped for time" : "") +
-                        (cc1 != null ? $"; CC1 trunk read {cc1.CharsRead / (double)Math.Max(1, wordEnds):F1} characters per word end for fixes" : "") +
+                        (cc1 != null ? $"; CC1 trunk read {cc1.CharsRead / (double)Math.Max(1, wordEnds):F1} characters per word end for fixes, {cc1.Dropped} checks out of time" : "") +
                         (speller != null ? $"; spellcheck model ran {speller.Runs / (double)Math.Max(1, wordEnds):F2} times per word end" : ""));
 
 /// <summary>One output line, {"id", "got"} (written by hand so the bench also builds ahead of time).</summary>

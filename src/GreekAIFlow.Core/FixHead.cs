@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics.Tensors;
 using System.Text;
 using System.Text.Json;
@@ -8,6 +9,8 @@ namespace GreekAIFlow;
 public interface ISpeller
 {
     (string Fix, string Guess) Judge(string text, int start, int end, double sure, double nameSure);
+    /// <summary>A key is being handled: questions from here on share its time (see <see cref="FixHead.KeyBudgetMs"/>).</summary>
+    void NewKey() { }
 }
 
 /// <summary>
@@ -87,12 +90,28 @@ public sealed class FixHead : ISpeller
     /// <summary>Characters the trunk has read (for the speed tests).</summary>
     public long CharsRead { get; private set; }
 
-    /// <summary>Top-layer trunk states for every character of x (x[0] is the newline); entries before
-    /// <paramref name="need"/> may be left null.</summary>
     /// <summary>Reuse the trunk states of the last text read (off: every question is read from its start).</summary>
     public bool ReuseStates { get; set; } = true;
 
-    private float[][] States(string x, int need)
+    /// <summary>
+    /// Most time one question may take (0: no limit). The app asks inside the keyboard hook, where Windows stops
+    /// waiting after a while; past this the word stays as typed. What was read is kept, so the next question goes on
+    /// from there.
+    /// </summary>
+    public double BudgetMs { get; set; }
+    /// <summary>Most time all the questions of one key may take together (0: no limit): a word end can ask three.</summary>
+    public double KeyBudgetMs { get; set; }
+    private long _keyDeadline = long.MaxValue;
+
+    public void NewKey() =>
+        _keyDeadline = KeyBudgetMs > 0 ? Stopwatch.GetTimestamp() + (long)(KeyBudgetMs * Stopwatch.Frequency / 1000) : long.MaxValue;
+
+    /// <summary>Questions left unanswered for want of time.</summary>
+    public long Dropped { get; private set; }
+
+    /// <summary>Top-layer trunk states for every character of x (x[0] is the newline); entries before
+    /// <paramref name="need"/> may be left null. Null when the deadline passed first.</summary>
+    private float[][]? States(string x, int need, long deadline)
     {
         var h = new float[x.Length][];
         int from = 0;
@@ -120,17 +139,19 @@ public sealed class FixHead : ISpeller
             h[0] = (float[])s.H[^1].Clone();
             from = 1;
         }
+        int stop = x.Length;
         for (int i = from; i < x.Length; i++)
         {
+            if (Stopwatch.GetTimestamp() > deadline) { stop = i; break; }
             _trunk.Advance(s, _trunk.Id(x[i]));
             h[i] = (float[])s.H[^1].Clone();
             CharsRead++;
         }
         int first = Array.FindIndex(h, v => v != null);
-        _cacheText = x[first..];
-        _cacheH = h[first..];
+        _cacheText = x[first..stop];   // out of time: what was read is kept for the next question
+        _cacheH = h[first..stop];
         _cacheEnd = s;
-        return h;
+        return stop == x.Length ? h : null;
     }
 
     /// <summary>Forget the text read so far (a new text field, or the tests).</summary>
@@ -144,7 +165,9 @@ public sealed class FixHead : ISpeller
     public (string Fix, string Guess) Judge(string text, int start, int end, double sure, double nameSure)
     {
         string word = text[start..end];
-        var (pa, pi) = LabelProbabilities(text, start, end);
+        long deadline = Math.Min(_keyDeadline,
+            BudgetMs > 0 ? Stopwatch.GetTimestamp() + (long)(BudgetMs * Stopwatch.Frequency / 1000) : long.MaxValue);
+        if (LabelProbabilities(text, start, end, deadline) is not var (pa, pi)) { Dropped++; return (word, word); }
         double need = SpellRules.NameLike(text, start) ? Math.Max(Sure, NameSure) : Sure;
         var (f, g) = Read(word, pa, pi, need);
         if (f == word && AccentSure < need)
@@ -188,7 +211,10 @@ public sealed class FixHead : ISpeller
     /// (end - start + 1 rows each). The trunk reads a newline, the text, and a space if none follows the word; the
     /// fix head reads the window of tools/kaggle/cc1.py: the word before, the space, the word, the space after it.
     /// </summary>
-    public (float[][] Act, float[][] Ins) LabelProbabilities(string text, int start, int end)
+    public (float[][] Act, float[][] Ins) LabelProbabilities(string text, int start, int end) =>
+        LabelProbabilities(text, start, end, long.MaxValue) ?? throw new InvalidOperationException();
+
+    private (float[][] Act, float[][] Ins)? LabelProbabilities(string text, int start, int end, long deadline)
     {
         string x = "\n" + text;
         if (x.IndexOf(' ', end + 1) < 0) x += " ";
@@ -197,7 +223,8 @@ public sealed class FixHead : ISpeller
         if (ws <= 0) ws = 1;
         int e = x.IndexOf(' ', end + 1);
         int a = ws == 1 ? 0 : Math.Max(1, x.LastIndexOf(' ', ws - 2) + 1);
-        float[][] h = States(x, a);
+        float[][]? h = States(x, a, deadline);
+        if (h == null || Stopwatch.GetTimestamp() > deadline) return null;
         var (act, ins) = Labels(h, a, e);
         return (act[(start - a)..(end + 1 - a)], ins[(start - a)..(end + 1 - a)]);
     }

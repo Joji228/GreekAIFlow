@@ -531,6 +531,8 @@ internal static unsafe class App
         };
         if (Fixer != null)
         {
+            Fixer.BudgetMs = 50;      // inside the keyboard hook: see TooSlowMs
+            Fixer.KeyBudgetMs = 80;
             Fixer.Sure = _settings.Sureness switch { 0 => 0.9, 2 => 0.5, _ => 0.7 };
             Fixer.AccentSure = _settings.Sureness switch { 0 => 0.5, 2 => 0.3, _ => 0.35 };
         }
@@ -627,6 +629,9 @@ internal static unsafe class App
 
     // ------------------------------------------------------------------ keyboard and mouse
 
+    /// <summary>A key that took longer than this is let through untouched (Windows' hook time-out is 300 ms or more).</summary>
+    private const long TooSlowMs = 150;
+
     [UnmanagedCallersOnly]
     private static nint KeyProc(int code, nint wParam, nint lParam)
     {
@@ -675,12 +680,20 @@ internal static unsafe class App
         var raw = new RawKey(vk, down, _keyboards.Current(window), Win32.Down(InputPipeline.VkShift), _capsLock, shortcut);
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         bool swallow = _pipeline.OnKey(raw, Send);
+        long took = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
         if (down && _pipeline.Enabled)
         {
-            long took = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
             _keyTicks += took;
             _keyCount++;
             if (took > System.Diagnostics.Stopwatch.Frequency / 5) _renewHook = true;   // over 200 ms: see RenewHookWhenIdle
+        }
+        // Too slow: Windows may already have let the key through without waiting for this hook, and then a retyped
+        // word would erase the wrong letters (as seen with CC1: "πππάει"). The key goes through, the word stays as typed.
+        if (took > System.Diagnostics.Stopwatch.Frequency * TooSlowMs / 1000)
+        {
+            Send.Clear();
+            _pipeline.Reset();
+            return false;
         }
         Emit(window);
         if (_pipeline.PendingSwap)

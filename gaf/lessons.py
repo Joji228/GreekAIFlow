@@ -12,6 +12,8 @@ Lessons come from clean text (the Library's tidy lines) spoiled in the ways peop
   - whole sentences without accents, or some words without accents
   - real fixes from Typo Hunt (data/typo/typo_train.jsonl), as they were typed
   - clean sentences, where every label is KEEP (so the model learns to leave correct text alone)
+  - optional: spelling slips the way Epsilon 1.1 Spellcheck learned them (gaf/spellnet.py): sound-alike vowels
+    (ο/ω, ι/η/υ/ει/οι, ε/αι), accents moved or left out
 English words are never spoiled: their labels are always KEEP.
 """
 import json, random, re, unicodedata
@@ -77,9 +79,10 @@ class Lessons:
     """Makes lessons from clean lines. vocab: the Library's alphabet (list of characters, ids by position)."""
 
     def __init__(self, vocab, real_rows=(), seed=0, typo_rate=(0.03, 0.15), shares=(0.20, 0.45, 0.20, 0.15), real_share=0.10):
-        """shares: clean, typos, no accents, some accents missing (they add up to 1). real_share: lessons that are a
-        real Typo Hunt fix instead."""
-        self.shares, self.real_share = shares, real_share
+        """shares: clean, typos, no accents, some accents missing, and optionally spelling slips (they add up to 1).
+        real_share: lessons that are a real Typo Hunt fix instead."""
+        if abs(sum(shares) - 1) > 1e-6: raise ValueError(f"lesson shares must add up to 1: {shares}")
+        self.shares, self.real_share = tuple(shares) + (0.0,) * (5 - len(shares)), real_share
         self.vocab = vocab
         self.id = {c: i for i, c in enumerate(vocab)}
         self.rng = random.Random(seed)
@@ -129,7 +132,24 @@ class Lessons:
             return t, "typos"
         if r < c2:
             return [strip_accents(w) if GREEK.search(w) else w for w in words], "no accents"
+        if r >= c2 + self.shares[3]:
+            t = self.spelling(line).split(" ")
+            return (t, "spelling") if len(t) == len(words) else (words, "clean")
         return [strip_accents(w) if GREEK.search(w) and self.rng.random() < 0.5 else w for w in words], "some accents missing"
+
+    def spelling(self, line):
+        """The line with spelling slips, made by Epsilon 1.1 Spellcheck's lesson maker."""
+        from . import spellnet as SN
+        strip_p = self.rng.choice((0.0, 0.0, self.rng.uniform(0.2, 0.8), 1.0))
+        swap_p = self.rng.uniform(0.06, 0.25)
+        out, at = [], 0
+        for m in SN.WORD.finditer(line):
+            w = m.group(); out.append(line[at:m.start()])
+            if all(SN.is_greek(c) for c in w) and not w.isupper():
+                w = SN.spoil_word(w, self.rng, strip_p, swap_p, 0.04)[0]
+            out.append(w); at = m.end()
+        out.append(line[at:])
+        return "".join(out)
 
     def make(self, line):
         """One lesson from a clean line, or from a real Typo Hunt fix now and then."""

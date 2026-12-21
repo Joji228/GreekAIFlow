@@ -183,6 +183,8 @@ def evaluate(model, vocab, dev, device, tag, step, used, sure=(0.5, 0.7, 0.9)):
         got = fix_sentences(model, vocab, typed, device, sure)
         for s in sure:
             res[f"{name}@{s}"] = score(typed, right, got[s])
+        again = fix_sentences(model, vocab, got[sure[0]], device, sure[:1])[sure[0]]   # a second pass over its own output
+        res[f"{name}@{sure[0]}x2"] = score(typed, right, again)
     with open(OUT / "eval.csv", "a", newline="") as f:
         for k, v in res.items():
             csv.writer(f).writerow([tag, step, round(used), k] + [f"{a}={b:.4f}" for a, b in v.items()])
@@ -222,7 +224,7 @@ def train(args, minutes, resume, tag):
     seed = int(time.time() * 1000) % 2**31 // 128 + 7919 * rank
     lesson_args = dict(shares=tuple(float(v) for v in args.shares.split(",")), real_share=args.real_share,
                        typo_rate=tuple(float(v) for v in args.typo_rate.split(",")))
-    if rank == 0: print(f"[{tag}] lessons: {lesson_args}", flush=True)
+    if rank == 0: print(f"[{tag}] lessons: {lesson_args}, fix weight {args.fix_weight}", flush=True)
     data = iter(torch.utils.data.DataLoader(LessonStream(root, real[0] if real else None, args.batch, seed, lesson_args), batch_size=None,
                                             num_workers=args.workers, pin_memory=device.type == "cuda", prefetch_factor=4 if args.workers else None))
     dev = load_dev(vocab) if rank == 0 else {}
@@ -249,7 +251,15 @@ def train(args, minutes, resume, tag):
         x, a, b, pad = (t.to(device, non_blocking=True) for t in next(data))
         with torch.autocast(device.type, dtype=torch.float16, enabled=device.type == "cuda"):
             la, li = net(x, pad)
-        loss = F.cross_entropy(la.float().transpose(1, 2), a, ignore_index=-100) + F.cross_entropy(li.float().transpose(1, 2), b, ignore_index=-100)
+        if args.fix_weight == 1:
+            loss = F.cross_entropy(la.float().transpose(1, 2), a, ignore_index=-100) + F.cross_entropy(li.float().transpose(1, 2), b, ignore_index=-100)
+        else:   # characters that need a fix count fix_weight times as much as those to keep
+            real = (a != -100).float()
+            wa = real * (1 + (args.fix_weight - 1) * ((a != KEEP) & (a != -100)).float())
+            wb = real * (1 + (args.fix_weight - 1) * ((b != NONE) & (b != -100)).float())
+            la_ = F.cross_entropy(la.float().transpose(1, 2), a, ignore_index=-100, reduction="none")
+            li_ = F.cross_entropy(li.float().transpose(1, 2), b, ignore_index=-100, reduction="none")
+            loss = (la_ * wa).sum() / wa.sum().clamp(min=1) + (li_ * wb).sum() / wb.sum().clamp(min=1)
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward(); scaler.unscale_(opt)
         gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -286,7 +296,8 @@ def main():
     ap.add_argument("--eval_every", type=int, default=5000)
     ap.add_argument("--resume_from", default="")              # a folder with state.pt, or "auto": the Big Fixer run in the inputs
     ap.add_argument("--fresh_clock", action="store_true")
-    ap.add_argument("--shares", default="0.20,0.45,0.20,0.15")  # clean, typos, no accents, some accents missing
+    ap.add_argument("--shares", default="0.20,0.45,0.20,0.15")  # clean, typos, no accents, some accents missing[, spelling slips]
+    ap.add_argument("--fix_weight", type=float, default=1.0)      # loss weight of characters that need a fix (KEEP = 1)
     ap.add_argument("--real_share", type=float, default=0.10)    # real Typo Hunt fixes
     ap.add_argument("--typo_rate", default="0.03,0.15")          # share of words spoiled in a typo lesson
     ap.add_argument("--dry_run", action="store_true")

@@ -246,7 +246,8 @@ def train(args, minutes, resume, tag):
         for p in model.parameters(): torch.distributed.broadcast(p.data, 0)
     real = sorted(BR.IN.rglob("typo_train.jsonl")) or sorted((HERE.parent.parent / "data" / "typo").glob("typo_train.jsonl"))
     lesson_args = dict(shares=tuple(float(v) for v in args.shares.split(",")), real_share=args.real_share,
-                       typo_rate=tuple(float(v) for v in args.typo_rate.split(",")))
+                       typo_rate=tuple(float(v) for v in args.typo_rate.split(",")),
+                       more_slips=args.more_slips)
     if rank == 0: print(f"[{tag}] lessons: {lesson_args}", flush=True)
     data = iter(torch.utils.data.DataLoader(CC1Lessons(root, real[0] if real else None, args.fix_batch, seed, lesson_args), batch_size=None,
                                             num_workers=args.workers, pin_memory=device.type == "cuda",
@@ -348,6 +349,7 @@ def main():
     ap.add_argument("--shares", default="0.20,0.45,0.20,0.15")  # fix lessons: clean, typos, no accents, some accents missing[, spelling slips]
     ap.add_argument("--real_share", type=float, default=0.10)    # real Typo Hunt fixes
     ap.add_argument("--typo_rate", default="0.03,0.15")          # share of words spoiled in a typo lesson
+    ap.add_argument("--more_slips", action="store_true")          # spelling slips also on same-sounding word endings
     ap.add_argument("--lr", type=float, default=1e-3)      # Epsilon 1.1 512x2 used 1.2e-3; a bigger GRU wants a little less
     ap.add_argument("--warmup", type=int, default=2000)
     ap.add_argument("--kd_lm", type=float, default=0.7)    # share of the Big Reader in the next-letter lesson (Epsilon 1.1: 0.7)

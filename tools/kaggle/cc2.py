@@ -422,9 +422,10 @@ def train(args, minutes, resume, tag):
             if rank == 0 and step % 100 == 0:
                 rate = seen / (time.time() - t0)
                 csv.writer(log).writerow([tag, step, round(elapsed), f"{lr:.2e}"] + [f"{v:.4f}" for v in avg.values()] + [f"{gn:.3f}", round(rate)]); log.flush()
-                if step % 1000 == 0:
+                if step % 1000 == 0 or step == 200:
+                    mem = f"  peak {torch.cuda.max_memory_allocated(device) / 2**30:.1f} GiB" if device.type == "cuda" else ""
                     print(f"[{tag}] step {step} {elapsed/60:.0f} min  " + "  ".join(f"{k} {v:.3f}" for k, v in avg.items()) +
-                          f"  lr {lr:.1e}  {rate/1e3:.0f}k chars/s", flush=True)
+                          f"  lr {lr:.1e}  {rate/1e3:.0f}k chars/s{mem}", flush=True)
         if rank == 0 and time.time() - last_save > args.save_every * 60:
             save(); last_save = time.time()
         if rank == 0 and args.eval_every and step % args.eval_every == 0:

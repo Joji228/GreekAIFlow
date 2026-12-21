@@ -236,7 +236,6 @@ internal static class Texts
     public static string DownloadSize(long bytes) => T($"Download · {MB(bytes)} MB", $"Λήψη · {MB(bytes)} MB");
     public static string TryAgain => T("Download failed · try again", "Η λήψη απέτυχε · ξανά");
     public static string Delete => T("Delete", "Διαγραφή");
-    public static string MoreModels(int n) => T($"and {n} more: open the menu above", $"και {n} ακόμη: ανοίξτε τη λίστα επάνω");
     public static string KeepOneTitle => T("Keep only the model in use?", "Να μείνει μόνο το μοντέλο σε χρήση;");
     public static string KeepOneBody(IEnumerable<string> names, string current) =>
         T($"This deletes {string.Join(", ", names)} from this PC. {current} stays. Models from the list can be downloaded again any time.",

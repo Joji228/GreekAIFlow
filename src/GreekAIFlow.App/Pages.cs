@@ -552,14 +552,12 @@ internal static partial class Ui
             c.Line(Texts.ModelLoaded(App.ModelLoadMs, App.KeyMs), new RectF(fx, y + 52, fw, 20), Font.Small, Pal.Stone);
         y = card.Bottom + 16;
 
-        // All models: download, use, delete.
+        // All models: download, use, delete. Every one is listed (the page scrolls when they do not fit): the menu
+        // above only has the ones on this PC, so a model not downloaded yet must stay reachable here.
         var all = Models.All();
         const float rowH = 52, headH = 52;
-        float room = H - 22 - y - headH - 8;
-        int fits = Math.Max(1, (int)(room / rowH));
-        bool more = all.Count > fits;
-        int rows = more ? fits - 1 : all.Count;
-        float listH = headH + rows * rowH + (more ? 30 : 0) + 8;
+        int rows = all.Count;
+        float listH = headH + rows * rowH + 8;
         card = new RectF(X0, y, CW, listH);
         Card(c, card);
         c.Text(Caps(Texts.AllModels), left, y + 20, 200, Font.Label, Pal.Stone);
@@ -574,7 +572,6 @@ internal static partial class Ui
             DrawModelRow(c, info, left, ry, inner);
             ry += rowH;
         }
-        if (more) c.Line(Texts.MoreModels(all.Count - rows), new RectF(left, ry + 2, inner, 24), Font.Small, Pal.Stone);
 
         if (_modelPicker) DrawModelPicker(c, field);
     }

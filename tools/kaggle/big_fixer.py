@@ -94,13 +94,14 @@ class LineSource:
         return t
 
 class LessonStream(torch.utils.data.IterableDataset):
-    def __init__(self, root, real_path, batch, seed):
+    def __init__(self, root, real_path, batch, seed, lesson_args=None):
         self.root, self.real_path, self.batch, self.seed = root, real_path, batch, seed
+        self.lesson_args = lesson_args or {}
     def __iter__(self):
         info = torch.utils.data.get_worker_info()
         seed = self.seed * 100 + (info.id if info else 0)
         src = LineSource(self.root, seed)
-        les = Lessons(src.vocab, load_real(self.real_path) if self.real_path else (), seed=seed)
+        les = Lessons(src.vocab, load_real(self.real_path) if self.real_path else (), seed=seed, **self.lesson_args)
         while True:
             rows = []
             while len(rows) < self.batch:
@@ -214,9 +215,15 @@ def train(args, minutes, resume, tag):
         model.load_state_dict(st["model"]); opt.load_state_dict(st["opt"]); scaler.load_state_dict(st["scaler"])
         step, used = st["step"], st["used"]
         if rank == 0: print(f"[{tag}] resumed at step {step}, {used/60:.1f} min used", flush=True)
+    # --fresh_clock: a continuation gets its own warm-up and learning-rate curve over --total_minutes
+    clock0, step0 = (used, step) if args.fresh_clock and tag == "run" and resume else (0.0, 0)
+    if step0 and rank == 0: print(f"[{tag}] fresh clock from step {step0}", flush=True)
     net = torch.nn.parallel.DistributedDataParallel(model, device_ids=[device.index]) if ddp else model
     seed = int(time.time() * 1000) % 2**31 // 128 + 7919 * rank
-    data = iter(torch.utils.data.DataLoader(LessonStream(root, real[0] if real else None, args.batch, seed), batch_size=None,
+    lesson_args = dict(shares=tuple(float(v) for v in args.shares.split(",")), real_share=args.real_share,
+                       typo_rate=tuple(float(v) for v in args.typo_rate.split(",")))
+    if rank == 0: print(f"[{tag}] lessons: {lesson_args}", flush=True)
+    data = iter(torch.utils.data.DataLoader(LessonStream(root, real[0] if real else None, args.batch, seed, lesson_args), batch_size=None,
                                             num_workers=args.workers, pin_memory=device.type == "cuda", prefetch_factor=4 if args.workers else None))
     dev = load_dev(vocab) if rank == 0 else {}
     if rank == 0:
@@ -237,7 +244,7 @@ def train(args, minutes, resume, tag):
         stop = torch.tensor([float(time.time() - t0 > minutes * 60)], device=device)
         if ddp: torch.distributed.all_reduce(stop)
         if stop.item() > 0: break
-        lr = BR.lr_at(elapsed / total, step, args.lr, args.warmup)
+        lr = BR.lr_at((elapsed - clock0) / total, step - step0, args.lr, args.warmup)
         for g in opt.param_groups: g["lr"] = lr
         x, a, b, pad = (t.to(device, non_blocking=True) for t in next(data))
         with torch.autocast(device.type, dtype=torch.float16, enabled=device.type == "cuda"):
@@ -277,7 +284,11 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--save_every", type=float, default=30)
     ap.add_argument("--eval_every", type=int, default=5000)
-    ap.add_argument("--resume_from", default="")
+    ap.add_argument("--resume_from", default="")              # a folder with state.pt, or "auto": the Big Fixer run in the inputs
+    ap.add_argument("--fresh_clock", action="store_true")
+    ap.add_argument("--shares", default="0.20,0.45,0.20,0.15")  # clean, typos, no accents, some accents missing
+    ap.add_argument("--real_share", type=float, default=0.10)    # real Typo Hunt fixes
+    ap.add_argument("--typo_rate", default="0.03,0.15")          # share of words spoiled in a typo lesson
     ap.add_argument("--dry_run", action="store_true")
     ap.add_argument("--tiny", action="store_true")
     if len(sys.argv) == 1 and KAGGLE_ARGS:
@@ -289,6 +300,10 @@ def main():
         os.execvp(sys.executable, [sys.executable, "-m", "torch.distributed.run", "--standalone",
                                    f"--nproc_per_node={torch.cuda.device_count()}", __file__] + sys.argv[1:])
     rank0 = int(os.environ.get("RANK", "0")) == 0
+    if args.resume_from == "auto":
+        hits = [p.parent for p in sorted(BR.IN.rglob("fixer/state.pt"))]
+        if not hits: raise SystemExit("--resume_from auto: no fixer/state.pt in the inputs")
+        args.resume_from = str(hits[0])
     resume = Path(args.resume_from) if args.resume_from else None
     if resume and resume != OUT and rank0:
         OUT.mkdir(parents=True, exist_ok=True)

@@ -76,7 +76,10 @@ def apply(typed, acts, ins):
 class Lessons:
     """Makes lessons from clean lines. vocab: the Library's alphabet (list of characters, ids by position)."""
 
-    def __init__(self, vocab, real_rows=(), seed=0, typo_rate=(0.03, 0.15)):
+    def __init__(self, vocab, real_rows=(), seed=0, typo_rate=(0.03, 0.15), shares=(0.20, 0.45, 0.20, 0.15), real_share=0.10):
+        """shares: clean, typos, no accents, some accents missing (they add up to 1). real_share: lessons that are a
+        real Typo Hunt fix instead."""
+        self.shares, self.real_share = shares, real_share
         self.vocab = vocab
         self.id = {c: i for i, c in enumerate(vocab)}
         self.rng = random.Random(seed)
@@ -113,10 +116,10 @@ class Lessons:
     def spoil(self, line):
         """A spoiled version of a clean line: a list of typed words (same count as the line's words) and the kind."""
         words = line.split(" ")
-        r = self.rng.random()
-        if r < 0.20:
+        r = self.rng.random(); c0, c1, c2 = self.shares[0], self.shares[0] + self.shares[1], self.shares[0] + self.shares[1] + self.shares[2]
+        if r < c0:
             return words, "clean"
-        if r < 0.65:
+        if r < c1:
             typed, _ = self.machine.sentence(line, rate=self.rng.uniform(*self.typo_rate))
             t = typed.split(" ")
             if len(t) != len(words): return words, "clean"
@@ -124,13 +127,13 @@ class Lessons:
                 t = [strip_accents(w) if GREEK.search(w) else w for w in t]
                 return t, "typos, no accents"
             return t, "typos"
-        if r < 0.85:
+        if r < c2:
             return [strip_accents(w) if GREEK.search(w) else w for w in words], "no accents"
         return [strip_accents(w) if GREEK.search(w) and self.rng.random() < 0.5 else w for w in words], "some accents missing"
 
     def make(self, line):
         """One lesson from a clean line, or from a real Typo Hunt fix now and then."""
-        if self.real and self.rng.random() < 0.10:
+        if self.real and self.rng.random() < self.real_share:
             r = self.rng.choice(self.real)
             tw, rw = r["typed"].split(" "), r["sentence"].split(" ")
             if len(tw) == len(rw):

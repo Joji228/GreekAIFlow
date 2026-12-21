@@ -146,6 +146,9 @@ internal static class Texts
     public static string SpellerNotHere => T("not downloaded", "δεν έχει ληφθεί");
     public static string SpellerOn => T("in use", "σε χρήση");
     public static string SpellerOff => T("off", "ανενεργό");
+    public static string SpellerCc1 => T("not used: CC1 does it", "δεν χρησιμοποιείται: το κάνει το CC1");
+    public static string Cc1SpellDesc => T("Not used while CC1 is in use: CC1 does the spelling, accents and typos by itself, with spelling always on.",
+        "Δεν χρησιμοποιείται όσο είναι σε χρήση το CC1: το CC1 κάνει μόνο του ορθογραφία, τόνους και τυπογραφικά, με την ορθογραφία πάντα ενεργή.");
     public static string TagUpdate => T("Update", "Ενημέρωση");
     public static string TileModelSubSpeller => T("with the spellcheck model, offline", "με το μοντέλο ορθογραφίας, χωρίς internet");
     public static string TagNew => T("New", "Νέο");
@@ -218,7 +221,11 @@ internal static class Texts
     public static string TagOld => T("Previous", "Προηγούμενο");
     public static string TagOwn => T("Your file", "Δικό σας");
     private static string MB(long bytes) => (bytes / 1e6).ToString("0", Culture);
-    public static string ModelLine(ModelInfo m) => m.Tested
+    public static string TagDev => T("Developer test", "Δοκιμαστικό");
+    public static string ModelLine(ModelInfo m) => m == Models.Cc1
+        ? T($"One model for everything: keyboard, accents, spelling, typos · {MB(m.Bytes)} MB",
+            $"Ένα μοντέλο για όλα: πληκτρολόγιο, τόνοι, ορθογραφία, τυπογραφικά · {MB(m.Bytes)} MB")
+        : m.Tested
         ? T($"Mixed text {m.Mixed:0}% · spelling {m.Spelling:0}% · {m.Ms:0} ms a word · {MB(m.Bytes)} MB",
             $"Μικτό {m.Mixed:0}% · ορθογραφία {m.Spelling:0}% · {m.Ms:0} ms/λέξη · {MB(m.Bytes)} MB")
         : T($"Added by you · {MB(m.Bytes)} MB · not tested", $"Το προσθέσατε εσείς · {MB(m.Bytes)} MB · χωρίς δοκιμές");
@@ -241,6 +248,7 @@ internal static class Texts
     // ------------------------------------------------------------------ στʹ about
 
     public static string VersionLine(string v) => T($"Version {v} · Windows 10 and 11", $"Έκδοση {v} · Windows 10 και 11");
+    public static string DeveloperOn => T("Developer mode is on: CC1 is on the Models page", "Η λειτουργία προγραμματιστή είναι ενεργή: το CC1 είναι στη σελίδα Μοντέλα");
     public static string Tagline => T("Type in Greek or English. The keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά. Το πληκτρολόγιο ακολουθεί.");
     public static string TaglineShort => T("Type in Greek or English.\nThe keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά.\nΤο πληκτρολόγιο ακολουθεί.");
     public static string GitHubPage => T("GitHub page", "Στο GitHub");

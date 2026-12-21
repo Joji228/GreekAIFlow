@@ -1,6 +1,7 @@
 // Runs Greek AI Flow's C# engine on the test sets, typing each case into a simulated text box the same way the
 // GreekReFlow benchmark runner and gaf/evaluate.py do. Writes {"id", "got"} per case.
 // Usage: dotnet run -c Release -- MODEL.gafm [--spelling] [--speller SPELL.gafm] [--margin 3] [--skip DONE.jsonl] SET.jsonl... > results.jsonl
+// A CC1 model (gaf/cc1app.py) is also the spelling model: --cc1_sure, --cc1_name_sure.
 // --speller: judge spelling with Epsilon 1 Spellcheck (--spell_sure, --spell_name_sure, --spell_context_chars,
 // --spell_wait: no accents at once, --one_core: the spellcheck model on one core).
 // --stream N: type N cases one after another into the same text box, without starting over (long texts).
@@ -12,7 +13,9 @@ using System.Text.Json;
 using GreekAIFlow;
 
 Console.OutputEncoding = new UTF8Encoding(false);
-CharModel model = CharModel.Load(args[0], args.Contains("--int8"));
+// A CC1 file is the keyboard model and the spelling model in one: both are used (--cc1_sure sets its certainty).
+FixHead? cc1 = FixHead.IsCc1(args[0]) ? FixHead.Load(args[0], args.Contains("--int8")) : null;
+CharModel model = cc1?.Trunk ?? CharModel.Load(args[0], args.Contains("--int8"));
 LayoutSettings settings = new LayoutSettings();
 SpellModel? speller = null;
 List<string> files = new();
@@ -39,6 +42,8 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_budget": settings = settings with { SpellBudgetMs = double.Parse(args[++i]) }; break;
         case "--spell_prune": settings = settings with { SpellPrune = double.Parse(args[++i]) }; break;
         case "--spell_name_extra": settings = settings with { SpellNameExtra = double.Parse(args[++i]) }; break;
+        case "--cc1_sure": cc1!.Sure = double.Parse(args[++i]); break;
+        case "--cc1_name_sure": cc1!.NameSure = double.Parse(args[++i]); break;
         case "--speller": speller = SpellModel.Load(args[++i], args.Contains("--int8")); break;
         case "--one_core": if (speller != null) speller.TwoCores = false; break;
         case "--spell_sure": settings = settings with { SpellSure = double.Parse(args[++i]) }; break;
@@ -89,7 +94,8 @@ foreach (string path in files)
 for (int first = 0; first < cases.Count; first += stream)
 {
     var group = cases.Skip(first).Take(stream).ToList();
-    LayoutEngine engine = new LayoutEngine(model, settings) { Speller = speller };
+    cc1?.Reset();
+    LayoutEngine engine = new LayoutEngine(model, settings) { Speller = (ISpeller?)cc1 ?? speller };
     engine.ReplaceKeptWords(keep);
     Box box = new Box(engine, group[0].Start);
     // One long text: each case's words follow the last case's, as if typed in one go.
@@ -116,6 +122,7 @@ double Pct(double q) => Box.Times.Count == 0 ? 0 : Box.Times[Math.Min(Box.Times.
 Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordEnds):F2} ms per word end on average, " +
                         $"99% under {Pct(0.99):F1} ms, 99.9% under {Pct(0.999):F1} ms, worst {worst:F1} ms" +
                         (dropped > 0 ? $"; {dropped} spelling checks dropped for time" : "") +
+                        (cc1 != null ? $"; CC1 trunk read {cc1.CharsRead / (double)Math.Max(1, wordEnds):F1} characters per word end for fixes" : "") +
                         (speller != null ? $"; spellcheck model ran {speller.Runs / (double)Math.Max(1, wordEnds):F2} times per word end" : ""));
 
 /// <summary>One output line, {"id", "got"} (written by hand so the bench also builds ahead of time).</summary>

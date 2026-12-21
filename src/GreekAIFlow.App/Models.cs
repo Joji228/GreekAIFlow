@@ -27,6 +27,8 @@ internal static class Models
     public const string BuiltInResource = "epsilon-1.1.gafm";
     private const string Release = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.1/";
     private const string SpellRelease = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.5/";
+    /// <summary>Test models for developer mode: kept on their own branch, out of the releases.</summary>
+    private const string DevModels = "https://raw.githubusercontent.com/Joji228/GreekAIFlow/dev-models/";
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GreekAIFlow", "models");
 
@@ -61,10 +63,20 @@ internal static class Models
     public static readonly ModelInfo OldSpeller = new("epsilon-1-spellcheck.gafm", "Epsilon 1 Spellcheck", 14_973_771,
         "", "", double.NaN, double.NaN, double.NaN, double.NaN);
 
+    /// <summary>
+    /// CC1, a test of the next design (developer mode only): one model that does the keyboard, accents, spelling and
+    /// typos alone. While it is in use the spellcheck model is not used and spelling is on.
+    /// </summary>
+    public static readonly ModelInfo Cc1 = new("cc1.gafm", "CC1", 28_903_052, DevModels + "cc1.gafm",
+        "9b61904ef9fdc3fd775e6e5a5efcd8b7dbdde4aabc8066194b147fdcd78cbb71", double.NaN, double.NaN, double.NaN, double.NaN);
+
     /// <summary>The spellcheck model on this PC: the current one, else the first one, else none.</summary>
     public static ModelInfo? SpellerHere => Installed(Speller) ? Speller : File.Exists(PathOf(OldSpeller)) ? OldSpeller : null;
     /// <summary>Only the first spellcheck model is here: an improved one can be downloaded.</summary>
     public static bool SpellerOutdated => SpellerHere == OldSpeller;
+
+    /// <summary>The app's settings (the same object the app changes), for developer mode.</summary>
+    private static Settings? _settings;
 
     /// <summary>The model in use now.</summary>
     public static ModelInfo Current { get; private set; } = BuiltIn;
@@ -82,10 +94,11 @@ internal static class Models
     public static int? Progress(ModelInfo m) => Downloads.TryGetValue(m.Id, out int p) ? p : null;
     public static bool DownloadFailed(ModelInfo m) => Failed.Contains(m.Id);
 
-    /// <summary>The catalog, then the user's own .gafm files in the models folder.</summary>
+    /// <summary>The catalog (and CC1 in developer mode), then the user's own .gafm files in the models folder.</summary>
     public static List<ModelInfo> All()
     {
         var list = Catalog.ToList();
+        if (_settings?.Developer == true) list.Add(Cc1);
         try
         {
             if (Directory.Exists(Folder))
@@ -94,6 +107,7 @@ internal static class Models
                     string id = Path.GetFileName(file);
                     if (Catalog.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
                         || id.Equals(Speller.Id, StringComparison.OrdinalIgnoreCase)
+                        || id.Equals(Cc1.Id, StringComparison.OrdinalIgnoreCase)
                         || id.Equals(OldSpeller.Id, StringComparison.OrdinalIgnoreCase)) continue;
                     list.Add(new(id, Path.GetFileNameWithoutExtension(file), new FileInfo(file).Length, "", "",
                         double.NaN, double.NaN, double.NaN, double.NaN));
@@ -108,21 +122,35 @@ internal static class Models
     public static ModelInfo? Find(string id) => All().FirstOrDefault(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>At start: the model chosen in the settings, or the built-in one if that file is gone or broken.</summary>
-    public static (CharModel Model, long Ms) LoadAtStart(string chosen)
+    public static (CharModel Model, FixHead? Fixer, long Ms) LoadAtStart(Settings settings)
     {
+        _settings = settings;
         var watch = Stopwatch.StartNew();
-        if (chosen.Length > 0 && Find(chosen) is { } m && Installed(m))
+        if (settings.Model.Length > 0 && Find(settings.Model) is { } m && Installed(m))
         {
             try
             {
-                var model = CharModel.Load(PathOf(m));
+                var (model, fixer) = Open(m);
                 Current = m;
-                return (model, watch.ElapsedMilliseconds);
+                return (model, fixer, watch.ElapsedMilliseconds);
             }
             catch (Exception e) { App.Log(e); Error = e.Message; }
         }
         Current = BuiltIn;
-        return (LoadBuiltIn(), watch.ElapsedMilliseconds);
+        return (LoadBuiltIn(), null, watch.ElapsedMilliseconds);
+    }
+
+    /// <summary>A model file: a keyboard model, or a CC1 file (its trunk is the keyboard model, its head the speller).</summary>
+    private static (CharModel Model, FixHead? Fixer) Open(ModelInfo m)
+    {
+        if (m.BuiltIn) return (LoadBuiltIn(), null);
+        string path = PathOf(m);
+        if (FixHead.IsCc1(path))
+        {
+            var fixer = FixHead.Load(path, int8: true);   // 8-bit: about twice as fast, the same fixes in the tests
+            return (fixer.Trunk, fixer);
+        }
+        return (CharModel.Load(path), null);
     }
 
     public static CharModel LoadBuiltIn()
@@ -144,13 +172,13 @@ internal static class Models
             var watch = Stopwatch.StartNew();
             try
             {
-                CharModel model = m.BuiltIn ? LoadBuiltIn() : CharModel.Load(PathOf(m));
+                var (model, fixer) = Open(m);
                 long ms = watch.ElapsedMilliseconds;
                 App.OnMain(() =>
                 {
                     Switching = null;
                     Current = m;
-                    App.UseModel(model, ms);
+                    App.UseModel(model, fixer, ms);
                     App.Change(s => s.Model = m.Id);
                 });
             }
@@ -203,6 +231,7 @@ internal static class Models
                     actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
                 if (actual != m.Sha256) throw new InvalidDataException("The download does not match the release (SHA-256).");
                 if (m == Speller) SpellModel.Load(part);   // make sure it opens before it is offered
+                else if (m == Cc1) FixHead.Load(part);
                 else CharModel.Load(part);
                 File.Move(part, PathOf(m), true);
                 App.OnMain(() =>

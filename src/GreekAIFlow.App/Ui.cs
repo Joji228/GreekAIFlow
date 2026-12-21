@@ -283,7 +283,7 @@ internal static unsafe partial class Ui
                     return drag ? Win32.HTCAPTION : Win32.HTCLIENT;
                 }
                 case Win32.WM_SETCURSOR when wParam == hwnd && (lParam & 0xFFFF) == Win32.HTCLIENT:
-                    Win32.SetCursor(Win32.LoadCursor(0, _hover != null ? Win32.IDC_HAND : Win32.IDC_ARROW));
+                    Win32.SetCursor(Win32.LoadCursor(0, _hover is not (null or "about:version") ? Win32.IDC_HAND : Win32.IDC_ARROW));
                     return 1;
                 case Win32.WM_MOUSEMOVE:
                 {

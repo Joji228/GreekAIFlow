@@ -140,8 +140,9 @@ public sealed class LayoutEngine
 
     public LayoutSettings Settings { get; set; }
 
-    /// <summary>Epsilon 1 Spellcheck: when set, Greek spelling is judged by it instead of by candidates and margins.</summary>
-    public SpellModel? Speller { get; set; }
+    /// <summary>A spelling model (Epsilon 1.1 Spellcheck, or CC1's fix head): when set, Greek spelling is judged by it
+    /// instead of by candidates and margins.</summary>
+    public ISpeller? Speller { get; set; }
 
     /// <summary>Raised when the user undoes a fix or swaps a word back, with the word as typed.</summary>
     public event Action<string>? WordKeptAsTyped;

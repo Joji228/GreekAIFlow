@@ -266,7 +266,8 @@ internal static partial class Ui
         float rightW = installed ? 60 + 14 + (progress != null ? 160 : secondW) : progress != null ? 160 : ButtonWidth(c, download) - 6 + 18;
         float tw = CW - 18 - rightW - 16;
         string name = (here ?? info).Name;
-        string desc = App.SpellerError is { } error ? Texts.ModelFailed(error)
+        string desc = App.Fixer != null ? Texts.Cc1SpellDesc
+            : App.SpellerError is { } error ? Texts.ModelFailed(error)
             : installed && App.SpellerLoading ? Texts.Loading
             : outdated && progress != null ? Texts.SpellerUpdating(info.Name)
             : outdated && failed ? Texts.SpellerUpdateFailed(info.Name)
@@ -519,7 +520,8 @@ internal static partial class Ui
         // The spellcheck model, under the keyboard model: which one, whether it is on, and a link to its page.
         {
             var here = Models.SpellerHere;
-            string state = here == null ? Texts.SpellerNotHere : !S.Spellcheck || !S.Spelling ? Texts.SpellerOff
+            string state = App.Fixer != null ? Texts.SpellerCc1
+                : here == null ? Texts.SpellerNotHere : !S.Spellcheck || !S.Spelling ? Texts.SpellerOff
                 : App.Speller != null ? Texts.SpellerOn : Texts.Loading;
             string link = Texts.OpenSpelling + " ›";
             float lw = c.Measure(link, Font.SmallBold).W;
@@ -581,7 +583,7 @@ internal static partial class Ui
     {
         bool inUse = info == Models.Current;
         string? tag = info.BuiltIn ? Texts.TagBuiltIn : info.Custom ? Texts.TagOwn
-            : info.Ms > 10 ? Texts.TagSlow : info.Id == "epsilon-1.gafm" ? Texts.TagOld : null;
+            : info == Models.Cc1 ? Texts.TagDev : info.Ms > 10 ? Texts.TagSlow : info.Id == "epsilon-1.gafm" ? Texts.TagOld : null;
         float nw = c.Measure(info.Name, Font.BodyBold).W;
         c.Line(info.Name, new RectF(x, y + 7, MathF.Min(nw + 4, w - 200), 22), Font.BodyBold, inUse ? Pal.ClayHi : Pal.Cream);
         float tx = x + MathF.Min(nw + 4, w - 200) + 8;
@@ -687,13 +689,33 @@ internal static partial class Ui
 
     // ------------------------------------------------------------------ στʹ about
 
+    private static int _versionClicks;
+    private static long _versionClickAt;
+
+    private static void VersionClicked()
+    {
+        long now = Environment.TickCount64;
+        _versionClicks = now - _versionClickAt < 1500 ? _versionClicks + 1 : 1;
+        _versionClickAt = now;
+        if (_versionClicks < 7) return;
+        _versionClicks = 0;
+        App.Change(s => s.Developer = !s.Developer);
+        if (!S.Developer && Models.Current == Models.Cc1) Models.Use(Models.BuiltIn);
+        Refresh();
+    }
+
     private static void DrawAbout(Canvas c)
     {
         float cx = X0 + CW / 2;
         Mark(c, cx - 42, 42, 84, IconArt.On, 0);
         c.Text(Texts.Name, X0, 138, CW, Font.Hero, Pal.Cream, Align.Center);
-        c.Text(Texts.VersionLine(App.Version), X0, 180, CW, Font.Small, Pal.Stone, Align.Center);
+        string version = Texts.VersionLine(App.Version);
+        c.Text(version, X0, 180, CW, Font.Small, Pal.Stone, Align.Center);
+        // Developer mode: 7 clicks on the version line switch it on or off (nothing shows that the line can be clicked).
+        float vw = c.Measure(version, Font.Small).W;
+        Hotspot("about:version", new RectF(cx - vw / 2, 176, vw, 22), VersionClicked, focusable: false);
         c.Text(Texts.Tagline, X0, 202, CW, Font.Body, Pal.Text2, Align.Center);
+        if (S.Developer) c.Text(Texts.DeveloperOn, X0, 226, CW, Font.Small, Pal.ClayHi, Align.Center);
 
         var state = Updater.Now;
         string update = state switch
@@ -721,7 +743,7 @@ internal static partial class Ui
         float[] widths = [ButtonWidth(c, labels[0]), updW, ButtonWidth(c, labels[2])];
         // One row if the three fit; if not (long translations, large fonts), the update button gets its own row.
         int[][] lines = widths.Sum() + 20 <= CW ? [[0, 1, 2]] : [[1], [0, 2]];
-        float by = 240;
+        float by = S.Developer ? 262 : 240;
         foreach (int[] line in lines)
         {
             float bx = cx - (line.Sum(i => widths[i]) + 10 * (line.Length - 1)) / 2;

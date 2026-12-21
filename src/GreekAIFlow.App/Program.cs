@@ -32,15 +32,16 @@ internal static class Program
             open = args.Length >= 2 && Enum.TryParse(args[1], true, out Page page) ? page : Page.Home;
         Settings settings = Settings.Load();
         CharModel model;
+        FixHead? fixer;
         long loadMs;
-        try { (model, loadMs) = Models.LoadAtStart(settings.Model); }
+        try { (model, fixer, loadMs) = Models.LoadAtStart(settings); }
         catch (Exception e)
         {
             App.Log(e);
             Win32.MessageBox(0, Texts.ModelError(e.Message), Texts.Name, Win32.MB_OK | Win32.MB_ICONERROR);
             return 1;
         }
-        try { return App.Run(settings, model, loadMs, open); }
+        try { return App.Run(settings, model, fixer, loadMs, open); }
         catch (Exception e)
         {
             App.Log(e);

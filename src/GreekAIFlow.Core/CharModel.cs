@@ -61,23 +61,16 @@ public sealed class CharModel
 
     public static CharModel Load(Stream stream, bool int8 = false)
     {
-        using BinaryReader r = new BinaryReader(stream);
-        if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "GAFM") throw new InvalidDataException("not a Greek AI Flow model");
-        int version = r.ReadInt32();
-        if (version != 1) throw new InvalidDataException($"model format {version} not supported");
-        using JsonDocument header = JsonDocument.Parse(r.ReadBytes(r.ReadInt32()));
-        JsonElement config = header.RootElement.GetProperty("config");
-        string[] vocab = header.RootElement.GetProperty("vocab").EnumerateArray().Select(v => v.GetString()!).ToArray();
-        var tensors = new Dictionary<string, float[]>();
-        foreach (JsonElement t in header.RootElement.GetProperty("tensors").EnumerateArray())
-        {
-            int n = t.GetProperty("shape").EnumerateArray().Aggregate(1, (a, d) => a * d.GetInt32());
-            float[] data = new float[n];
-            byte[] bytes = r.ReadBytes(n * 4);
-            Buffer.BlockCopy(bytes, 0, data, 0, bytes.Length);
-            tensors[t.GetProperty("name").GetString()!] = data;
-        }
-        return new CharModel(config.GetProperty("hidden").GetInt32(), config.GetProperty("layers").GetInt32(), vocab, tensors, int8);
+        return From(Gafm.Read(stream), int8);
+    }
+
+    /// <summary>The keyboard model in a file already read (a CC1 file holds it next to its fix head).</summary>
+    public static CharModel From(Gafm.Contents file, bool int8 = false)
+    {
+        if (file.Config.TryGetProperty("kind", out JsonElement kind) && kind.GetString() == "spell")
+            throw new InvalidDataException("a spellcheck model, not a keyboard model");
+        return new CharModel(file.Config.GetProperty("hidden").GetInt32(), file.Config.GetProperty("layers").GetInt32(),
+            file.Vocab, file.Tensors, int8);
     }
 
     public int Id(char c) => _index.TryGetValue(c, out int i) ? i : Unknown;

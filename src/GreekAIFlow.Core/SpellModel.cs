@@ -9,7 +9,7 @@ namespace GreekAIFlow;
 /// character, what it should be: kept, deleted, or another vowel (with or without an accent, or ει/οι/αι).
 /// So it fixes accents and the vowels that sound the same, and never invents other letters.
 /// </summary>
-public sealed class SpellModel
+public sealed class SpellModel : ISpeller
 {
     private readonly int _hidden, _layers, _vocabSize, _labelCount;
     private readonly Dictionary<char, int> _index = new();

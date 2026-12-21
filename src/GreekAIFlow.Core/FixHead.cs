@@ -21,11 +21,7 @@ public interface ISpeller
 /// </summary>
 public sealed class FixHead : TrunkReader, ISpeller
 {
-    private const int Keep = 0, Delete = 1, None = 0;
-    private readonly string[] _vocab;
-    private readonly int _hidden, _head, _labels;
-    private readonly Matrix _wih, _whh, _act, _ins;
-    private readonly float[] _bih, _bhh, _bact, _bins;
+    private readonly LetterTagger _tagger;
 
     /// <summary>A change is made only where CC1 is at least this sure of it (replaces the engine's spelling margin).</summary>
     public double Sure { get; set; } = 0.7;
@@ -39,20 +35,11 @@ public sealed class FixHead : TrunkReader, ISpeller
     public double AccentSure { get; set; } = 0.35;
 
     /// <summary>The fix head's weights (the trunk's are counted with the keyboard model).</summary>
-    public long HeadParameters => 3L * _head * (_hidden + _head + 2) + (3L + 2 * _labels) * (_hidden + _head + 1);
+    public long HeadParameters => _tagger.Parameters;
 
     private FixHead(CharModel trunk, Gafm.Contents file) : base(trunk)
     {
-        _vocab = file.Vocab;
-        _hidden = file.Config.GetProperty("hidden").GetInt32();
-        _head = file.Config.GetProperty("head").GetInt32();
-        _labels = _vocab.Length;
-        var t = file.Tensors;
-        int g = 3 * _head, F = _hidden + _head;
-        _wih = new Matrix(t["back.weight_ih_l0"], g, _hidden, false); _bih = t["back.bias_ih_l0"];
-        _whh = new Matrix(t["back.weight_hh_l0"], g, _head, false); _bhh = t["back.bias_hh_l0"];
-        _act = new Matrix(t["act.weight"], 2 + _labels, F, false); _bact = t["act.bias"];
-        _ins = new Matrix(t["ins.weight"], 1 + _labels, F, false); _bins = t["ins.bias"];
+        _tagger = new LetterTagger(file.Tensors, file.Vocab, file.Config.GetProperty("hidden").GetInt32(), file.Config.GetProperty("head").GetInt32());
     }
 
     /// <summary>True if the file is a CC1 model (its header says "kind": "cc1").</summary>
@@ -84,18 +71,18 @@ public sealed class FixHead : TrunkReader, ISpeller
         long deadline = Deadline();
         if (LabelProbabilities(text, start, end, deadline) is not var (pa, pi)) { Dropped++; return (word, word); }
         double need = SpellRules.NameLike(text, start) ? Math.Max(Sure, NameSure) : Sure;
-        var (f, g) = Read(word, pa, pi, need);
+        var (f, g) = _tagger.Read(word, pa, pi, need);
         if (WholeWords)
         {
             // The whole word or nothing: CC1's labels are read one letter at a time, so a fix of several letters
             // (οι → η) can otherwise come out half made ("σποίτια"). Sure of the word = sure of every label in it.
-            double joint = Joint(pa, pi);
+            double joint = LetterTagger.Joint(pa, pi);
             f = joint >= need ? g : word;
             if (f == word && joint >= AccentSure && SpellRules.AddsAccentOnly(word, g)) f = g;
         }
         else if (f == word && AccentSure < need)
         {
-            string accent = Read(word, pa, pi, AccentSure).Fix;
+            string accent = _tagger.Read(word, pa, pi, AccentSure).Fix;
             if (SpellRules.AddsAccentOnly(word, accent)) f = accent;
         }
         if (f.Length == 0 || !SpellRules.Allowed(text, start, end, f)) f = word;
@@ -105,44 +92,6 @@ public sealed class FixHead : TrunkReader, ISpeller
 
     /// <summary>Take a fix only as a whole word (see <see cref="Judge"/>).</summary>
     public bool WholeWords { get; set; }
-
-    /// <summary>The probability of CC1's preferred labels for the whole word, taken together.</summary>
-    private static double Joint(float[][] pa, float[][] pi)
-    {
-        double log = 0;
-        for (int k = 0; k < pa.Length; k++)
-        {
-            if (k > 0) log += Math.Log(Math.Max(1e-9, pa[k].Max()));
-            log += Math.Log(Math.Max(1e-9, pi[k].Max()));
-        }
-        return Math.Exp(log);
-    }
-
-    /// <summary>The word with the changes made where CC1 is at least <paramref name="need"/> sure, and with all it prefers.</summary>
-    private (string Fix, string Guess) Read(string word, float[][] pa, float[][] pi, double need)
-    {
-        var fix = new StringBuilder(word.Length + 2);
-        var guess = new StringBuilder(word.Length + 2);
-        for (int k = 0; k < pa.Length; k++)   // k = 0: the place just before the word; then its characters
-        {
-            if (k > 0)
-            {
-                char c = word[k - 1];
-                float[] p = pa[k];
-                int best = 1;
-                for (int j = 2; j < p.Length; j++) if (p[j] > p[best]) best = j;
-                string rep = best == Delete ? "" : _vocab[best - 2];
-                guess.Append(p[Keep] < p[best] ? rep : c.ToString());
-                fix.Append(1 - p[Keep] >= need ? rep : c.ToString());
-            }
-            float[] q = pi[k];
-            int bi = 1;
-            for (int j = 2; j < q.Length; j++) if (q[j] > q[bi]) bi = j;
-            if (q[None] < q[bi]) guess.Append(_vocab[bi - 1]);
-            if (1 - q[None] >= need) fix.Append(_vocab[bi - 1]);
-        }
-        return (fix.ToString(), guess.ToString());
-    }
 
     /// <summary>
     /// Action and insert probabilities for the place just before text[start..end) and for each of its characters
@@ -154,50 +103,9 @@ public sealed class FixHead : TrunkReader, ISpeller
 
     private (float[][] Act, float[][] Ins)? LabelProbabilities(string text, int start, int end, long deadline)
     {
-        string x = "\n" + text;
-        if (x.IndexOf(' ', end + 1) < 0) x += " ";
-        int p0 = start + 1;
-        int ws = x.LastIndexOf(' ', p0 - 1) + 1;
-        if (ws <= 0) ws = 1;
-        int e = x.IndexOf(' ', end + 1);
-        int a = ws == 1 ? 0 : Math.Max(1, x.LastIndexOf(' ', ws - 2) + 1);
+        var (x, a, e) = LetterTagger.Window(text, start, end);
         float[][]? h = States(x, a, deadline);
         if (h == null || Stopwatch.GetTimestamp() > deadline) return null;
-        var (act, ins) = Labels(h, a, e);
-        return (act[(start - a)..(end + 1 - a)], ins[(start - a)..(end + 1 - a)]);
+        return _tagger.WordLabels(h, a, e, start, end);
     }
-
-    /// <summary>Action and insert probabilities for the window x[a..e] (e: the space after the word).</summary>
-    private (float[][] Act, float[][] Ins) Labels(float[][] h, int a, int e)
-    {
-        int n = e - a + 1, H = _head, g = 3 * H, F = _hidden + _head;
-        var act = new float[n][];
-        var ins = new float[n][];
-        float[] state = new float[H], gx = new float[g], gh = new float[g], f = new float[F];
-        for (int step = 0; step < n; step++)   // backwards: from the space after the word to the window's start
-        {
-            int t = e - step;
-            float[] x = h[t];
-            for (int r = 0; r < g; r++) gx[r] = _wih.Dot(r, x, null) + _bih[r];
-            for (int r = 0; r < g; r++) gh[r] = _whh.Dot(r, state, null) + _bhh[r];
-            for (int i = 0; i < H; i++)
-            {
-                float rg = Sigmoid(gx[i] + gh[i]);
-                float zg = Sigmoid(gx[H + i] + gh[H + i]);
-                float ng = MathF.Tanh(gx[2 * H + i] + rg * gh[2 * H + i]);
-                state[i] = (1 - zg) * ng + zg * state[i];
-            }
-            x.CopyTo(f, 0);
-            state.CopyTo(f, _hidden);
-            float[] pa = new float[_act.Rows], pi = new float[_ins.Rows];
-            for (int r = 0; r < pa.Length; r++) pa[r] = _act.Dot(r, f, null) + _bact[r];
-            for (int r = 0; r < pi.Length; r++) pi[r] = _ins.Dot(r, f, null) + _bins[r];
-            TensorPrimitives.SoftMax(pa, pa);
-            TensorPrimitives.SoftMax(pi, pi);
-            act[t - a] = pa; ins[t - a] = pi;
-        }
-        return (act, ins);
-    }
-
-    private static float Sigmoid(float x) => 1f / (1f + MathF.Exp(-x));
 }

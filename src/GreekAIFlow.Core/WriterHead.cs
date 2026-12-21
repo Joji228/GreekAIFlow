@@ -11,7 +11,10 @@ namespace GreekAIFlow;
 /// one after it) backwards, then writes the word as it should be, letter by letter, looking back at the typed places
 /// and copying from them or writing from the alphabet. The word is changed only when the best word it can write is
 /// more likely than the typed one by <see cref="Margin"/> (natural log): a whole word or nothing, so a fix of several
-/// letters is never left half made.
+/// letters is never left half made. A file that also holds CC1's letter tagger (back, act, ins) is used both ways:
+/// the word is changed only when the tagger makes the same word as the writer's best other word and the writer finds
+/// it at least <see cref="Agree"/> as likely as the typed one (two judges that work differently rarely make the same
+/// mistake). The tagger is read first; it is cheap, and most words it keeps as typed need no writing at all.
 /// </summary>
 public sealed class WriterHead : TrunkReader, ISpeller
 {
@@ -34,6 +37,17 @@ public sealed class WriterHead : TrunkReader, ISpeller
 
     public long HeadParameters { get; }
 
+    private readonly LetterTagger? _tagger;
+    /// <summary>The file holds CC1's letter tagger too (see <see cref="Agree"/>).</summary>
+    public bool HasTagger => _tagger != null;
+    /// <summary>Change a word only when the two heads agree (when the file has the tagger).</summary>
+    public bool UseAgree { get; set; } = true;
+    /// <summary>With both heads: the writer's log-probability of the agreed word less the typed word's must be at
+    /// least this (negative: the writer may even find it a little less likely, since the tagger agrees).</summary>
+    public double Agree { get; set; } = -2.0;
+    /// <summary>The same for a capitalised word in mid-sentence (probably a name).</summary>
+    public double AgreeName { get; set; } = 0.0;
+
     private WriterHead(CharModel trunk, Gafm.Contents file, bool int8) : base(trunk)
     {
         _vocab = file.Vocab;
@@ -44,6 +58,7 @@ public sealed class WriterHead : TrunkReader, ISpeller
         _dec = c.GetProperty("dec").GetInt32();
         _emb = c.GetProperty("emb").GetInt32();
         if (c.TryGetProperty("beam", out JsonElement b)) Beam = b.GetInt32();
+        if (c.TryGetProperty("agree", out JsonElement ag)) Agree = ag.GetDouble();
         var t = file.Tensors;
         int H = _hidden, E = _enc, D = _dec;
         float[] T(string n) => t["writer." + n];
@@ -58,6 +73,11 @@ public sealed class WriterHead : TrunkReader, ISpeller
         _out = new Matrix(T("out.weight"), _v + 1, 2 * D, false); _bout = T("out.bias");
         _gen = T("gen.weight"); _bgen = T("gen.bias")[0];
         HeadParameters = HEADS.Sum(n => (long)t["writer." + n].Length);
+        if (LetterTagger.In(t))
+        {
+            _tagger = new LetterTagger(t, _vocab, H, c.GetProperty("head").GetInt32());
+            HeadParameters += _tagger.Parameters;
+        }
     }
 
     private static readonly string[] HEADS = ["back.weight_ih_l0", "back.weight_hh_l0", "back.bias_ih_l0", "back.bias_hh_l0",
@@ -84,22 +104,89 @@ public sealed class WriterHead : TrunkReader, ISpeller
     // ------------------------------------------------------------------ the engine's question
     public (string Fix, string Guess) Judge(string text, int start, int end, double sure, double nameSure)
     {
+        // CC2 learnt words as the pieces between spaces, punctuation and all ("κόρη,"), and wrote them whole: so it is
+        // asked about the whole piece, with nothing after it but a space, and its answer is taken only if it leaves
+        // what is around the letters as typed.
+        string word = text[start..end];
+        int ts = start, te = end;
+        while (ts > 0 && !char.IsWhiteSpace(text[ts - 1])) ts--;
+        while (te < text.Length && !char.IsWhiteSpace(text[te])) te++;
+        string piece = text[..te];
+        bool name = SpellRules.NameLike(text, start);
+        var (f, g) = _tagger != null && UseAgree ? JudgeBoth(piece, ts, te, name) : JudgeWriter(piece, ts, te, name);
+        string pre = text[ts..start], post = text[end..te];
+        string Inner(string w) =>
+            w.Length >= pre.Length + post.Length && w.StartsWith(pre, StringComparison.Ordinal) && w.EndsWith(post, StringComparison.Ordinal)
+                ? w[pre.Length..(w.Length - post.Length)] : word;
+        f = Inner(f); g = Inner(g);
+        if (f.Length == 0 || !SpellRules.Allowed(text, start, end, f)) f = word;
+        if (g.Length == 0 || !SpellRules.Allowed(text, start, end, g)) g = word;
+        return (f, g);
+    }
+
+    /// <summary>The writer alone, for the piece text[start..end) (the end of the text).</summary>
+    private (string Fix, string Guess) JudgeWriter(string text, int start, int end, bool name)
+    {
         string word = text[start..end];
         if (Scores(text, start, end, Deadline(), QuickKeep) is not var (typed, cands)) { Dropped++; return (word, word); }
-        string f = word, g = word;
         foreach (var (w, lp) in cands)
         {
             if (w == word) continue;
             double d = lp - typed;
-            double need = SpellRules.NameLike(text, start) ? Math.Max(Margin, NameMargin) : Margin;
+            double need = name ? Math.Max(Margin, NameMargin) : Margin;
             if (SpellRules.AddsAccentOnly(word, w)) need = Math.Min(need, AccentMargin);
-            if (d >= need) f = w;
-            if (d > 0) g = w;
-            break;
+            return (d >= need ? w : word, d > 0 ? w : word);
         }
-        if (f.Length == 0 || !SpellRules.Allowed(text, start, end, f)) f = word;
-        if (g.Length == 0 || !SpellRules.Allowed(text, start, end, g)) g = word;
-        return (f, g);
+        return (word, word);
+    }
+
+    /// <summary>Both heads (gaf/cc2app.py agree): the tagger's word, if the writer's best other word is the same and
+    /// is likely enough.</summary>
+    private (string Fix, string Guess) JudgeBoth(string text, int start, int end, bool name)
+    {
+        string word = text[start..end];
+        long deadline = Deadline();
+        var (x, a, e) = LetterTagger.Window(text, start, end);
+        float[][]? h = States(x, a, deadline);
+        if (h == null || Stopwatch.GetTimestamp() > deadline) { Dropped++; return (word, word); }
+        var (pa, pi) = _tagger!.WordLabels(h, a, e, start, end);
+        string tag = _tagger.Read(word, pa, pi, 2.0).Guess;
+        if (tag == word) return (word, word);
+        if (WriterScores(h, x, start, end, deadline, false) is not var (typed, cands)) { Dropped++; return (word, word); }
+        foreach (var (w, lp) in cands)
+        {
+            if (w == word) continue;
+            if (w != tag) return (word, word);
+            double need = name ? Math.Max(Agree, AgreeName) : Agree;
+            return (lp - typed >= need ? tag : word, tag);
+        }
+        return (word, word);
+    }
+
+    /// <summary>The tagger's preferred word for text[start..end) and the probability of its labels taken together.</summary>
+    public (string Word, double Joint) TaggerWord(string text, int start, int end)
+    {
+        if (_tagger == null) throw new InvalidOperationException("no tagger in this file");
+        var (x, a, e) = LetterTagger.Window(text, start, end);
+        float[][] h = States(x, a, long.MaxValue)!;
+        var (pa, pi) = _tagger.WordLabels(h, a, e, start, end);
+        return (_tagger.Read(text[start..end], pa, pi, 2.0).Guess, LetterTagger.Joint(pa, pi));
+    }
+
+    /// <summary>The word text[start..end) as CC2 fixes it with both heads (no time limit; the tests).</summary>
+    public string AgreeWord(string text, int start, int end)
+    {
+        if (_tagger == null) throw new InvalidOperationException("no tagger in this file");
+        string word = text[start..end];
+        var (x, a, e) = LetterTagger.Window(text, start, end);
+        float[][] h = States(x, a, long.MaxValue)!;
+        var (pa, pi) = _tagger.WordLabels(h, a, e, start, end);
+        string tag = _tagger.Read(word, pa, pi, 2.0).Guess;
+        if (tag == word) return word;
+        var (typed, cands) = WriterScores(h, x, start, end, long.MaxValue, false)!.Value;
+        foreach (var (w, lp) in cands)
+            if (w != word) return w == tag && lp - typed >= Agree ? tag : word;
+        return word;
     }
 
     /// <summary>The log-probability of the word text[start..end) as typed, and the writer's best words with theirs, best
@@ -112,11 +199,18 @@ public sealed class WriterHead : TrunkReader, ISpeller
     {
         string x = "\n" + text;
         if (x.Length <= end + 1) x += " ";
-        int a = start, e = end + 1;
-        float[][]? h = States(x, a, deadline);
+        float[][]? h = States(x, start, deadline);
         if (h == null || Stopwatch.GetTimestamp() > deadline) return null;
+        return WriterScores(h, x, start, end, deadline, quick);
+    }
+
+    /// <summary>The writer's scores from the trunk states h of x ("\n" + the text, at least one character after the
+    /// word): its window is x[start..end + 1], the character before the word to the one after it.</summary>
+    private (double, List<(string, double)>)? WriterScores(float[][] h, string x, int start, int end, long deadline, bool quick)
+    {
+        int a = start, e = end + 1;
         Encoded enc = Encode(h, x, a, e);
-        string word = text[start..end];
+        string word = x.Substring(start + 1, end - start);
         if (quick)
         {
             var greedy = Search(enc, word.Length + 3, 1, deadline);

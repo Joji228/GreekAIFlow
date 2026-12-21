@@ -2,7 +2,8 @@
 // GreekReFlow benchmark runner and gaf/evaluate.py do. Writes {"id", "got"} per case.
 // Usage: dotnet run -c Release -- MODEL.gafm [--spelling] [--speller SPELL.gafm] [--margin 3] [--skip DONE.jsonl] SET.jsonl... > results.jsonl
 // A CC1 model (gaf/cc1app.py) is also the spelling model: --cc1_sure, --cc1_name_sure.
-// So is a CC2 model (gaf/cc2app.py): --cc2_margin, --cc2_name_margin, --cc2_accent_margin, --cc2_beam, --cc2_no_quick.
+// So is a CC2 model (gaf/cc2app.py): --cc2_margin, --cc2_name_margin, --cc2_accent_margin, --cc2_beam, --cc2_no_quick,
+// --cc2_agree M (both heads must agree; the writer margin may be as low as M), --cc2_agree_name M, --cc2_writer_only.
 // --speller: judge spelling with Epsilon 1 Spellcheck (--spell_sure, --spell_name_sure, --spell_context_chars,
 // --spell_wait: no accents at once, --one_core: the spellcheck model on one core).
 // --stream N: type N cases one after another into the same text box, without starting over (long texts).
@@ -58,6 +59,9 @@ for (int i = 1; i < args.Length; i++)
         case "--cc2_accent_margin": cc2!.AccentMargin = double.Parse(args[++i]); break;
         case "--cc2_beam": cc2!.Beam = int.Parse(args[++i]); break;
         case "--cc2_no_quick": cc2!.QuickKeep = false; break;
+        case "--cc2_agree": cc2!.Agree = double.Parse(args[++i]); break;
+        case "--cc2_agree_name": cc2!.AgreeName = double.Parse(args[++i]); break;
+        case "--cc2_writer_only": cc2!.UseAgree = false; break;
         case "--cc1_whole": cc1!.WholeWords = true; break;
         case "--cc1_budget": head!.BudgetMs = double.Parse(args[++i]); break;
         case "--cc1_key_budget": head!.KeyBudgetMs = double.Parse(args[++i]); break;

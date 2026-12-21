@@ -39,6 +39,28 @@ public class WriterHeadTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TaggerMatchesThePythonModel()
+    {
+        WriterHead head = WriterHead.Load(TinyPath);
+        Assert.True(head.HasTagger);
+        using JsonDocument doc = Cases();
+        foreach (JsonElement c in doc.RootElement.EnumerateArray())
+        {
+            string text = c.GetProperty("text").GetString()!;
+            int start = c.GetProperty("start").GetInt32(), end = c.GetProperty("end").GetInt32();
+            var (tag, joint) = head.TaggerWord(text, start, end);
+            Assert.Equal(c.GetProperty("tag").GetString(), tag);
+            double want = c.GetProperty("joint").GetDouble();
+            Assert.True(Math.Abs(joint - want) <= 1e-3 * Math.Max(want, 1e-6) + 1e-9, $"{text}: joint {joint} vs {want}");
+            foreach (JsonProperty p in c.GetProperty("agree").EnumerateObject())
+            {
+                head.Agree = double.Parse(p.Name, System.Globalization.CultureInfo.InvariantCulture);
+                Assert.Equal(p.Value.GetString(), head.AgreeWord(text, start, end));
+            }
+        }
+    }
+
+    [Fact]
     public void EightBitStaysClose()
     {
         WriterHead head = WriterHead.Load(TinyPath, int8: true);

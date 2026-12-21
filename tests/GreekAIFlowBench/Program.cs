@@ -49,6 +49,8 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_sure": settings = settings with { SpellSure = double.Parse(args[++i]) }; break;
         case "--spell_name_sure": settings = settings with { SpellNameSure = double.Parse(args[++i]) }; break;
         case "--spell_context_chars": settings = settings with { SpellContextChars = int.Parse(args[++i]) }; break;
+        case "--cc1_fresh": cc1!.ReuseStates = false; break;
+        case "--cc1_accent_sure": cc1!.AccentSure = double.Parse(args[++i]); break;
         case "--spell_wait": settings = settings with { SpellAccentsNow = false }; break;
         case "--time_speller":
             // ms for one look at a window of N letters, on one core

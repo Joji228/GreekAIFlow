@@ -529,7 +529,11 @@ internal static unsafe class App
             Margin = _settings.Sureness switch { 0 => 4.5, 2 => 2.0, _ => Tested.Margin },   // the margins tested for each choice
             SpellBudgetMs = 60,   // a slower check is dropped (the word stays as typed), so typing never stalls
         };
-        if (Fixer != null) Fixer.Sure = _settings.Sureness switch { 0 => 0.9, 2 => 0.5, _ => 0.7 };
+        if (Fixer != null)
+        {
+            Fixer.Sure = _settings.Sureness switch { 0 => 0.9, 2 => 0.5, _ => 0.7 };
+            Fixer.AccentSure = _settings.Sureness switch { 0 => 0.5, 2 => 0.3, _ => 0.35 };
+        }
         if ((!_settings.Spellcheck || Fixer != null) && Speller != null) DropSpeller();
         else if (_settings.Spellcheck && Fixer == null && Speller == null) LoadSpeller();
         _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app) && (Ui.Handle == 0 || _foreground != Ui.Handle);

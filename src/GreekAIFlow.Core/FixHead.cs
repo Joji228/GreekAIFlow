@@ -29,6 +29,12 @@ public sealed class FixHead : ISpeller
     public double Sure { get; set; } = 0.7;
     /// <summary>The same for a capitalised word in mid-sentence (probably a name).</summary>
     public double NameSure { get; set; } = 0.9;
+    /// <summary>
+    /// A fix that only adds a missing accent needs only this much: CC1 is far less sure of one missing accent among
+    /// accented words (as typed) than in a sentence with none (as in its lessons), e.g. 0.63 against 1.0 for "απο".
+    /// Tested 0.7/0.5/0.35: 0.35 adds the most accents and changes no more correct words.
+    /// </summary>
+    public double AccentSure { get; set; } = 0.35;
 
     public CharModel Trunk => _trunk;
     /// <summary>The fix head's weights (the trunk's are counted with the keyboard model).</summary>
@@ -83,6 +89,9 @@ public sealed class FixHead : ISpeller
 
     /// <summary>Top-layer trunk states for every character of x (x[0] is the newline); entries before
     /// <paramref name="need"/> may be left null.</summary>
+    /// <summary>Reuse the trunk states of the last text read (off: every question is read from its start).</summary>
+    public bool ReuseStates { get; set; } = true;
+
     private float[][] States(string x, int need)
     {
         var h = new float[x.Length][];
@@ -90,7 +99,7 @@ public sealed class FixHead : ISpeller
         CharModel.State s;
         // the longest end of the last text read that appears in x starting at or before `need`
         int bestO = 0, bestQ = -1;
-        if (_cacheEnd != null)
+        if (_cacheEnd != null && ReuseStates)
         {
             string c = _cacheText;
             for (int o = Math.Min(c.Length, x.Length); o >= MinReuse && bestQ < 0; o--)
@@ -137,6 +146,20 @@ public sealed class FixHead : ISpeller
         string word = text[start..end];
         var (pa, pi) = LabelProbabilities(text, start, end);
         double need = SpellRules.NameLike(text, start) ? Math.Max(Sure, NameSure) : Sure;
+        var (f, g) = Read(word, pa, pi, need);
+        if (f == word && AccentSure < need)
+        {
+            string accent = Read(word, pa, pi, AccentSure).Fix;
+            if (SpellRules.AddsAccentOnly(word, accent)) f = accent;
+        }
+        if (f.Length == 0 || !SpellRules.Allowed(text, start, end, f)) f = word;
+        if (g.Length == 0 || !SpellRules.Allowed(text, start, end, g)) g = word;
+        return (f, g);
+    }
+
+    /// <summary>The word with the changes made where CC1 is at least <paramref name="need"/> sure, and with all it prefers.</summary>
+    private (string Fix, string Guess) Read(string word, float[][] pa, float[][] pi, double need)
+    {
         var fix = new StringBuilder(word.Length + 2);
         var guess = new StringBuilder(word.Length + 2);
         for (int k = 0; k < pa.Length; k++)   // k = 0: the place just before the word; then its characters
@@ -157,10 +180,7 @@ public sealed class FixHead : ISpeller
             if (q[None] < q[bi]) guess.Append(_vocab[bi - 1]);
             if (1 - q[None] >= need) fix.Append(_vocab[bi - 1]);
         }
-        string f = fix.ToString(), g = guess.ToString();
-        if (f.Length == 0 || !SpellRules.Allowed(text, start, end, f)) f = word;
-        if (g.Length == 0 || !SpellRules.Allowed(text, start, end, g)) g = word;
-        return (f, g);
+        return (fix.ToString(), guess.ToString());
     }
 
     /// <summary>

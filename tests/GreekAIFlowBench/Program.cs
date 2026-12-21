@@ -2,6 +2,7 @@
 // GreekReFlow benchmark runner and gaf/evaluate.py do. Writes {"id", "got"} per case.
 // Usage: dotnet run -c Release -- MODEL.gafm [--spelling] [--speller SPELL.gafm] [--margin 3] [--skip DONE.jsonl] SET.jsonl... > results.jsonl
 // A CC1 model (gaf/cc1app.py) is also the spelling model: --cc1_sure, --cc1_name_sure.
+// So is a CC2 model (gaf/cc2app.py): --cc2_margin, --cc2_name_margin, --cc2_accent_margin, --cc2_beam, --cc2_no_quick.
 // --speller: judge spelling with Epsilon 1 Spellcheck (--spell_sure, --spell_name_sure, --spell_context_chars,
 // --spell_wait: no accents at once, --one_core: the spellcheck model on one core).
 // --stream N: type N cases one after another into the same text box, without starting over (long texts).
@@ -15,7 +16,9 @@ using GreekAIFlow;
 Console.OutputEncoding = new UTF8Encoding(false);
 // A CC1 file is the keyboard model and the spelling model in one: both are used (--cc1_sure sets its certainty).
 FixHead? cc1 = FixHead.IsCc1(args[0]) ? FixHead.Load(args[0], args.Contains("--int8")) : null;
-CharModel model = cc1?.Trunk ?? CharModel.Load(args[0], args.Contains("--int8"));
+WriterHead? cc2 = cc1 == null && WriterHead.IsCc2(args[0]) ? WriterHead.Load(args[0], args.Contains("--int8")) : null;
+TrunkReader? head = (TrunkReader?)cc1 ?? cc2;
+CharModel model = head?.Trunk ?? CharModel.Load(args[0], args.Contains("--int8"));
 LayoutSettings settings = new LayoutSettings();
 SpellModel? speller = null;
 List<string> files = new();
@@ -49,9 +52,15 @@ for (int i = 1; i < args.Length; i++)
         case "--spell_sure": settings = settings with { SpellSure = double.Parse(args[++i]) }; break;
         case "--spell_name_sure": settings = settings with { SpellNameSure = double.Parse(args[++i]) }; break;
         case "--spell_context_chars": settings = settings with { SpellContextChars = int.Parse(args[++i]) }; break;
-        case "--cc1_fresh": cc1!.ReuseStates = false; break;
-        case "--cc1_budget": cc1!.BudgetMs = double.Parse(args[++i]); break;
-        case "--cc1_key_budget": cc1!.KeyBudgetMs = double.Parse(args[++i]); break;
+        case "--cc1_fresh": head!.ReuseStates = false; break;
+        case "--cc2_margin": cc2!.Margin = double.Parse(args[++i]); break;
+        case "--cc2_name_margin": cc2!.NameMargin = double.Parse(args[++i]); break;
+        case "--cc2_accent_margin": cc2!.AccentMargin = double.Parse(args[++i]); break;
+        case "--cc2_beam": cc2!.Beam = int.Parse(args[++i]); break;
+        case "--cc2_no_quick": cc2!.QuickKeep = false; break;
+        case "--cc1_whole": cc1!.WholeWords = true; break;
+        case "--cc1_budget": head!.BudgetMs = double.Parse(args[++i]); break;
+        case "--cc1_key_budget": head!.KeyBudgetMs = double.Parse(args[++i]); break;
         case "--cc1_accent_sure": cc1!.AccentSure = double.Parse(args[++i]); break;
         case "--spell_wait": settings = settings with { SpellAccentsNow = false }; break;
         case "--time_speller":
@@ -98,8 +107,8 @@ foreach (string path in files)
 for (int first = 0; first < cases.Count; first += stream)
 {
     var group = cases.Skip(first).Take(stream).ToList();
-    cc1?.Reset();
-    LayoutEngine engine = new LayoutEngine(model, settings) { Speller = (ISpeller?)cc1 ?? speller };
+    head?.Reset();
+    LayoutEngine engine = new LayoutEngine(model, settings) { Speller = (ISpeller?)cc1 ?? (ISpeller?)cc2 ?? speller };
     engine.ReplaceKeptWords(keep);
     Box box = new Box(engine, group[0].Start);
     // One long text: each case's words follow the last case's, as if typed in one go.
@@ -126,7 +135,7 @@ double Pct(double q) => Box.Times.Count == 0 ? 0 : Box.Times[Math.Min(Box.Times.
 Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordEnds):F2} ms per word end on average, " +
                         $"99% under {Pct(0.99):F1} ms, 99.9% under {Pct(0.999):F1} ms, worst {worst:F1} ms" +
                         (dropped > 0 ? $"; {dropped} spelling checks dropped for time" : "") +
-                        (cc1 != null ? $"; CC1 trunk read {cc1.CharsRead / (double)Math.Max(1, wordEnds):F1} characters per word end for fixes, {cc1.Dropped} checks out of time" : "") +
+                        (head != null ? $"; trunk read {head.CharsRead / (double)Math.Max(1, wordEnds):F1} characters per word end for fixes, {head.Dropped} checks out of time" : "") +
                         (speller != null ? $"; spellcheck model ran {speller.Runs / (double)Math.Max(1, wordEnds):F2} times per word end" : ""));
 
 /// <summary>One output line, {"id", "got"} (written by hand so the bench also builds ahead of time).</summary>

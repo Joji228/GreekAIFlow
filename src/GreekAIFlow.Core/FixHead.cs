@@ -19,10 +19,9 @@ public interface ISpeller
 /// labels every character: keep, delete, or replace by a character, and add a character after it. So it fixes
 /// typos (missing, extra, swapped or wrong letters) as well as accents and spelling.
 /// </summary>
-public sealed class FixHead : ISpeller
+public sealed class FixHead : TrunkReader, ISpeller
 {
     private const int Keep = 0, Delete = 1, None = 0;
-    private readonly CharModel _trunk;
     private readonly string[] _vocab;
     private readonly int _hidden, _head, _labels;
     private readonly Matrix _wih, _whh, _act, _ins;
@@ -39,13 +38,11 @@ public sealed class FixHead : ISpeller
     /// </summary>
     public double AccentSure { get; set; } = 0.35;
 
-    public CharModel Trunk => _trunk;
     /// <summary>The fix head's weights (the trunk's are counted with the keyboard model).</summary>
     public long HeadParameters => 3L * _head * (_hidden + _head + 2) + (3L + 2 * _labels) * (_hidden + _head + 1);
 
-    private FixHead(CharModel trunk, Gafm.Contents file)
+    private FixHead(CharModel trunk, Gafm.Contents file) : base(trunk)
     {
-        _trunk = trunk;
         _vocab = file.Vocab;
         _hidden = file.Config.GetProperty("hidden").GetInt32();
         _head = file.Config.GetProperty("head").GetInt32();
@@ -76,87 +73,6 @@ public sealed class FixHead : ISpeller
         return new FixHead(CharModel.From(file, int8), file);   // the head is small: it stays 32-bit
     }
 
-    // ------------------------------------------------------------------ trunk states, reused while typing goes on
-    // The engine asks about a few words of text at a time, cut a little further on each time. The trunk's states of
-    // the last text read are kept: when the new text starts with a piece that ended the last one, those states (read
-    // with more text before them) are reused and only what follows is read.
-    private string _cacheText = "";
-    private float[][] _cacheH = [];
-    private CharModel.State? _cacheEnd;
-
-    /// <summary>Reuse only a piece at least this long, so a common short piece ("και ") is not taken for the same text.</summary>
-    private const int MinReuse = 12;
-
-    /// <summary>Characters the trunk has read (for the speed tests).</summary>
-    public long CharsRead { get; private set; }
-
-    /// <summary>Reuse the trunk states of the last text read (off: every question is read from its start).</summary>
-    public bool ReuseStates { get; set; } = true;
-
-    /// <summary>
-    /// Most time one question may take (0: no limit). The app asks inside the keyboard hook, where Windows stops
-    /// waiting after a while; past this the word stays as typed. What was read is kept, so the next question goes on
-    /// from there.
-    /// </summary>
-    public double BudgetMs { get; set; }
-    /// <summary>Most time all the questions of one key may take together (0: no limit): a word end can ask three.</summary>
-    public double KeyBudgetMs { get; set; }
-    private long _keyDeadline = long.MaxValue;
-
-    public void NewKey() =>
-        _keyDeadline = KeyBudgetMs > 0 ? Stopwatch.GetTimestamp() + (long)(KeyBudgetMs * Stopwatch.Frequency / 1000) : long.MaxValue;
-
-    /// <summary>Questions left unanswered for want of time.</summary>
-    public long Dropped { get; private set; }
-
-    /// <summary>Top-layer trunk states for every character of x (x[0] is the newline); entries before
-    /// <paramref name="need"/> may be left null. Null when the deadline passed first.</summary>
-    private float[][]? States(string x, int need, long deadline)
-    {
-        var h = new float[x.Length][];
-        int from = 0;
-        CharModel.State s;
-        // the longest end of the last text read that appears in x starting at or before `need`
-        int bestO = 0, bestQ = -1;
-        if (_cacheEnd != null && ReuseStates)
-        {
-            string c = _cacheText;
-            for (int o = Math.Min(c.Length, x.Length); o >= MinReuse && bestQ < 0; o--)
-            {
-                int q = x.IndexOf(c[^o..], StringComparison.Ordinal);
-                if (q >= 0 && q <= need) { bestO = o; bestQ = q; }
-            }
-        }
-        if (bestQ >= 0)
-        {
-            for (int i = 0; i < bestO; i++) h[bestQ + i] = _cacheH[_cacheH.Length - bestO + i];
-            s = _cacheEnd!.Clone();
-            from = bestQ + bestO;
-        }
-        else
-        {
-            s = _trunk.Start();
-            h[0] = (float[])s.H[^1].Clone();
-            from = 1;
-        }
-        int stop = x.Length;
-        for (int i = from; i < x.Length; i++)
-        {
-            if (Stopwatch.GetTimestamp() > deadline) { stop = i; break; }
-            _trunk.Advance(s, _trunk.Id(x[i]));
-            h[i] = (float[])s.H[^1].Clone();
-            CharsRead++;
-        }
-        int first = Array.FindIndex(h, v => v != null);
-        _cacheText = x[first..stop];   // out of time: what was read is kept for the next question
-        _cacheH = h[first..stop];
-        _cacheEnd = s;
-        return stop == x.Length ? h : null;
-    }
-
-    /// <summary>Forget the text read so far (a new text field, or the tests).</summary>
-    public void Reset() { _cacheText = ""; _cacheH = []; _cacheEnd = null; }
-
     /// <summary>
     /// The word text[start..end) as CC1 writes it. <c>Fix</c> makes only the changes it is at least <see cref="Sure"/>
     /// of (and the spelling rules allow); <c>Guess</c> every change it prefers. The engine's own thresholds are not
@@ -165,12 +81,19 @@ public sealed class FixHead : ISpeller
     public (string Fix, string Guess) Judge(string text, int start, int end, double sure, double nameSure)
     {
         string word = text[start..end];
-        long deadline = Math.Min(_keyDeadline,
-            BudgetMs > 0 ? Stopwatch.GetTimestamp() + (long)(BudgetMs * Stopwatch.Frequency / 1000) : long.MaxValue);
+        long deadline = Deadline();
         if (LabelProbabilities(text, start, end, deadline) is not var (pa, pi)) { Dropped++; return (word, word); }
         double need = SpellRules.NameLike(text, start) ? Math.Max(Sure, NameSure) : Sure;
         var (f, g) = Read(word, pa, pi, need);
-        if (f == word && AccentSure < need)
+        if (WholeWords)
+        {
+            // The whole word or nothing: CC1's labels are read one letter at a time, so a fix of several letters
+            // (οι → η) can otherwise come out half made ("σποίτια"). Sure of the word = sure of every label in it.
+            double joint = Joint(pa, pi);
+            f = joint >= need ? g : word;
+            if (f == word && joint >= AccentSure && SpellRules.AddsAccentOnly(word, g)) f = g;
+        }
+        else if (f == word && AccentSure < need)
         {
             string accent = Read(word, pa, pi, AccentSure).Fix;
             if (SpellRules.AddsAccentOnly(word, accent)) f = accent;
@@ -178,6 +101,21 @@ public sealed class FixHead : ISpeller
         if (f.Length == 0 || !SpellRules.Allowed(text, start, end, f)) f = word;
         if (g.Length == 0 || !SpellRules.Allowed(text, start, end, g)) g = word;
         return (f, g);
+    }
+
+    /// <summary>Take a fix only as a whole word (see <see cref="Judge"/>).</summary>
+    public bool WholeWords { get; set; }
+
+    /// <summary>The probability of CC1's preferred labels for the whole word, taken together.</summary>
+    private static double Joint(float[][] pa, float[][] pi)
+    {
+        double log = 0;
+        for (int k = 0; k < pa.Length; k++)
+        {
+            if (k > 0) log += Math.Log(Math.Max(1e-9, pa[k].Max()));
+            log += Math.Log(Math.Max(1e-9, pi[k].Max()));
+        }
+        return Math.Exp(log);
     }
 
     /// <summary>The word with the changes made where CC1 is at least <paramref name="need"/> sure, and with all it prefers.</summary>

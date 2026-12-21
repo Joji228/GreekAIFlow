@@ -78,9 +78,13 @@ def apply(typed, acts, ins):
 class Lessons:
     """Makes lessons from clean lines. vocab: the Library's alphabet (list of characters, ids by position)."""
 
-    def __init__(self, vocab, real_rows=(), seed=0, typo_rate=(0.03, 0.15), shares=(0.20, 0.45, 0.20, 0.15), real_share=0.10):
+    def __init__(self, vocab, real_rows=(), seed=0, typo_rate=(0.03, 0.15), shares=(0.20, 0.45, 0.20, 0.15), real_share=0.10,
+                 more_slips=False):
         """shares: clean, typos, no accents, some accents missing, and optionally spelling slips (they add up to 1).
-        real_share: lessons that are a real Typo Hunt fix instead."""
+        real_share: lessons that are a real Typo Hunt fix instead.
+        more_slips: spelling slips also on word endings that sound the same (λύση/λύσει, της/τις, γράφω/γράφο,
+        έρχεται/έρχετε) and double letters written single (αλλά/αλά), the commonest slips of Greek writers (CC2)."""
+        self.more_slips = more_slips
         if abs(sum(shares) - 1) > 1e-6: raise ValueError(f"lesson shares must add up to 1: {shares}")
         self.shares, self.real_share = tuple(shares) + (0.0,) * (5 - len(shares)), real_share
         self.vocab = vocab
@@ -145,13 +149,28 @@ class Lessons:
         strip_p = self.rng.choice((0.0, 0.0, self.rng.uniform(0.2, 0.8), 1.0))
         swap_p = self.rng.uniform(0.06, 0.25)
         out, at = [], 0
+        end_p, dbl_p = (self.rng.uniform(0.04, 0.15), self.rng.uniform(0.1, 0.4)) if self.more_slips else (0, 0)
         for m in SN.WORD.finditer(line):
             w = m.group(); out.append(line[at:m.start()])
             if all(SN.is_greek(c) for c in w) and not w.isupper():
+                if end_p and self.rng.random() < end_p: w = ending_slip(w, self.rng)
+                if dbl_p and self.rng.random() < dbl_p: w = DOUBLE.sub(lambda d: d.group()[0], w, count=1)
                 w = SN.spoil_word(w, self.rng, strip_p, swap_p, 0.04)[0]
             out.append(w); at = m.end()
         out.append(line[at:])
         return "".join(out)
+
+    def make_words(self, line):
+        """One lesson as words: (typed words, right words, kind). For a model that writes the whole right word, so
+        any typo is a lesson, also those labels cannot express (two letters missing side by side)."""
+        if self.real and self.rng.random() < self.real_share:
+            r = self.rng.choice(self.real)
+            tw, rw = r["typed"].split(" "), r["sentence"].split(" ")
+            if len(tw) == len(rw):
+                return tw, rw, "real"
+        words = line.split(" ")
+        typed, kind = self.spoil(line)
+        return typed, words, kind
 
     def make(self, line):
         """One lesson from a clean line, or from a real Typo Hunt fix now and then."""
@@ -163,6 +182,22 @@ class Lessons:
         words = line.split(" ")
         typed, kind = self.spoil(line)
         return self.label(typed, words) + (kind,)
+
+
+DOUBLE = re.compile(r"(λλ|μμ|νν|ρρ|σσ|ττ|κκ|ππ|ΛΛ|ΜΜ|ΝΝ|ΡΡ|ΣΣ|ΤΤ|ΚΚ|ΠΠ)")
+
+
+def ending_slip(w, rng):
+    """The word with its last vowel sound written another way that sounds the same (λύση -> λύσει, της -> τις,
+    γράφω -> γράφο, έρχεται -> έρχετε), when the word ends in that vowel, optionally followed by ς or ν."""
+    from . import spellnet as SN
+    pieces = SN.groups(w)
+    k = len(pieces) - 1
+    if k >= 1 and pieces[k] in ("ς", "ν"): k -= 1
+    if k < 0 or pieces[k][0] not in SN.VOWELS: return w
+    s = SN.swap_piece(pieces[k], rng, keep_accent=True)
+    if s is None: return w
+    return "".join(pieces[:k]) + s + "".join(pieces[k + 1:])
 
 
 def load_real(path):

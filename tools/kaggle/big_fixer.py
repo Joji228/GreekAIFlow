@@ -31,7 +31,7 @@ def add_code_path():
             sys.path.insert(0, str(root)); return
     raise SystemExit("gaf/lessons.py not found")
 add_code_path()
-from gaf.lessons import Lessons, load_real, KEEP, NONE
+from gaf.lessons import Lessons, load_real, KEEP, NONE, strip_accents
 
 OUT = Path(os.environ.get("BF_OUT", "/kaggle/working/fixer"))
 # Share of lessons per source: tidy Greek lines only (they are the answers), and clean English lines.
@@ -126,6 +126,15 @@ def load_dev(vocab):
         if not hits: continue
         rows = [json.loads(l) for l in open(hits[0], encoding="utf-8")]
         sets[name] = [(r.get("typed", r["text"]), r["text"]) for r in rows if len(r["text"]) <= MAX_CHARS][:1000]
+    if "dev_spell_ok" in sets:   # correct sentences with one accented word left unaccented: the common case in typing
+        rng, one = random.Random(7), []
+        for _, right in sets["dev_spell_ok"]:
+            words = right.split(" ")
+            k = [i for i, w in enumerate(words) if strip_accents(w) != w]
+            if not k: continue
+            i = rng.choice(k)
+            one.append((" ".join(words[:i] + [strip_accents(words[i])] + words[i + 1:]), right))
+        sets["dev_one_accent"] = one[:500]
     return sets
 
 @torch.no_grad()

@@ -1,0 +1,25 @@
+{
+ "name": "eps1big-768x3",
+ "hidden": 768,
+ "layers": 3,
+ "chars": 4000.0,
+ "batch": 128,
+ "seq": 256,
+ "lr": 0.0008,
+ "eval_every": 1000,
+ "warmup": 2000,
+ "resume": false,
+ "init": "",
+ "data": "big",
+ "minutes": 680.0,
+ "runs": "/kaggle/working/runs",
+ "data_dir": "/kaggle/input/datasets/USER/greek-ai-flow-training-text",
+ "resume_from": "",
+ "params": 10913464,
+ "steps": 122070,
+ "vocab": 184,
+ "probes": {
+  "layout": 1500,
+  "accent": 1500
+ }
+}

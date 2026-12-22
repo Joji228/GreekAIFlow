@@ -1,0 +1,57 @@
+start from /kaggle/input/epsilon-1-spellcheck-start/spell-384x2.pt: fixed 97.70% · changed right 0.132% · lines right 86.6%
+3,742,830 parameters on cuda; 46 labels; 95.0 minutes
+step 500 · 2.0 min · loss 0.0078 · lr 9.99e-04 · 11M chars · 88k chars/s
+step 1000 · 4.0 min · loss 0.0080 · lr 9.96e-04 · 21M chars · 89k chars/s
+step 1500 · 6.0 min · loss 0.0083 · lr 9.91e-04 · 32M chars · 89k chars/s
+step 2000 · 8.0 min · loss 0.0082 · lr 9.84e-04 · 43M chars · 89k chars/s
+step 2500 · 10.0 min · loss 0.0085 · lr 9.76e-04 · 53M chars · 89k chars/s
+step 3000 · 12.0 min · loss 0.0083 · lr 9.65e-04 · 64M chars · 89k chars/s
+step 3500 · 14.1 min · loss 0.0084 · lr 9.52e-04 · 75M chars · 88k chars/s
+dev at step 3726: fixed 97.18% · changed right 0.118% · lines right 85.9%
+step 4000 · 16.1 min · loss 0.0084 · lr 9.38e-04 · 85M chars · 88k chars/s
+step 4500 · 18.1 min · loss 0.0081 · lr 9.22e-04 · 96M chars · 88k chars/s
+step 5000 · 20.1 min · loss 0.0081 · lr 9.04e-04 · 107M chars · 88k chars/s
+step 5500 · 22.1 min · loss 0.0083 · lr 8.85e-04 · 117M chars · 89k chars/s
+step 6000 · 24.1 min · loss 0.0083 · lr 8.65e-04 · 128M chars · 89k chars/s
+step 6500 · 26.1 min · loss 0.0081 · lr 8.43e-04 · 139M chars · 89k chars/s
+step 7000 · 28.1 min · loss 0.0083 · lr 8.20e-04 · 149M chars · 89k chars/s
+dev at step 7484: fixed 97.24% · changed right 0.106% · lines right 87.0%
+step 7500 · 30.1 min · loss 0.0079 · lr 7.95e-04 · 160M chars · 89k chars/s
+step 8000 · 32.1 min · loss 0.0081 · lr 7.70e-04 · 171M chars · 89k chars/s
+step 8500 · 34.1 min · loss 0.0076 · lr 7.43e-04 · 181M chars · 89k chars/s
+step 9000 · 36.1 min · loss 0.0076 · lr 7.16e-04 · 192M chars · 89k chars/s
+step 9500 · 38.1 min · loss 0.0075 · lr 6.88e-04 · 203M chars · 89k chars/s
+step 10000 · 40.1 min · loss 0.0077 · lr 6.59e-04 · 213M chars · 89k chars/s
+step 10500 · 42.1 min · loss 0.0076 · lr 6.30e-04 · 224M chars · 89k chars/s
+step 11000 · 44.1 min · loss 0.0074 · lr 6.00e-04 · 235M chars · 89k chars/s
+dev at step 11222: fixed 97.45% · changed right 0.101% · lines right 87.6%
+step 11500 · 46.1 min · loss 0.0073 · lr 5.70e-04 · 245M chars · 89k chars/s
+step 12000 · 48.2 min · loss 0.0076 · lr 5.40e-04 · 256M chars · 89k chars/s
+step 12500 · 50.2 min · loss 0.0075 · lr 5.10e-04 · 267M chars · 89k chars/s
+step 13000 · 52.2 min · loss 0.0070 · lr 4.81e-04 · 277M chars · 89k chars/s
+step 13500 · 54.2 min · loss 0.0070 · lr 4.51e-04 · 288M chars · 89k chars/s
+step 14000 · 56.3 min · loss 0.0068 · lr 4.22e-04 · 299M chars · 89k chars/s
+step 14500 · 58.3 min · loss 0.0067 · lr 3.93e-04 · 310M chars · 89k chars/s
+dev at step 14927: fixed 97.58% · changed right 0.103% · lines right 88.3%
+step 15000 · 60.3 min · loss 0.0068 · lr 3.65e-04 · 320M chars · 88k chars/s
+step 15500 · 62.3 min · loss 0.0068 · lr 3.38e-04 · 331M chars · 88k chars/s
+step 16000 · 64.4 min · loss 0.0069 · lr 3.12e-04 · 342M chars · 88k chars/s
+step 16500 · 66.4 min · loss 0.0066 · lr 2.87e-04 · 352M chars · 88k chars/s
+step 17000 · 68.4 min · loss 0.0066 · lr 2.63e-04 · 363M chars · 88k chars/s
+step 17500 · 70.4 min · loss 0.0065 · lr 2.40e-04 · 374M chars · 88k chars/s
+step 18000 · 72.5 min · loss 0.0063 · lr 2.19e-04 · 384M chars · 88k chars/s
+step 18500 · 74.5 min · loss 0.0065 · lr 2.00e-04 · 395M chars · 88k chars/s
+dev at step 18628: fixed 97.70% · changed right 0.090% · lines right 88.6%
+step 19000 · 76.5 min · loss 0.0061 · lr 1.81e-04 · 406M chars · 88k chars/s
+step 19500 · 78.6 min · loss 0.0060 · lr 1.65e-04 · 416M chars · 88k chars/s
+step 20000 · 80.6 min · loss 0.0062 · lr 1.50e-04 · 427M chars · 88k chars/s
+step 20500 · 82.6 min · loss 0.0060 · lr 1.37e-04 · 438M chars · 88k chars/s
+step 21000 · 84.6 min · loss 0.0060 · lr 1.26e-04 · 448M chars · 88k chars/s
+step 21500 · 86.7 min · loss 0.0061 · lr 1.17e-04 · 459M chars · 88k chars/s
+step 22000 · 88.7 min · loss 0.0060 · lr 1.10e-04 · 470M chars · 88k chars/s
+dev at step 22329: fixed 97.90% · changed right 0.088% · lines right 89.7%
+step 22500 · 90.7 min · loss 0.0062 · lr 1.04e-04 · 480M chars · 88k chars/s
+step 23000 · 92.7 min · loss 0.0060 · lr 1.01e-04 · 491M chars · 88k chars/s
+step 23500 · 94.8 min · loss 0.0060 · lr 1.00e-04 · 502M chars · 88k chars/s
+final at step 23556: fixed 97.97% · changed right 0.093% · lines right 89.5%
+done

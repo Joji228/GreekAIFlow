@@ -30,6 +30,8 @@ public sealed class TypoSearch
     public bool UsePicker { get; set; } = true;
     /// <summary>With the picker: how much surer of another word than of the typed one it must be.</summary>
     public double PickerMargin { get; set; } = 1.0;
+    /// <summary>Added to the margin for a capitalised word in mid-sentence: probably a name.</summary>
+    public double NameMargin { get; set; } = 2.0;
 
     /// <summary>Words searched, words let through by <see cref="Gate"/> without one, and letters of GRU steps.</summary>
     public long Searched { get; private set; }
@@ -38,7 +40,15 @@ public sealed class TypoSearch
     /// <summary>Words whose search ran past <see cref="BudgetMs"/>.</summary>
     public long GaveUp { get; private set; }
 
-    public TypoSearch(CharModel model) { _model = model; }
+    private readonly float[] _a, _aBias, _b, _line;   // the picker learned with a model of this size
+
+    public TypoSearch(CharModel model)
+    {
+        _model = model;
+        (_a, _aBias, _b, _line) = model.Hidden >= 768
+            ? (PickerWeightsBig.A, PickerWeightsBig.ABias, PickerWeightsBig.B, PickerWeightsBig.Line)
+            : (PickerWeights.A, PickerWeights.ABias, PickerWeights.B, PickerWeights.Line);
+    }
 
     private const string Lower = "αβγδεζηθικλμνξοπρσςτυφχψω";
     private const string Vowels = "αεηιουωΑΕΗΙΟΥΩ", Accented = "άέήίόύώΆΈΉΊΌΎΏ";
@@ -99,7 +109,7 @@ public sealed class TypoSearch
     /// <paramref name="context"/> is the model's state just before it (not changed); <paramref name="tail"/> is what
     /// follows it: punctuation and, if known, the next words.
     /// </summary>
-    public string Fix(CharModel.State context, string core, string tail)
+    public string Fix(CharModel.State context, string core, string tail, double extraMargin = 0)
     {
         if (core.Length < 2 || !core.All(IsLetter)) return core;
         if (tail.Length == 0) tail = " ";
@@ -120,7 +130,7 @@ public sealed class TypoSearch
         Steps += top.Count * tail.Length;
         var candidates = top.Select((c, i) => new Candidate(c, done[c].Lm, after[i], done[c].Slips)).ToList();
         Seen?.Invoke(core, tail, candidates);
-        if (UsePicker) return Pick(core, tail, candidates, PickerMargin);
+        if (UsePicker) return Pick(core, tail, candidates, PickerMargin + extraMargin);
         string best = core;
         double bestScore = double.NegativeInfinity, typedScore = 0;
         foreach (Candidate c in candidates)
@@ -129,12 +139,12 @@ public sealed class TypoSearch
             if (score > bestScore) { bestScore = score; best = c.Word; }
             if (c.Word == core) typedScore = score;
         }
-        return bestScore - typedScore > Margin ? best : core;
+        return bestScore - typedScore > Margin + extraMargin ? best : core;
     }
 
     /// <summary>The picker's choice: a tiny network over a few numbers per candidate (the same numbers, in the same
     /// order, as gaf/picker.py's features).</summary>
-    private static string Pick(string core, string tail, List<Candidate> cands, double margin)
+    private string Pick(string core, string tail, List<Candidate> cands, double margin)
     {
         Candidate typed = cands.First(c => c.Word == core);
         int top = 0;
@@ -162,12 +172,12 @@ public sealed class TypoSearch
             x[k++] = i == top ? 1 : 0;
             x[k++] = (float)(c.Cost / 5);
             float score = 0;
-            for (int n = 0; n < k; n++) score += PickerWeights.Line[n] * x[n];
+            for (int n = 0; n < k; n++) score += _line[n] * x[n];
             for (int h = 0; h < PickerWeights.Hidden; h++)
             {
-                float a = PickerWeights.ABias[h];
-                for (int n = 0; n < k; n++) a += PickerWeights.A[h * k + n] * x[n];
-                score += PickerWeights.B[h] * MathF.Tanh(a);
+                float a = _aBias[h];
+                for (int n = 0; n < k; n++) a += _a[h * k + n] * x[n];
+                score += _b[h] * MathF.Tanh(a);
             }
             if (score > bestScore) { bestScore = score; best = c.Word; }
             if (c.Word == core) typedScore = score;

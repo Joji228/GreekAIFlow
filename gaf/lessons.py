@@ -10,7 +10,8 @@ way; such a word is left correct instead (about 1 typo in 100).
 Lessons come from clean text (the Library's tidy lines) spoiled in the ways people actually type:
   - Typo Machine typos (gaf/typos.py), in the mix learned from real Greek Wikipedia fixes
   - whole sentences without accents, or some words without accents
-  - real fixes from Typo Hunt (data/typo/typo_train.jsonl), as they were typed
+  - real fixes from Typo Hunt (data/typo/typo_train.jsonl): in the sentence they were made in, where it is known,
+    and otherwise put back into a clean line that holds the same word (so every real typo is used)
   - clean sentences, where every label is KEEP (so the model learns to leave correct text alone)
   - optional: spelling slips the way Epsilon 1.1 Spellcheck learned them (gaf/spellnet.py): sound-alike vowels
     (ο/ω, ι/η/υ/ει/οι, ε/αι), accents moved or left out
@@ -81,7 +82,7 @@ class Lessons:
     def __init__(self, vocab, real_rows=(), seed=0, typo_rate=(0.03, 0.15), shares=(0.20, 0.45, 0.20, 0.15), real_share=0.10,
                  more_slips=False):
         """shares: clean, typos, no accents, some accents missing, and optionally spelling slips (they add up to 1).
-        real_share: lessons that are a real Typo Hunt fix instead.
+        real_share: lessons with a real Typo Hunt typo instead: half its own sentence, half a clean line.
         more_slips: spelling slips also on word endings that sound the same (λύση/λύσει, της/τις, γράφω/γράφο,
         έρχεται/έρχετε) and double letters written single (αλλά/αλά), the commonest slips of Greek writers (CC2)."""
         self.more_slips = more_slips
@@ -92,6 +93,12 @@ class Lessons:
         self.rng = random.Random(seed)
         self.machine = TypoMachine(seed=seed)
         self.real = [r for r in real_rows if r.get("typed") and r.get("sentence")]
+        misspelt = {}                               # right word -> the ways people really mistyped it
+        for r in real_rows:
+            w, x = r.get("wrong", ""), r.get("right", "")
+            if w and x and w != x and " " not in w and " " not in x and not r.get("name"):
+                misspelt.setdefault(x, set()).add(w)
+        self.misspelt = {x: sorted(w) for x, w in misspelt.items()}
         self.typo_rate = typo_rate
 
     def encode(self, text, acts, ins):
@@ -160,30 +167,50 @@ class Lessons:
         out.append(line[at:])
         return "".join(out)
 
+    def real_in(self, line):
+        """The line's words with a real typo put into one of them (now and then two), or None if no word of the line
+        has one. Longer words are picked more often, or the lessons would be mostly about the little common ones."""
+        words = line.split(" ")
+        at = [(i, core) for i, core in enumerate(w.strip(PUNCTUATION) for w in words) if core in self.misspelt]
+        if not at: return None
+        typed = list(words)
+        for _ in range(2 if self.rng.random() < 0.2 else 1):
+            i, core = self.rng.choices(at, weights=[len(c) for _, c in at])[0]
+            typed[i] = words[i].replace(core, self.rng.choice(self.misspelt[core]), 1)
+        return typed
+
+    def real_lesson(self, line):
+        """(typed words, right words) of a real typo, or None."""
+        if not self.real or self.rng.random() < 0.5:
+            typed = self.real_in(line)
+            if typed: return typed, line.split(" ")
+        if self.real:
+            r = self.rng.choice(self.real)
+            tw, rw = r["typed"].split(" "), r["sentence"].split(" ")
+            if len(tw) == len(rw): return tw, rw
+        return None
+
     def make_words(self, line):
         """One lesson as words: (typed words, right words, kind). For a model that writes the whole right word, so
         any typo is a lesson, also those labels cannot express (two letters missing side by side)."""
-        if self.real and self.rng.random() < self.real_share:
-            r = self.rng.choice(self.real)
-            tw, rw = r["typed"].split(" "), r["sentence"].split(" ")
-            if len(tw) == len(rw):
-                return tw, rw, "real"
+        if (self.real or self.misspelt) and self.rng.random() < self.real_share:
+            pair = self.real_lesson(line)
+            if pair: return pair + ("real",)
         words = line.split(" ")
         typed, kind = self.spoil(line)
         return typed, words, kind
 
     def make(self, line):
         """One lesson from a clean line, or from a real Typo Hunt fix now and then."""
-        if self.real and self.rng.random() < self.real_share:
-            r = self.rng.choice(self.real)
-            tw, rw = r["typed"].split(" "), r["sentence"].split(" ")
-            if len(tw) == len(rw):
-                return self.label(tw, rw) + ("real",)
+        if (self.real or self.misspelt) and self.rng.random() < self.real_share:
+            pair = self.real_lesson(line)
+            if pair: return self.label(*pair) + ("real",)
         words = line.split(" ")
         typed, kind = self.spoil(line)
         return self.label(typed, words) + (kind,)
 
 
+PUNCTUATION = '.,;:!?«»()"\'…-·[]'
 DOUBLE = re.compile(r"(λλ|μμ|νν|ρρ|σσ|ττ|κκ|ππ|ΛΛ|ΜΜ|ΝΝ|ΡΡ|ΣΣ|ΤΤ|ΚΚ|ΠΠ)")
 
 

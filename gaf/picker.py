@@ -3,6 +3,10 @@ numbers per candidate, learned from real typos; its weights are written into the
 
     GreekAIFlowBench MODEL ... --search_dump dump.tsv TYPOS.jsonl       # collect
     python -m gaf.picker TYPOS.jsonl dump.tsv [...]                     # learn, writes PickerWeights.cs
+    python -m gaf.picker --big TYPOS.jsonl dump.tsv [...]               # for a big keyboard model (768 wide or more)
+
+tools/train_picker.py does all of it in one command. The scores a model gives differ with its size, so a picker
+learned with one model judges badly with a much bigger one: there are two sets of weights.
 
 TYPOS.jsonl holds the sentences that were typed ({"id", "text", "typed"}).
 """
@@ -14,7 +18,7 @@ import torch.nn as nn
 P = '.,;:!?«»()"\'…-·[]'
 COSTS = [2.0, 3.5, 4.5, 6.5, 4.5, 3.5, 4.5, 3.5, 4.0]   # TypoSearch.Costs
 HIDDEN = 24
-OUT = Path(__file__).resolve().parent.parent / "src" / "GreekAIFlow.Core" / "PickerWeights.cs"
+CORE = Path(__file__).resolve().parent.parent / "src" / "GreekAIFlow.Core"
 
 def bare(s):
     return "".join(c for c in unicodedata.normalize("NFD", s) if c not in "\u0301\u0308").lower()
@@ -91,12 +95,12 @@ def report(net, packed, margins=(0.0, 0.5, 1.0, 2.0, 3.0, 4.0)):
         fixed = (got[typo] == y[typo]).float().mean(); hurt = (got[~typo] != typed[~typo]).float().mean()
         print(f"  margin {m}: typos fixed {fixed:.1%} of those searched, correct words changed {hurt:.2%} of those searched")
 
-def write(net):
+def write(net, name):
     num = lambda t: ", ".join(f"{v:.6g}f" for v in t.flatten().tolist())
-    OUT.write_text(f"""// Written by gaf/picker.py: the weights of the typo search's picker. Do not edit by hand.
+    (CORE / f"{name}.cs").write_text(f"""// Written by gaf/picker.py: the weights of the typo search's picker. Do not edit by hand.
 namespace GreekAIFlow;
 
-internal static class PickerWeights
+internal static class {name}
 {{
     public const int Inputs = {net.a.in_features}, Hidden = {HIDDEN};
     public static readonly float[] A = {{ {num(net.a.weight)} }};
@@ -108,7 +112,9 @@ internal static class PickerWeights
 
 def main():
     torch.manual_seed(0)
-    data, missed = read(sys.argv[1], sys.argv[2:])
+    name = "PickerWeightsBig" if "--big" in sys.argv else "PickerWeights"
+    files = [a for a in sys.argv[1:] if a != "--big"]
+    data, missed = read(files[0], files[1:])
     g = torch.Generator().manual_seed(1)
     order = torch.randperm(len(data), generator=g).tolist()
     held = [data[i] for i in order[:len(data) // 10]]
@@ -125,8 +131,8 @@ def main():
             opt.zero_grad(); loss.backward(); opt.step(); sch.step()
     print("words held out from the learning:")
     report(net, pack(held))
-    write(net)
-    print("wrote", OUT)
+    write(net, name)
+    print("wrote", CORE / f"{name}.cs")
 
 if __name__ == "__main__":
     main()

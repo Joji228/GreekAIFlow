@@ -307,6 +307,30 @@ public static class SpellRules
     public static bool Elided(string text, int start) =>
         start > 0 && text[start - 1] is '\'' or '’' && (start == 1 || !char.IsLetter(text[start - 2]));
 
+    private static readonly HashSet<string> Enclitics = new()
+    {
+        "μου", "σου", "του", "της", "τον", "την", "τη", "το", "μας", "σας", "τους", "των", "τις", "τα", "με", "σε",
+    };
+
+    /// <summary>A word with a second accent that may well be right: on its last syllable, and the next word one
+    /// that leans on it ("τηλέφωνό σας") or not typed yet. <paramref name="after"/> is what follows the word.</summary>
+    public static bool LeansOnNext(string word, string after)
+    {
+        int accents = 0;
+        foreach (char c in word) if (c is 'ΐ' or 'ΰ' || (c != 'ϊ' && c != 'ϋ' && Plain.ContainsKey(c))) accents++;
+        if (accents < 2) return false;
+        int i = word.Length - 1;
+        while (i >= 0 && !Vowels.Contains(word[i])) i--;       // back over a final ς or ν
+        bool last = false;
+        while (i >= 0 && Vowels.Contains(word[i])) last |= Plain.ContainsKey(word[i--]);
+        if (!last) return false;
+        if (after.Trim().Length == 0) return true;
+        if (after[0] != ' ') return false;                      // punctuation: nothing leans across it
+        int n = 1;
+        while (n < after.Length && char.IsLetter(after[n])) n++;
+        return Enclitics.Contains(Strip(after[1..n].ToLowerInvariant()));
+    }
+
     /// <summary>False when a rule forbids the fix: abbreviations, accents on one-syllable words, two accents.</summary>
     public static bool Allowed(string text, int start, int end, string fix)
     {

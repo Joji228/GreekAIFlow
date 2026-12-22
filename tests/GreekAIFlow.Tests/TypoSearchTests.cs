@@ -31,4 +31,15 @@ public class TypoSearchTests
         Assert.Equal("καλημερα", search.Fix(context, "καλημερα", " "));
         Assert.Equal(1, search.GaveUp);
     }
+
+    [Theory]
+    [InlineData("τηλέφωνό", " σας περιμένει", true)]       // the next word leans on it
+    [InlineData("ερωτήματός", " σας", true)]
+    [InlineData("τηλέφωνό", "", true)]                     // next word not typed yet: leave it
+    [InlineData("τηλέφωνό", " χτυπάει", false)]            // nothing leans: the second accent is a slip
+    [InlineData("τηλέφωνό", ", σας", false)]
+    [InlineData("σύνεργάζεται", " με", false)]             // the second accent is not on the last syllable
+    [InlineData("γλώσσας", " μας", false)]                 // one accent
+    public void KnowsWhenASecondAccentMayBeRight(string word, string after, bool leans) =>
+        Assert.Equal(leans, SpellRules.LeansOnNext(word, after));
 }

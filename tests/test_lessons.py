@@ -35,3 +35,12 @@ def test_machine_lessons_round_trip_and_leave_english_alone():
         assert fixed(text, acts, ins) == "\n" + line
         start = text.index("report")
         assert all(a == "=" and i == "" for a, i in zip(acts[start:start + 6], ins[start:start + 6]))
+
+
+def test_real_typos_without_a_sentence_are_put_into_clean_lines():
+    rows = [{"wrong": "σπτι", "right": "σπίτι"}, {"wrong": "Μαρια", "right": "Μαρία", "name": True}]
+    lessons = Lessons(VOCAB, rows, seed=2, real_share=1.0)
+    line = "Το σπίτι, είναι της Μαρία."
+    text, acts, ins, kind = lessons.make(line)
+    assert kind == "real" and text == "\nΤο σπτι, είναι της Μαρία."      # punctuation kept, the name not used
+    assert fixed(text, acts, ins) == "\n" + line

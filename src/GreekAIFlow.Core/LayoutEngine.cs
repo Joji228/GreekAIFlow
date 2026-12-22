@@ -638,24 +638,24 @@ public sealed class LayoutEngine
         return best == core ? null : text[..start] + best + text[end..];
     }
 
-    /// <summary>The word as the typo search writes it, or null when it leaves it alone. Names (a capital in
-    /// mid-sentence) are left alone; <paramref name="right"/> is what follows the word on screen.</summary>
+    /// <summary>The word as the typo search writes it, or null when it leaves it alone. A capital in mid-sentence
+    /// (probably a name) needs a surer fix; <paramref name="right"/> is what follows the word on screen.</summary>
     private string? SearchWord(CharModel.State context, string text, int start, int end, string left, string right)
     {
         string core = text[start..end];
         if (!SpellRules.Touchable(core)) return null;
-        if (char.IsUpper(core[0]) && SpellRules.NameLike(left + text, left.Length + start)) return null;
-        // Two accents: a word leaning on the next one ("ερωτήματός σας"). A full stop after a consonant other than ς
+        bool named = char.IsUpper(core[0]) && SpellRules.NameLike(left + text, left.Length + start);
+        // A second accent may be right before a word that leans back ("ερωτήματός σας"). A full stop after a consonant other than ς
         // or ν: an abbreviation ("δισ."). Stuck to a digit or a hyphen: part of a longer term ("4-φωσφο...").
-        if (core.Count(c => "άέήίόύώΐΰΆΈΉΊΌΎΏ".Contains(c)) > 1) return null;
         string after = text[end..] + right;
+        if (SpellRules.LeansOnNext(core, after)) return null;
         if (after.StartsWith('.') && !"αεηιουωάέήίόύώςνϊϋ".Contains(char.ToLowerInvariant(core[^1]))) return null;
         if (start > 0 && (text[start - 1] == '-' || char.IsDigit(text[start - 1]))) return null;
         CharModel.State state = context;
         if (start > 0) { state = context.Clone(); _model.Read(state, text[..start]); }
         int last = right.Length;
         while (last > 0 && !char.IsLetter(right[last - 1])) last--;
-        string fix = Search!.Fix(state, core, text[end..] + right[..last]);
+        string fix = Search!.Fix(state, core, text[end..] + right[..last], named ? Search.NameMargin : 0);
         if (fix == core || !SpellRules.Allowed(text, start, end, fix)) return null;
         return text[..start] + fix + text[end..];
     }

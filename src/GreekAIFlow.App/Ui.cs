@@ -47,10 +47,14 @@ internal static unsafe partial class Ui
     private static bool _onboarding;
     private static int _step;
 
-    private readonly record struct Hot(string Id, RectF R, Action Click, bool Focusable);
+    private readonly record struct Hot(string Id, RectF R, Action Click, bool Focusable, bool InPage);
+    /// <summary>The text box, as a stop for Tab and a click on its frame.</summary>
+    private const string EditHot = "edit";
     private static readonly List<Hot> Hots = new();
     private static string? _hover, _pressed, _focus;
     private static bool _focusVisible, _tracking, _animating;
+    private static long _paintedAt;
+    private static float _ease;   // how far a value moves toward its target in this frame
     // The page scrolls when its content is taller than the window (long translations, large fonts).
     private static float _scroll, _maxScroll;
     private static bool _inPage;
@@ -130,7 +134,14 @@ internal static unsafe partial class Ui
                 return 0;
             }
             if (msg == (uint)Win32.WM_KEYDOWN && wParam == Win32.VK_ESCAPE) { Win32.SetFocus(Handle); Refresh(); return 0; }
-            if (msg == Win32.WM_CHAR && wParam is 13 or 0x1B) return 0;
+            if (msg == (uint)Win32.WM_KEYDOWN && wParam == Win32.VK_TAB)
+            {
+                _focus = EditHot;                 // on to the next control from the box
+                Win32.SetFocus(Handle);
+                Key(Win32.VK_TAB);
+                return 0;
+            }
+            if (msg == Win32.WM_CHAR && wParam is 9 or 13 or 0x1B) return 0;
         }
         catch (Exception e) { App.Log(e); }
         return Win32.CallWindowProc(_editProc, hwnd, msg, wParam, lParam);
@@ -164,7 +175,7 @@ internal static unsafe partial class Ui
             Win32.WS_POPUP | Win32.WS_SYSMENU | Win32.WS_MINIMIZEBOX | Win32.WS_CLIPCHILDREN,
             work.left, work.top, 100, 100, 0, 0, instance, 0);
         if (Handle == 0) { App.Log(new InvalidOperationException("CreateWindowEx (window) failed")); return; }
-        _scale = Math.Max(1, Win32.GetDpiForWindow(Handle) / 96f);
+        _scale = Fit(Win32.GetDpiForWindow(Handle), work);
         int w = (int)(W * _scale), h = (int)(H * _scale);
         Win32.SetWindowPos(Handle, 0, work.left + (work.right - work.left - w) / 2, work.top + (work.bottom - work.top - h) / 2, w, h,
             Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
@@ -186,6 +197,11 @@ internal static unsafe partial class Ui
         Win32.ShowWindow(Handle, Win32.SW_SHOW);
         Win32.SetForegroundWindow(Handle);
     }
+
+    /// <summary>The window's scale: the screen's, but smaller where the window would not fit (a small laptop with large
+    /// text), so its close button and bottom never end up off the screen.</summary>
+    private static float Fit(uint dpi, Win32.RECT work) =>
+        Math.Min(Math.Max(1, dpi / 96f), Math.Min((work.right - work.left) / W, (work.bottom - work.top) / H));
 
     private static void SetCue()
     {
@@ -283,7 +299,8 @@ internal static unsafe partial class Ui
                     return drag ? Win32.HTCAPTION : Win32.HTCLIENT;
                 }
                 case Win32.WM_SETCURSOR when wParam == hwnd && (lParam & 0xFFFF) == Win32.HTCLIENT:
-                    Win32.SetCursor(Win32.LoadCursor(0, _hover is not (null or "about:version") ? Win32.IDC_HAND : Win32.IDC_ARROW));
+                    Win32.SetCursor(Win32.LoadCursor(0, _hover == EditHot ? Win32.IDC_IBEAM
+                        : _hover is not (null or "about:version") ? Win32.IDC_HAND : Win32.IDC_ARROW));
                     return 1;
                 case Win32.WM_MOUSEMOVE:
                 {
@@ -348,9 +365,14 @@ internal static unsafe partial class Ui
                     return _editBrush;
                 case Win32.WM_DPICHANGED:
                 {
-                    _scale = Math.Max(1, ((wParam >> 16) & 0xFFFF) / 96f);
                     var r = (Win32.RECT*)lParam;
-                    Win32.SetWindowPos(hwnd, 0, r->left, r->top, r->right - r->left, r->bottom - r->top, Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
+                    var screen = new Win32.MONITORINFO { cbSize = (uint)sizeof(Win32.MONITORINFO) };
+                    Win32.GetMonitorInfo(Win32.MonitorFromPoint(new Win32.POINT { x = (r->left + r->right) / 2, y = (r->top + r->bottom) / 2 }, 2), &screen);
+                    var area = screen.rcWork;
+                    _scale = Fit((uint)((wParam >> 16) & 0xFFFF), area);
+                    int width = (int)(W * _scale), height = (int)(H * _scale);
+                    Win32.SetWindowPos(hwnd, 0, Math.Clamp(r->left, area.left, Math.Max(area.left, area.right - width)),
+                        Math.Clamp(r->top, area.top, Math.Max(area.top, area.bottom - height)), width, height, Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
                     foreach (var (image, memory) in Marks.Values) { GdipDisposeImage(image); NativeMemory.Free((void*)memory); }
                     Marks.Clear();
                     SetEditFont();
@@ -380,7 +402,7 @@ internal static unsafe partial class Ui
     private static Hot? Hit(float x, float y)
     {
         for (int i = Hots.Count - 1; i >= 0; i--)
-            if (Hots[i].R.Contains(x, y)) return Hots[i];
+            if (Hots[i].R.Contains(x, y) && !(Hots[i].InPage && _scroll > 0 && y < PageTop)) return Hots[i];   // not what scrolled under the top
         return null;
     }
 
@@ -401,6 +423,8 @@ internal static unsafe partial class Ui
                 at = at < 0 ? (step > 0 ? 0 : focusable.Count - 1) : (at + step + focusable.Count) % focusable.Count;
                 _focus = focusable[at].Id;
                 _focusVisible = true;
+                if (focusable[at].InPage) Reveal(focusable[at].R);
+                if (_focus == EditHot) Win32.SetFocus(Edit);
                 Refresh();
                 return true;
             }
@@ -419,6 +443,13 @@ internal static unsafe partial class Ui
             }
         }
         return false;
+    }
+
+    /// <summary>Scrolls the page until what has the keyboard focus is in sight.</summary>
+    private static void Reveal(RectF r)
+    {
+        float by = r.Y < PageTop + 8 ? r.Y - (PageTop + 8) : r.Bottom > H - 8 ? r.Bottom - (H - 8) : 0;
+        _scroll = Math.Clamp(_scroll + by, 0, _maxScroll);
     }
 
     // ------------------------------------------------------------------ the shortcut recorder
@@ -482,6 +513,11 @@ internal static unsafe partial class Ui
         Win32.GetClientRect(hwnd, &rc);
         int w = rc.right, h = rc.bottom;
         nint mem = Win32.CreateCompatibleDC(dc), bitmap = Win32.CreateCompatibleBitmap(dc, w, h), old = Win32.SelectObject(mem, bitmap);
+        // By the time passed, so a slow frame moves further: the same speed on every PC (0.32 a frame of 16 ms).
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        float ms = _animating ? Math.Clamp((float)System.Diagnostics.Stopwatch.GetElapsedTime(_paintedAt, now).TotalMilliseconds, 1, 64) : 16;
+        _ease = 1 - MathF.Pow(0.68f, ms / 16);
+        _paintedAt = now;
         _animating = false;
         _editAt = null;
         Hots.Clear();
@@ -521,7 +557,7 @@ internal static unsafe partial class Ui
     private static float Anim(string key, float target)
     {
         if (!Anims.TryGetValue(key, out float v)) v = target;
-        v += (target - v) * 0.32f;
+        v += (target - v) * _ease;
         if (MathF.Abs(target - v) < 0.01f) v = target; else _animating = true;
         Anims[key] = v;
         return v;
@@ -529,12 +565,8 @@ internal static unsafe partial class Ui
 
     private static void Hotspot(string id, RectF r, Action click, bool focusable = true)
     {
-        if (_inPage && _scroll != 0)
-        {
-            r = new RectF(r.X, r.Y - _scroll, r.W, r.H);
-            if (r.Bottom <= PageTop) return;   // scrolled out of sight
-        }
-        Hots.Add(new Hot(id, r, click, focusable));
+        if (_inPage && _scroll != 0) r = new RectF(r.X, r.Y - _scroll, r.W, r.H);
+        Hots.Add(new Hot(id, r, click, focusable, _inPage));
     }
 
     /// <summary>The page, moved up by the scroll, clipped below the top strip; a thin bar shows where it is.</summary>
@@ -747,5 +779,6 @@ internal static unsafe partial class Ui
         float eh = 22;
         _editAt = new RectF(r.X + 14, r.Y + (r.H - eh) / 2 - (_inPage ? _scroll : 0), r.W - 28, eh);
         if (_editAt is RectF e && (e.Y < PageTop || e.Bottom > H - 4)) _editAt = null;   // a real window: never half out of sight
+        Hotspot(EditHot, r, () => Win32.SetFocus(Edit));
     }
 }

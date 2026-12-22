@@ -203,7 +203,7 @@ internal static class Texts
 
     public static string ModelsTitle => T("Models", "Μοντέλα");
     public static string ModelsSub => T("Pick the model that fixes your typing. They all run on this PC, and switching takes a moment.",
-        "Διαλέξτε το μοντέλο που διορθώνει ό,τι γράφετε. Όλα τρέχουν σε αυτόν τον υπολογιστή και η αλλαγή γίνεται αμέσως.");
+        "Διαλέξτε το μοντέλο που διορθώνει ό,τι γράφετε. Όλα τρέχουν σε αυτόν τον υπολογιστή και η αλλαγή παίρνει μια στιγμή.");
     public static string InUse => T("In use", "Σε χρήση");
     public static string LoadingModel(string name) => T($"Loading {name}…", $"Φόρτωση: {name}…");
     public static string ModelFacts(long parameters, int layers, int hidden) =>

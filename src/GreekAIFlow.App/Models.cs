@@ -150,14 +150,15 @@ internal static class Models
             var fixer = FixHead.Load(path, int8: true);   // 8-bit: about twice as fast, the same fixes in the tests
             return (fixer.Trunk, fixer);
         }
-        return (CharModel.Load(path), null);
+        return (CharModel.Load(path, int8: true), null);
     }
 
     public static CharModel LoadBuiltIn()
     {
         using Stream stream = typeof(Models).Assembly.GetManifestResourceStream(BuiltInResource)
                               ?? throw new FileNotFoundException("The model is missing from the exe.");
-        return CharModel.Load(stream);
+        // 8-bit weights, as in every test: the same words as 32-bit, in little over half the time.
+        return CharModel.Load(stream, int8: true);
     }
 
     /// <summary>Loads a model in the background, then makes it the one in use (and remembers the choice).</summary>

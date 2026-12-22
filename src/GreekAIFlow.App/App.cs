@@ -216,7 +216,7 @@ internal static unsafe class App
         {
             try
             {
-                var speller = SpellModel.Load(Models.PathOf(info));
+                var speller = SpellModel.Load(Models.PathOf(info), int8: true);
                 OnMain(() =>
                 {
                     SpellerLoading = false;
@@ -389,7 +389,7 @@ internal static unsafe class App
                     if (wParam == HotkeyId) Toggle();
                     return 0;
                 case Win32.WM_TIMER:
-                    if (wParam == (nint)FlushTimer) { FlushWhenPaused(); RenewHookWhenIdle(); }
+                    if (wParam == (nint)FlushTimer) { FlushWhenPaused(); RenewHookWhenIdle(); SaveWhenIdle(); }
                     else if (wParam == (nint)UpdateTimer && DateTime.Now >= _nextUpdateCheck)
                     {
                         _nextUpdateCheck = NextTen();
@@ -738,6 +738,16 @@ internal static unsafe class App
         _renewHook = false;
     }
 
+    private static bool _saveDue;
+
+    /// <summary>Saves the count of fixes once typing pauses: a slow disk must not hold up a key.</summary>
+    private static void SaveWhenIdle()
+    {
+        if (!_saveDue || Environment.TickCount64 - _lastKeyAt < 1000) return;
+        _saveDue = false;
+        _settings.Save();
+    }
+
     /// <summary>With spelling on, the last word is judged when the next one ends, or here, once typing pauses.</summary>
     private static void FlushWhenPaused()
     {
@@ -757,7 +767,7 @@ internal static unsafe class App
         {
             FixesSession++;
             _settings.FixesTotal++;
-            if (FixesSession % 25 == 0) _settings.Save();
+            if (FixesSession % 25 == 0) _saveDue = true;
             Ui.Refresh();
         }
         foreach (Output o in Send)

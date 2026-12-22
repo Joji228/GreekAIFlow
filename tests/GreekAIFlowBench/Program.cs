@@ -102,6 +102,7 @@ for (int i = 1; i < args.Length; i++)
         case "--search_width": searchWidth = int.Parse(args[++i]); break;
         case "--search_letters": searchLetters = int.Parse(args[++i]); break;
         case "--search_keep": searchKeep = int.Parse(args[++i]); break;
+        case "--too_slow": Box.TooSlowMs = double.Parse(args[++i]); break;   // as the app: a slower key goes through untouched
         case "--int8": break;   // read above, when the model is loaded
         case "--frames": frames = args[++i]; Box.Frames = new(); break;
         case "--skip":
@@ -168,6 +169,7 @@ Box.Times.Sort();
 double Pct(double q) => Box.Times.Count == 0 ? 0 : Box.Times[Math.Min(Box.Times.Count - 1, (int)(q * Box.Times.Count))];
 Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordEnds):F2} ms per word end on average, " +
                         $"99% under {Pct(0.99):F1} ms, 99.9% under {Pct(0.999):F1} ms, worst {worst:F1} ms" +
+                        (Box.TooSlowMs > 0 ? $"; {Box.SlowKeys} keys over {Box.TooSlowMs} ms thrown away" : "") +
                         (dropped > 0 ? $"; {dropped} spelling checks dropped for time" : "") +
                         (head != null ? $"; trunk read {head.CharsRead / (double)Math.Max(1, wordEnds):F1} characters per word end for fixes, {head.Dropped} checks out of time" : "") +
                         (typos != null ? $"; typo search ran on {typos.Searched} words ({typos.Skipped} skipped, {typos.GaveUp} given up at the time limit), {typos.Steps / (double)Math.Max(1, typos.Searched):F0} model steps each" : "") +
@@ -190,7 +192,8 @@ sealed class Box(LayoutEngine engine, Layout active)
     private readonly StringBuilder _text = new();
     private Key? _dead;
     public string Text => _text.ToString();
-    public static double TotalMs;
+    public static double TotalMs, TooSlowMs;
+    public static long SlowKeys;
     public static readonly List<double> Times = new();
     public static readonly List<(double Ms, bool End)> KeyTimes = new();
     /// <summary>With --frames: the text and keyboard after every key (and after the pause at the end).</summary>
@@ -243,6 +246,7 @@ sealed class Box(LayoutEngine engine, Layout active)
         double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
         if (ends) { WordEnds++; TotalMs += ms; Times.Add(ms); Worst = Math.Max(Worst, ms); }
         KeyTimes.Add((ms, ends));
+        if (TooSlowMs > 0 && ms > TooSlowMs) { SlowKeys++; engine.Reset(); Apply(e); return; }
         if (!a.Swallow) { Apply(e); return; }
         if (a.SendKeyFirst) Apply(e);
         _dead = null;

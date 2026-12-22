@@ -102,6 +102,26 @@ class CC1Lessons(BF.LessonStream):
             idx, msk, lens = pack_windows([(x[i].tolist(), n[i]) for i in range(len(n))], x.shape[1], space)
             yield x, a, b, pad, idx, msk, lens
 
+# ------------------------------------------------------------------ warm start
+def load_keyboard(model, vocab, path):
+    """Copies a keyboard model (.gafm, float32: Epsilon 1.1) of the same size into the trunk. Characters are matched by
+    name; those it does not know keep their fresh start."""
+    b = Path(path).read_bytes()
+    n = int.from_bytes(b[8:12], "little"); head = json.loads(b[12:12 + n]); at = 12 + n
+    old = {c: i for i, c in enumerate(head["vocab"])}
+    both = [(i, old[c]) for i, c in enumerate(vocab) if c in old]
+    new, was = [i for i, _ in both], [j for _, j in both]
+    sd = model.state_dict()
+    for t in head["tensors"]:
+        size = int(np.prod(t["shape"]))
+        w = torch.from_numpy(np.frombuffer(b, "<f4", size, at).reshape(t["shape"]).copy()); at += 4 * size
+        if t["name"] in ("embed.weight", "out.weight", "out.bias"): sd[t["name"]][new] = w[was]
+        else:
+            if sd[t["name"]].shape != w.shape: raise SystemExit(f"--init_trunk: {t['name']} is {tuple(w.shape)}, CC1's is {tuple(sd[t['name']].shape)}")
+            sd[t["name"]].copy_(w)
+    model.load_state_dict(sd)
+    return len(both)
+
 # ------------------------------------------------------------------ teachers
 def load_teacher(kind, device):
     env = os.environ.get("CC1_" + kind.upper())
@@ -214,6 +234,11 @@ def train(args, minutes, resume, tag):
     vocab = lib.vocab
     hidden, layers, head = (64, 1, 32) if args.tiny else (args.hidden, args.layers, args.head)
     model = CC1(len(vocab), hidden, layers, head).to(device)
+    if args.init_trunk and not (resume and (resume / "state.pt").exists()):
+        hits = sorted(BR.IN.rglob("epsilon-1.1.gafm")) if args.init_trunk == "auto" else [Path(args.init_trunk)]
+        if not hits: raise SystemExit("--init_trunk auto: no epsilon-1.1.gafm in the inputs")
+        known = load_keyboard(model, vocab, hits[0])
+        if rank == 0: print(f"[{tag}] trunk from {hits[0]} ({known} of {len(vocab)} characters)", flush=True)
     reader = fixer = None
     if not args.no_teachers:
         reader, rv = load_teacher("reader", device); fixer, fv = load_teacher("fixer", device)
@@ -358,6 +383,7 @@ def main():
     ap.add_argument("--save_every", type=float, default=30)
     ap.add_argument("--eval_every", type=int, default=5000)
     ap.add_argument("--dev_chars", type=int, default=200_000)
+    ap.add_argument("--init_trunk", default="")              # a .gafm keyboard model to start from, or "auto" (in the inputs)
     ap.add_argument("--resume_from", default="")              # a folder with state.pt, or "auto": the CC run in the inputs
     ap.add_argument("--fresh_clock", action="store_true")
     ap.add_argument("--dry_run", action="store_true")

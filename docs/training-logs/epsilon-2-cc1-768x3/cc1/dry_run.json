@@ -1,0 +1,21 @@
+{
+ "steps_first": 781,
+ "steps_after_resume": 1041,
+ "resume_ok": true,
+ "chars_per_second": 81743,
+ "full_run_chars_in_480_min": 2354187120,
+ "epsilon_11_dev_bits": {
+  "forum_el": 1.8659,
+  "mixtape_el": 1.7538,
+  "news_el": 1.6714,
+  "reviews_el": 2.1238,
+  "subs_el": 1.7266,
+  "subs_en": 1.7085,
+  "tweets_el": 2.195,
+  "web_el": 1.7435,
+  "web_en": 1.9928,
+  "wiki_el": 1.6282,
+  "wiki_en": 1.7487,
+  "mix": 1.766
+ }
+}

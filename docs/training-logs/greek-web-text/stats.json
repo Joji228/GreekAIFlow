@@ -1,0 +1,238 @@
+{
+ "files": [
+  {
+   "file": "000_00000",
+   "docs": 2759000,
+   "general_docs": 121672,
+   "forum_docs": 24135,
+   "general_chars": 343771724,
+   "forum_chars": 71317630,
+   "held": 79,
+   "minutes": 26.6,
+   "download_min": 1.4
+  },
+  {
+   "file": "000_00001",
+   "docs": 2756000,
+   "general_docs": 122452,
+   "forum_docs": 24100,
+   "general_chars": 342930768,
+   "forum_chars": 70025767,
+   "held": 56,
+   "minutes": 26.3,
+   "download_min": 1.4
+  },
+  {
+   "file": "000_00002",
+   "docs": 2769000,
+   "general_docs": 122560,
+   "forum_docs": 24309,
+   "general_chars": 344889246,
+   "forum_chars": 70477416,
+   "held": 64,
+   "minutes": 26.6,
+   "download_min": 1.4
+  },
+  {
+   "file": "000_00003",
+   "docs": 2781000,
+   "general_docs": 122893,
+   "forum_docs": 24305,
+   "general_chars": 342876967,
+   "forum_chars": 69625126,
+   "held": 70,
+   "minutes": 26.1,
+   "download_min": 1.4
+  },
+  {
+   "file": "001_00000",
+   "docs": 2933000,
+   "general_docs": 129457,
+   "forum_docs": 25663,
+   "general_chars": 342194961,
+   "forum_chars": 64183641,
+   "held": 42,
+   "minutes": 26.1,
+   "download_min": 0.5
+  },
+  {
+   "file": "001_00001",
+   "docs": 2938000,
+   "general_docs": 129756,
+   "forum_docs": 25793,
+   "general_chars": 340044161,
+   "forum_chars": 66182662,
+   "held": 44,
+   "minutes": 26.2,
+   "download_min": 0.8
+  },
+  {
+   "file": "001_00002",
+   "docs": 2945000,
+   "general_docs": 130181,
+   "forum_docs": 26216,
+   "general_chars": 344612959,
+   "forum_chars": 65565163,
+   "held": 28,
+   "minutes": 26.9,
+   "download_min": 0.9
+  },
+  {
+   "file": "001_00003",
+   "docs": 2942000,
+   "general_docs": 130374,
+   "forum_docs": 26057,
+   "general_chars": 344441156,
+   "forum_chars": 65612657,
+   "held": 43,
+   "minutes": 26.9,
+   "download_min": 0.9
+  },
+  {
+   "file": "002_00000",
+   "docs": 3004000,
+   "general_docs": 133070,
+   "forum_docs": 28856,
+   "general_chars": 342280530,
+   "forum_chars": 71466467,
+   "held": 39,
+   "minutes": 26.8,
+   "download_min": 0.6
+  },
+  {
+   "file": "002_00001",
+   "docs": 3006000,
+   "general_docs": 133246,
+   "forum_docs": 29351,
+   "general_chars": 344075130,
+   "forum_chars": 71626611,
+   "held": 33,
+   "minutes": 26.5,
+   "download_min": 0.5
+  },
+  {
+   "file": "002_00002",
+   "docs": 2999000,
+   "general_docs": 132477,
+   "forum_docs": 28887,
+   "general_chars": 341326570,
+   "forum_chars": 69575485,
+   "held": 35,
+   "minutes": 26.5,
+   "download_min": 0.7
+  },
+  {
+   "file": "002_00003",
+   "docs": 3004000,
+   "general_docs": 132852,
+   "forum_docs": 29004,
+   "general_chars": 345405961,
+   "forum_chars": 71110275,
+   "held": 43,
+   "minutes": 27.1,
+   "download_min": 0.7
+  },
+  {
+   "file": "003_00000",
+   "docs": 2991000,
+   "general_docs": 132524,
+   "forum_docs": 30769,
+   "general_chars": 343372154,
+   "forum_chars": 75024759,
+   "held": 25,
+   "minutes": 27.3,
+   "download_min": 0.5
+  },
+  {
+   "file": "003_00001",
+   "docs": 2987000,
+   "general_docs": 133038,
+   "forum_docs": 31397,
+   "general_chars": 346619804,
+   "forum_chars": 74421783,
+   "held": 33,
+   "minutes": 27.3,
+   "download_min": 0.7
+  },
+  {
+   "file": "003_00002",
+   "docs": 2981000,
+   "general_docs": 131603,
+   "forum_docs": 30976,
+   "general_chars": 344395028,
+   "forum_chars": 75465223,
+   "held": 40,
+   "minutes": 26.1,
+   "download_min": 0.3
+  },
+  {
+   "file": "003_00003",
+   "docs": 2984000,
+   "general_docs": 131726,
+   "forum_docs": 30831,
+   "general_chars": 343710243,
+   "forum_chars": 75088444,
+   "held": 29,
+   "minutes": 26.2,
+   "download_min": 0.3
+  },
+  {
+   "file": "004_00000",
+   "docs": 246183,
+   "general_docs": 10875,
+   "forum_docs": 2446,
+   "general_chars": 28438473,
+   "forum_chars": 5821393,
+   "held": 3,
+   "minutes": 2.5,
+   "download_min": 0.0
+  },
+  {
+   "file": "004_00001",
+   "docs": 196805,
+   "general_docs": 8572,
+   "forum_docs": 1920,
+   "general_chars": 22557676,
+   "forum_chars": 4618379,
+   "held": 1,
+   "minutes": 2.2,
+   "download_min": 0.0
+  },
+  {
+   "file": "004_00002",
+   "docs": 130026,
+   "general_docs": 5768,
+   "forum_docs": 1366,
+   "general_chars": 15826566,
+   "forum_chars": 3645078,
+   "held": 1,
+   "minutes": 1.8,
+   "download_min": 0.0
+  },
+  {
+   "file": "004_00003",
+   "docs": 69059,
+   "general_docs": 2950,
+   "forum_docs": 733,
+   "general_chars": 7384667,
+   "forum_chars": 1643895,
+   "held": 0,
+   "minutes": 1.2,
+   "download_min": 0.0
+  }
+ ],
+ "merged": [
+  {
+   "file": "web_el.txt.gz",
+   "chars": 5385357853,
+   "lines": 11936356,
+   "repeats_dropped": 432770
+  },
+  {
+   "file": "web_forum_el.txt.gz",
+   "chars": 1041382440,
+   "lines": 2292262,
+   "repeats_dropped": 227581
+  }
+ ]
+}

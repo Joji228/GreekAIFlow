@@ -37,7 +37,15 @@ public sealed class TypoSearch
     public long Searched { get; private set; }
     public long Skipped { get; private set; }
     public long Steps { get; private set; }
-    /// <summary>Words whose search ran past <see cref="BudgetMs"/>.</summary>
+    /// <summary>The most all the searches of one key may take together (see <see cref="NewKey"/>); 0: no limit.
+    /// A key can need two: the word just typed and the one before it.</summary>
+    public double KeyBudgetMs { get; set; }
+    private long _keyDeadline = long.MaxValue;
+    /// <summary>A key is being handled: the searches from here on share its time.</summary>
+    public void NewKey() =>
+        _keyDeadline = KeyBudgetMs > 0 ? Stopwatch.GetTimestamp() + (long)(KeyBudgetMs * Stopwatch.Frequency / 1000) : long.MaxValue;
+
+    /// <summary>Words whose search ran past <see cref="BudgetMs"/> or the key's time.</summary>
     public long GaveUp { get; private set; }
 
     private readonly float[] _a, _aBias, _b, _line;   // the picker learned with a model of this size
@@ -115,7 +123,8 @@ public sealed class TypoSearch
         if (tail.Length == 0) tail = " ";
         if (Gate > 0 && -_model.LogProb(context, core + tail[..1]) < Gate) { Skipped++; return core; }
         Searched++;
-        long deadline = BudgetMs > 0 ? Stopwatch.GetTimestamp() + (long)(BudgetMs * Stopwatch.Frequency / 1000) : long.MaxValue;
+        long deadline = Math.Min(_keyDeadline,
+            BudgetMs > 0 ? Stopwatch.GetTimestamp() + (long)(BudgetMs * Stopwatch.Frequency / 1000) : long.MaxValue);
         var done = Words(context, core, deadline);
         if (done == null) { GaveUp++; return core; }
         if (!done.ContainsKey(core))

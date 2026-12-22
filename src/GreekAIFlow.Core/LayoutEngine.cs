@@ -179,6 +179,7 @@ public sealed class LayoutEngine
     {
         if (e.Kind == KeyKind.Modifier) return KeyAction.PassThrough;
         Speller?.NewKey();
+        Search?.NewKey();
         if (e.WithShortcut || e.Kind == KeyKind.Other) { Reset(); return KeyAction.PassThrough; }
         switch (e.Kind)
         {
@@ -294,6 +295,7 @@ public sealed class LayoutEngine
     public KeyAction Flush()
     {
         Speller?.NewKey();
+        Search?.NewKey();
         Word? p = _pending;
         _pending = null;
         if (p == null || _history.Count == 0 || _history[^1] != p || _keys.Count > 0) return KeyAction.PassThrough;

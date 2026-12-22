@@ -32,6 +32,22 @@ public class TypoSearchTests
         Assert.Equal(1, search.GaveUp);
     }
 
+    [Fact]
+    public void TheSearchesOfOneKeyShareItsTime()
+    {
+        var model = CharModel.Load(ModelPath);
+        var search = new TypoSearch(model) { KeyBudgetMs = 1e-6 };
+        CharModel.State context = model.Start();
+        search.NewKey();
+        search.Fix(context, "καλημερα", " ");
+        search.Fix(context, "καλησπερα", " ");
+        Assert.Equal(2, search.GaveUp);                       // no time left for either
+        search.KeyBudgetMs = 0;
+        search.NewKey();                                      // the next key starts over
+        search.Fix(context, "καλημερα", " ");
+        Assert.Equal(2, search.GaveUp);
+    }
+
     [Theory]
     [InlineData("τηλέφωνό", " σας περιμένει", true)]       // the next word leans on it
     [InlineData("ερωτήματός", " σας", true)]

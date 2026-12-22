@@ -241,7 +241,8 @@ def train(args, minutes, resume, tag):
         if rank == 0: print(f"[{tag}] trunk from {hits[0]} ({known} of {len(vocab)} characters)", flush=True)
     reader = fixer = None
     if not args.no_teachers:
-        reader, rv = load_teacher("reader", device); fixer, fv = load_teacher("fixer", device)
+        reader, rv = load_teacher("reader", device)
+        fixer, fv = load_teacher("fixer", device) if not args.lm_only else (None, vocab)
         if rv != vocab or fv != vocab: raise SystemExit("a teacher's alphabet differs from the Library's")
     lm_T = min(LM_T, reader.config["ctx"]) if reader is not None else LM_T
     if reader is not None and device.type == "cuda" and not args.no_compile:
@@ -274,11 +275,11 @@ def train(args, minutes, resume, tag):
                        typo_rate=tuple(float(v) for v in args.typo_rate.split(",")),
                        more_slips=args.more_slips)
     if rank == 0: print(f"[{tag}] lessons: {lesson_args}", flush=True)
-    data = iter(torch.utils.data.DataLoader(CC1Lessons(root, real[0] if real else None, args.fix_batch, seed, lesson_args), batch_size=None,
+    data = None if args.lm_only else iter(torch.utils.data.DataLoader(CC1Lessons(root, real[0] if real else None, args.fix_batch, seed, lesson_args), batch_size=None,
                                             num_workers=args.workers, pin_memory=device.type == "cuda",
                                             prefetch_factor=4 if args.workers else None))
     lib_devs = lib.dev_sets(args.dev_chars) if rank == 0 else {}
-    fix_devs = BF.load_dev(vocab) if rank == 0 else {}
+    fix_devs = BF.load_dev(vocab) if rank == 0 and not args.lm_only else {}
     if rank == 0:
         OUT.mkdir(parents=True, exist_ok=True)
         n_trunk = sum(p.numel() for n, p in model.named_parameters() if n.split(".")[0] in ("embed", "rnn", "out"))
@@ -307,31 +308,44 @@ def train(args, minutes, resume, tag):
         lr = BR.lr_at((elapsed - clock0) / total, step - step0, args.lr, args.warmup)
         for g in opt.param_groups: g["lr"] = lr
         x, y = lib.batch(args.lm_batch, lm_T, device)
-        fx, fa, fb, fpad, idx, msk, lens = next(data)
-        fx, fa, fb, fpad, idx, msk = (t.to(device, non_blocking=True) for t in (fx, fa, fb, fpad, idx, msk))
-        with torch.autocast(**ac):
-            h_lm, h_fx = model.trunk(x), model.trunk(fx)
-            lm = model.out(h_lm)
-            la, li = model.fixes(h_fx, idx, lens)
+        if data is None:          # --lm_only: the keyboard model alone, next letters only
+            with torch.autocast(**ac):
+                lm = model.out(model.trunk(x))
+                if reader is not None:
+                    with torch.no_grad(): t_lm = reader(x)
+            ce_lm = F.cross_entropy(lm.float().transpose(1, 2), y)
+            ce_fx = kd_fx = kd_lm = torch.zeros((), device=device)
+            loss = ce_lm
             if reader is not None:
-                with torch.no_grad():
-                    t_lm = reader(x)
-                    t_a, t_i = fixer(fx, fpad)
-        ce_lm = F.cross_entropy(lm.float().transpose(1, 2), y)
-        flat = lambda t, fill: torch.cat([t.reshape(-1), t.new_full((1,), fill)])[idx]
-        ya, yi = flat(fa, -100), flat(fb, -100)
-        ya = torch.where(msk, ya, -100); yi = torch.where(msk, yi, -100)
-        ce_fx = F.cross_entropy(la.float().transpose(1, 2), ya, ignore_index=-100) + F.cross_entropy(li.float().transpose(1, 2), yi, ignore_index=-100)
-        if reader is not None:
-            kd_lm = kd(lm, t_lm, torch.ones_like(y, dtype=torch.float))
-            V = t_a.shape[-1]; W = t_i.shape[-1]
-            ta = torch.cat([t_a.reshape(-1, V), t_a.new_zeros(1, V)])[idx]; ti = torch.cat([t_i.reshape(-1, W), t_i.new_zeros(1, W)])[idx]
-            m = (ya != -100).float()
-            kd_fx = kd(la, ta, m) + kd(li, ti, m)
-            loss = (1 - args.kd_lm) * ce_lm + args.kd_lm * kd_lm + args.fix_weight * ((1 - args.kd_fix) * ce_fx + args.kd_fix * kd_fx)
+                kd_lm = kd(lm, t_lm, torch.ones_like(y, dtype=torch.float))
+                loss = (1 - args.kd_lm) * ce_lm + args.kd_lm * kd_lm
+            fpad = torch.ones((0,), dtype=torch.bool, device=device)
         else:
-            kd_lm = kd_fx = torch.zeros((), device=device)
-            loss = ce_lm + args.fix_weight * ce_fx
+            fx, fa, fb, fpad, idx, msk, lens = next(data)
+            fx, fa, fb, fpad, idx, msk = (t.to(device, non_blocking=True) for t in (fx, fa, fb, fpad, idx, msk))
+            with torch.autocast(**ac):
+                h_lm, h_fx = model.trunk(x), model.trunk(fx)
+                lm = model.out(h_lm)
+                la, li = model.fixes(h_fx, idx, lens)
+                if reader is not None:
+                    with torch.no_grad():
+                        t_lm = reader(x)
+                        t_a, t_i = fixer(fx, fpad)
+            ce_lm = F.cross_entropy(lm.float().transpose(1, 2), y)
+            flat = lambda t, fill: torch.cat([t.reshape(-1), t.new_full((1,), fill)])[idx]
+            ya, yi = flat(fa, -100), flat(fb, -100)
+            ya = torch.where(msk, ya, -100); yi = torch.where(msk, yi, -100)
+            ce_fx = F.cross_entropy(la.float().transpose(1, 2), ya, ignore_index=-100) + F.cross_entropy(li.float().transpose(1, 2), yi, ignore_index=-100)
+            if reader is not None:
+                kd_lm = kd(lm, t_lm, torch.ones_like(y, dtype=torch.float))
+                V = t_a.shape[-1]; W = t_i.shape[-1]
+                ta = torch.cat([t_a.reshape(-1, V), t_a.new_zeros(1, V)])[idx]; ti = torch.cat([t_i.reshape(-1, W), t_i.new_zeros(1, W)])[idx]
+                m = (ya != -100).float()
+                kd_fx = kd(la, ta, m) + kd(li, ti, m)
+                loss = (1 - args.kd_lm) * ce_lm + args.kd_lm * kd_lm + args.fix_weight * ((1 - args.kd_fix) * ce_fx + args.kd_fix * kd_fx)
+            else:
+                kd_lm = kd_fx = torch.zeros((), device=device)
+                loss = ce_lm + args.fix_weight * ce_fx
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
         if ddp:      # average the gradients by hand: the trunk runs twice per step, which DDP's hooks do not allow
@@ -383,6 +397,7 @@ def main():
     ap.add_argument("--save_every", type=float, default=30)
     ap.add_argument("--eval_every", type=int, default=5000)
     ap.add_argument("--dev_chars", type=int, default=200_000)
+    ap.add_argument("--lm_only", action="store_true")       # train the keyboard model alone (CC2), no fix head
     ap.add_argument("--init_trunk", default="")              # a .gafm keyboard model to start from, or "auto" (in the inputs)
     ap.add_argument("--resume_from", default="")              # a folder with state.pt, or "auto": the CC run in the inputs
     ap.add_argument("--fresh_clock", action="store_true")

@@ -189,17 +189,16 @@ public sealed class CharModel
                 short[]?[] iq = input.Select(Q).ToArray();
                 Rows(g, n, (r0, r1) =>
                 {
-                    for (int r = r0; r < r1; r++)
-                        for (int b = 0; b < n; b++) gx[b * g + r] = wih.Dot(r, input[b], iq[b]) + bih[r];
+                    for (int r = r0; r < r1; r++) wih.RowTimes(r, input, iq, gx, g, bih[r]);
                 });
             }
             Matrix whh = _whh[l]; float[] bhh = _bhh[l];
             int layer = l;
-            short[]?[] hq = states.Select(st => Q(st.H[layer])).ToArray();
+            float[][] before = states.Select(st => st.H[layer]).ToArray();
+            short[]?[] hq = before.Select(Q).ToArray();
             Rows(g, n, (r0, r1) =>
             {
-                for (int r = r0; r < r1; r++)
-                    for (int b = 0; b < n; b++) gh[b * g + r] = whh.Dot(r, states[b].H[layer], hq[b]) + bhh[r];
+                for (int r = r0; r < r1; r++) whh.RowTimes(r, before, hq, gh, g, bhh[r]);
             });
             for (int b = 0; b < n; b++)
             {
@@ -222,11 +221,11 @@ public sealed class CharModel
     {
         int n = states.Count, V = _vocabSize, H = _hidden;
         int top = _layers - 1;
-        short[]?[] hq = states.Select(st => Q(st.H[top])).ToArray();
+        float[][] last = states.Select(st => st.H[top]).ToArray();
+        short[]?[] hq = last.Select(Q).ToArray();
         Rows(V, n, (v0, v1) =>
         {
-            for (int v = v0; v < v1; v++)
-                for (int b = 0; b < n; b++) logp[b * V + v] = _wout.Dot(v, states[b].H[top], hq[b]) + _bout[v];
+            for (int v = v0; v < v1; v++) _wout.RowTimes(v, last, hq, logp, V, _bout[v]);
         });
         for (int b = 0; b < n; b++)
         {

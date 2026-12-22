@@ -6,6 +6,8 @@
 // --cc2_agree M (both heads must agree; the writer margin may be as low as M), --cc2_agree_name M, --cc2_writer_only.
 // --speller: judge spelling with Epsilon 1 Spellcheck (--spell_sure, --spell_name_sure, --spell_context_chars,
 // --spell_wait: no accents at once, --one_core: the spellcheck model on one core).
+// --search: the typo search (--search_margin, --search_gate, --search_width, --search_letters, --search_keep,
+// --search_budget: ms).
 // --stream N: type N cases one after another into the same text box, without starting over (long texts).
 // --key_times FILE: the engine's time for every key, one "ms word_end(0/1)" per line (for typing-speed checks).
 // --skip: cases whose id is already in DONE.jsonl are not run again (to continue an interrupted run with >>).
@@ -28,6 +30,12 @@ int stream = 1;
 string? keyTimes = null;
 string? frames = null;
 string[] keep = [];
+bool search = false;
+string? searchDump = null;
+double searchMargin = 1.0, searchGate = 0, searchBudget = 0;
+int searchWidth = 64, searchLetters = 14, searchKeep = 24;
+bool picker = true;
+double pickerMargin = 1.0;
 for (int i = 1; i < args.Length; i++)
 {
     switch (args[i])
@@ -82,6 +90,16 @@ for (int i = 1; i < args.Length; i++)
         case "--keep": keep = args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries); break;
         case "--stream": stream = int.Parse(args[++i]); break;
         case "--key_times": keyTimes = args[++i]; break;
+        case "--search": search = true; break;
+        case "--search_dump": search = true; searchDump = args[++i]; break;
+        case "--no_picker": picker = false; break;
+        case "--picker_margin": pickerMargin = double.Parse(args[++i]); break;
+        case "--search_margin": searchMargin = double.Parse(args[++i]); break;
+        case "--search_gate": searchGate = double.Parse(args[++i]); break;
+        case "--search_budget": searchBudget = double.Parse(args[++i]); break;
+        case "--search_width": searchWidth = int.Parse(args[++i]); break;
+        case "--search_letters": searchLetters = int.Parse(args[++i]); break;
+        case "--search_keep": searchKeep = int.Parse(args[++i]); break;
         case "--int8": break;   // read above, when the model is loaded
         case "--frames": frames = args[++i]; Box.Frames = new(); break;
         case "--skip":
@@ -93,6 +111,13 @@ for (int i = 1; i < args.Length; i++)
         default: files.Add(args[i]); break;
     }
 }
+TypoSearch? typos = search ? new TypoSearch(model) { Margin = searchMargin, Gate = searchGate, BudgetMs = searchBudget, Width = searchWidth, Letters = searchLetters, Keep = searchKeep, UsePicker = picker, PickerMargin = pickerMargin } : null;
+// --search_dump: every searched word and its candidates, with the case it came from (what the picker learns from).
+StreamWriter? dump = searchDump == null ? null : new StreamWriter(searchDump, false, new UTF8Encoding(false));
+string caseId = "";
+if (dump != null)
+    typos!.Seen = (core, tail, cands) => dump.WriteLine(string.Join('\t',
+        new[] { caseId, core, tail }.Concat(cands.Select(c => $"{c.Word}|{c.Lm:F3}|{c.After:F3}|{c.Slips:x}"))));
 long words = 0, wordEnds = 0, dropped = 0;
 Stopwatch engineTime = new();
 double worst = 0;
@@ -112,8 +137,9 @@ foreach (string path in files)
 for (int first = 0; first < cases.Count; first += stream)
 {
     var group = cases.Skip(first).Take(stream).ToList();
+    caseId = group[0].Id;
     head?.Reset();
-    LayoutEngine engine = new LayoutEngine(model, settings) { Speller = (ISpeller?)cc1 ?? (ISpeller?)cc2 ?? speller };
+    LayoutEngine engine = new LayoutEngine(model, settings) { Speller = (ISpeller?)speller ?? (ISpeller?)cc1 ?? cc2, Search = typos };
     engine.ReplaceKeptWords(keep);
     Box box = new Box(engine, group[0].Start);
     // One long text: each case's words follow the last case's, as if typed in one go.
@@ -133,6 +159,7 @@ for (int first = 0; first < cases.Count; first += stream)
     dropped += engine.SpellChecksDropped;
     worst = Math.Max(worst, box.Worst);
 }
+dump?.Dispose();
 if (frames != null) File.WriteAllLines(frames, Box.Frames!.Select(f => Row(f.Layout == Layout.Greek ? "el" : "en", f.Text)));
 if (keyTimes != null) File.WriteAllLines(keyTimes, Box.KeyTimes.Select(k => $"{k.Ms:F3} {(k.End ? 1 : 0)}"));
 Box.Times.Sort();
@@ -141,6 +168,7 @@ Console.Error.WriteLine($"{words} words; engine {Box.TotalMs / Math.Max(1, wordE
                         $"99% under {Pct(0.99):F1} ms, 99.9% under {Pct(0.999):F1} ms, worst {worst:F1} ms" +
                         (dropped > 0 ? $"; {dropped} spelling checks dropped for time" : "") +
                         (head != null ? $"; trunk read {head.CharsRead / (double)Math.Max(1, wordEnds):F1} characters per word end for fixes, {head.Dropped} checks out of time" : "") +
+                        (typos != null ? $"; typo search ran on {typos.Searched} words ({typos.Skipped} skipped, {typos.GaveUp} given up at the time limit), {typos.Steps / (double)Math.Max(1, typos.Searched):F0} model steps each" : "") +
                         (speller != null ? $"; spellcheck model ran {speller.Runs / (double)Math.Max(1, wordEnds):F2} times per word end" : ""));
 
 /// <summary>One output line, {"id", "got"} (written by hand so the bench also builds ahead of time).</summary>

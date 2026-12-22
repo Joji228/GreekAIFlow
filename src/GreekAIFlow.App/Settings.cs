@@ -25,7 +25,8 @@ internal sealed class Settings
     /// <summary>Programs where the app stays off, by file name ("keepass.exe").</summary>
     /// <summary>The model in use: a file name in the models folder, or empty for the one built in.</summary>
     public string Model = "";
-    /// <summary>Developer mode: unlocked by clicking the version line on the About page 7 times; shows test models.</summary>
+    /// <summary>Developer mode: unlocked by clicking the version line on the About page 7 times; shows test models and turns the typo
+    /// search on.</summary>
     public bool Developer;
     public SortedSet<string> OffIn = new(StringComparer.OrdinalIgnoreCase);
 

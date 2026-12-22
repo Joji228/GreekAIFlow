@@ -536,6 +536,12 @@ internal static unsafe class App
             Fixer.Sure = _settings.Sureness switch { 0 => 0.9, 2 => 0.5, _ => 0.7 };
             Fixer.AccentSure = _settings.Sureness switch { 0 => 0.5, 2 => 0.3, _ => 0.35 };
         }
+        // Developer mode tries the typo search (TypoSearch) before the spellcheck model; a CC1 model does its own fixes.
+        bool search = _settings.Developer && Fixer == null;
+        if (search != (_engine.Search != null))
+            _engine.Search = search
+                ? new TypoSearch(Model) { Gate = 11, PickerMargin = 1.0, Width = 24, Letters = 12, Keep = 10, BudgetMs = 80 }   // 80: see TooSlowMs
+                : null;
         if ((!_settings.Spellcheck || Fixer != null) && Speller != null) DropSpeller();
         else if (_settings.Spellcheck && Fixer == null && Speller == null) LoadSpeller();
         _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app) && (Ui.Handle == 0 || _foreground != Ui.Handle);

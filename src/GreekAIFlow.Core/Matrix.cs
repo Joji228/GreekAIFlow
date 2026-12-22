@@ -57,6 +57,49 @@ internal sealed class Matrix
 
     public bool NeedsQuantized => _q != null;
 
+    /// <summary>
+    /// Row r times each of many vectors: dst[b * stride + r] = row · x[b] + bias. With 8-bit weights and AVX2, four
+    /// vectors share each load of the weights, which makes a batch several times cheaper than one <see cref="Dot(int, float[], short[])"/> each.
+    /// </summary>
+    public void RowTimes(int r, IReadOnlyList<float[]> x, short[]?[] xq, float[] dst, int stride, float bias)
+    {
+        int n = x.Count, b = 0;
+        if (_q != null && Avx2.IsSupported && Cols >= 16)
+        {
+            ref sbyte w = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_q), r * Cols);
+            float scale = _rowScale![r];
+            for (; b + 4 <= n; b += 4)
+            {
+                ref short a0 = ref MemoryMarshal.GetArrayDataReference(xq[b]!);
+                ref short a1 = ref MemoryMarshal.GetArrayDataReference(xq[b + 1]!);
+                ref short a2 = ref MemoryMarshal.GetArrayDataReference(xq[b + 2]!);
+                ref short a3 = ref MemoryMarshal.GetArrayDataReference(xq[b + 3]!);
+                Vector256<int> s0 = Vector256<int>.Zero, s1 = Vector256<int>.Zero, s2 = Vector256<int>.Zero, s3 = Vector256<int>.Zero;
+                int i = 0;
+                for (; i + 16 <= Cols; i += 16)
+                {
+                    Vector256<short> v = Avx2.ConvertToVector256Int16(Vector128.LoadUnsafe(ref w, (nuint)i));
+                    s0 = Avx2.Add(s0, Avx2.MultiplyAddAdjacent(v, Vector256.LoadUnsafe(ref a0, (nuint)i)));
+                    s1 = Avx2.Add(s1, Avx2.MultiplyAddAdjacent(v, Vector256.LoadUnsafe(ref a1, (nuint)i)));
+                    s2 = Avx2.Add(s2, Avx2.MultiplyAddAdjacent(v, Vector256.LoadUnsafe(ref a2, (nuint)i)));
+                    s3 = Avx2.Add(s3, Avx2.MultiplyAddAdjacent(v, Vector256.LoadUnsafe(ref a3, (nuint)i)));
+                }
+                int t0 = Vector256.Sum(s0), t1 = Vector256.Sum(s1), t2 = Vector256.Sum(s2), t3 = Vector256.Sum(s3);
+                for (; i < Cols; i++)
+                {
+                    int v = Unsafe.Add(ref w, i);
+                    t0 += v * Unsafe.Add(ref a0, i); t1 += v * Unsafe.Add(ref a1, i);
+                    t2 += v * Unsafe.Add(ref a2, i); t3 += v * Unsafe.Add(ref a3, i);
+                }
+                dst[b * stride + r] = t0 * scale + bias;
+                dst[(b + 1) * stride + r] = t1 * scale + bias;
+                dst[(b + 2) * stride + r] = t2 * scale + bias;
+                dst[(b + 3) * stride + r] = t3 * scale + bias;
+            }
+        }
+        for (; b < n; b++) dst[b * stride + r] = Dot(r, x[b], xq[b]) + bias;
+    }
+
     private static int DotInt8(sbyte[] w, int offset, ReadOnlySpan<short> a, int n)
     {
         ref sbyte wr = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(w), offset);

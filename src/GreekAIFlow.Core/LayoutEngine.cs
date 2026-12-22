@@ -143,6 +143,9 @@ public sealed class LayoutEngine
     /// <summary>A spelling model (Epsilon 1.1 Spellcheck, or CC1's fix head): when set, Greek spelling is judged by it
     /// instead of by candidates and margins.</summary>
     public ISpeller? Speller { get; set; }
+    /// <summary>Typo search (needs <see cref="LayoutSettings.Spelling"/>): asked first when a word is judged; the
+    /// speller has its say only when the search leaves the word as it is.</summary>
+    public TypoSearch? Search { get; set; }
 
     /// <summary>Raised when the user undoes a fix or swaps a word back, with the word as typed.</summary>
     public event Action<string>? WordKeptAsTyped;
@@ -230,7 +233,7 @@ public sealed class LayoutEngine
         CharModel.State prevBefore = StateBefore(pi);
         string prevToken = TokenBefore(pi), prevScreen = prev.Screen;
         // Now: ending the word below may drop the oldest word from the history, which moves every index by one.
-        string prevLeft = Speller != null ? TextBefore(pi) : "";
+        string prevLeft = Speller != null || Search != null ? TextBefore(pi) : "";
         var (shown, eats) = Keyboard.Render(_keys, _wordLayout);
         Layout active = boundary.Layout;
         _nowPrev = prev;
@@ -613,6 +616,7 @@ public sealed class LayoutEngine
         int start = 0, end = text.Length;
         while (start < end && !char.IsLetter(text[start])) start++;
         while (end > start && !char.IsLetter(text[end - 1])) end--;
+        if (Search != null && SearchWord(context, text, start, end, left ?? TextBefore(_history.Count), right ?? tail) is string found) return found;
         if (Speller != null) return SpellWithModel(text, start, end, left ?? TextBefore(_history.Count), right ?? tail);
         string core = text[start..end];
         List<string> cands = Spelling.Candidates(core);
@@ -632,6 +636,28 @@ public sealed class LayoutEngine
             if (top > 0 && scores[top] - scores[0] > Settings.SpellContextMargin) _spellGuess = text[..start] + cands[top] + text[end..];
         }
         return best == core ? null : text[..start] + best + text[end..];
+    }
+
+    /// <summary>The word as the typo search writes it, or null when it leaves it alone. Names (a capital in
+    /// mid-sentence) are left alone; <paramref name="right"/> is what follows the word on screen.</summary>
+    private string? SearchWord(CharModel.State context, string text, int start, int end, string left, string right)
+    {
+        string core = text[start..end];
+        if (!SpellRules.Touchable(core)) return null;
+        if (char.IsUpper(core[0]) && SpellRules.NameLike(left + text, left.Length + start)) return null;
+        // Two accents: a word leaning on the next one ("ερωτήματός σας"). A full stop after a consonant other than ς
+        // or ν: an abbreviation ("δισ."). Stuck to a digit or a hyphen: part of a longer term ("4-φωσφο...").
+        if (core.Count(c => "άέήίόύώΐΰΆΈΉΊΌΎΏ".Contains(c)) > 1) return null;
+        string after = text[end..] + right;
+        if (after.StartsWith('.') && !"αεηιουωάέήίόύώςνϊϋ".Contains(char.ToLowerInvariant(core[^1]))) return null;
+        if (start > 0 && (text[start - 1] == '-' || char.IsDigit(text[start - 1]))) return null;
+        CharModel.State state = context;
+        if (start > 0) { state = context.Clone(); _model.Read(state, text[..start]); }
+        int last = right.Length;
+        while (last > 0 && !char.IsLetter(right[last - 1])) last--;
+        string fix = Search!.Fix(state, core, text[end..] + right[..last]);
+        if (fix == core || !SpellRules.Allowed(text, start, end, fix)) return null;
+        return text[..start] + fix + text[end..];
     }
 
     private string? SpellWithModel(string text, int start, int end, string left, string right)

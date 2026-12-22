@@ -247,7 +247,7 @@ internal static class Texts
     // ------------------------------------------------------------------ στʹ about
 
     public static string VersionLine(string v) => T($"Version {v} · Windows 10 and 11", $"Έκδοση {v} · Windows 10 και 11");
-    public static string DeveloperOn => T("Developer mode is on: CC1 is on the Models page", "Η λειτουργία προγραμματιστή είναι ενεργή: το CC1 είναι στη σελίδα Μοντέλα");
+    public static string DeveloperOn => T("Developer mode: new typo search on, CC1 on the Models page", "Λειτουργία προγραμματιστή: νέα διόρθωση λαθών, CC1 στα Μοντέλα");
     public static string Tagline => T("Type in Greek or English. The keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά. Το πληκτρολόγιο ακολουθεί.");
     public static string TaglineShort => T("Type in Greek or English.\nThe keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά.\nΤο πληκτρολόγιο ακολουθεί.");
     public static string GitHubPage => T("GitHub page", "Στο GitHub");

@@ -31,7 +31,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**State (2026-12-26):** v0.6.11 is released; 0.6.12 is on the branch `settings-0.6.12`, waiting for the owner's OK. Round two of CC2 Spellcheck is training on Kaggle (section 5d, "Current plan").
+**State (2026-12-26):** v0.6.12 is released (settings cleanup, fewer models). Round two of CC2 Spellcheck is training on Kaggle (section 5d, "Current plan").
 
 - **State (2026-12-15, 22:30 Greek time):** **Epsilon 1 Big is training on Kaggle** (notebook version 4, a restart with lower learning rates; see 5b). It should finish by about 08:00 on 16 Dec. Then download the output, compare both candidates on the dev sets against Epsilon 1, and send the owner charts. App changes since v0.5.0 are committed locally and not pushed (ask before pushing; likely v0.6.0): the Exceptions page redesign with an app picker, the "Remember words you undo" switch (off by default), a single tray click now does nothing, and a real updater (below).
 - **State (2026-12-17, about 12:30 Greek time):** **Preparing 1.0 (Epsilon 2)**, no GPU used. New training text from Kaggle (`tools/extract_kaggle.py`), Greek text with English words in Latin letters (`tools/make_codeswitch.py`), and a handwritten everyday test (`tests/everyday.txt`): Epsilon 1.1 gets only 78% of those sentences right (work messages 62%), against 99.7% on the official keyboard tests. Plan and numbers in 5d. About 35 minutes of this week's Kaggle GPU time are left, kept for a short check of the next training script.

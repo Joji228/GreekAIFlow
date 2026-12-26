@@ -102,10 +102,13 @@ internal static class Program
             string got = text.ToString();
             Check("engine", got == "θα σε πάρω τηλέφωνο αύριο το πρωί ", $"\"{got}\" in {sw.ElapsedMilliseconds} ms");
 
-            // The fast math must be in the exe: SSE4.1 (missing from a size build, about 5 times slower) and, on a processor
-            // that has AVX2, the linked C code (native/build.cmd). And it must give the same numbers as a plain loop.
-            bool avx2 = System.Runtime.Intrinsics.X86.X86Base.IsSupported && (System.Runtime.Intrinsics.X86.X86Base.CpuId(7, 0).Ebx & (1 << 5)) != 0;
-            Check("fast math", System.Runtime.Intrinsics.X86.Sse41.IsSupported && (!avx2 || FastMath.UsesAvx2), FastMath.UsesAvx2 ? "AVX2" : "SSE4.1");
+            // The fast math must be in the exe, for each processor that has it: SSE4.1 (missing from a size build, about 5 times
+            // slower) and AVX2 (the linked C code, native/build.cmd). And it must give the same numbers as a plain loop.
+            bool x86 = System.Runtime.Intrinsics.X86.X86Base.IsSupported;
+            bool sse41 = x86 && (System.Runtime.Intrinsics.X86.X86Base.CpuId(1, 0).Ecx & (1 << 19)) != 0;
+            bool avx2 = x86 && (System.Runtime.Intrinsics.X86.X86Base.CpuId(7, 0).Ebx & (1 << 5)) != 0;
+            Check("fast math", (!sse41 || System.Runtime.Intrinsics.X86.Sse41.IsSupported) && (!avx2 || FastMath.UsesAvx2),
+                FastMath.UsesAvx2 ? "AVX2" : System.Runtime.Intrinsics.X86.Sse41.IsSupported ? "SSE4.1" : "basic");
             int wrong = FastMath.Mismatches();
             Check("same sums", wrong == 0, wrong == 0 ? "" : $"{wrong} differ");
 

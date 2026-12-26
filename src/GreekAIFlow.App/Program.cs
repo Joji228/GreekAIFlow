@@ -103,7 +103,7 @@ internal static class Program
             Check("engine", got == "θα σε πάρω τηλέφωνο αύριο το πρωί ", $"\"{got}\" in {sw.ElapsedMilliseconds} ms");
 
             // False if the exe was built without the fast math (a size build), which is about 5 times slower.
-            Check("fast math", !System.Runtime.Intrinsics.X86.X86Base.IsSupported || System.Runtime.Intrinsics.X86.Avx2.IsSupported, "AVX2");
+            Check("fast math", !System.Runtime.Intrinsics.X86.X86Base.IsSupported || System.Runtime.Intrinsics.X86.Sse41.IsSupported, "SSE4.1");
 
             nint icon = IconArt.Make(32, IconArt.On);
             Check("icon", icon != 0);

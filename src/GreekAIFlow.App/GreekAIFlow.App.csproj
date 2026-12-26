@@ -15,7 +15,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- One small native exe, no .NET needed on the PC -->
     <PublishAot>true</PublishAot>
-    <!-- Not Size: a size build leaves out the AVX2 and SSE4.1 math and runs about 5 times slower (the self-test checks). -->
+    <!-- Not Size: a size build leaves out the SSE4.1 math and runs about 5 times slower (the self-test checks). -->
     <OptimizationPreference>Speed</OptimizationPreference>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <StackTraceSupport>true</StackTraceSupport>

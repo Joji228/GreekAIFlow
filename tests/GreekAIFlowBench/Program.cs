@@ -58,6 +58,7 @@ for (int i = 1; i < args.Length; i++)
         case "--cc1_name_sure": cc1!.NameSure = double.Parse(args[++i]); break;
         case "--speller": speller = SpellModel.Load(args[++i], args.Contains("--int8")); break;
         case "--one_core": if (speller != null) speller.TwoCores = false; break;
+        case "--spell_accent_sure": speller!.AccentSure = double.Parse(args[++i]); break;
         case "--spell_sure": settings = settings with { SpellSure = double.Parse(args[++i]) }; break;
         case "--spell_name_sure": settings = settings with { SpellNameSure = double.Parse(args[++i]) }; break;
         case "--spell_context_chars": settings = settings with { SpellContextChars = int.Parse(args[++i]) }; break;

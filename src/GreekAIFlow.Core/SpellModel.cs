@@ -30,6 +30,10 @@ public sealed class SpellModel : ISpeller
     /// <summary>True for a model that can add, remove and change any letter (CC2 Spellcheck).</summary>
     public bool Edits => _wins != null;
 
+    /// <summary>For a model with edit heads: how sure it must be to only add a missing accent, when that should
+    /// differ from changing letters. Null: the same as for any other fix.</summary>
+    public double? AccentSure { get; set; }
+
     /// <summary>True when the weights are kept as 8-bit numbers (see <see cref="Matrix"/>).</summary>
     public bool Int8 => _wout.Int8;
 
@@ -299,6 +303,7 @@ public sealed class SpellModel : ISpeller
         if (!changes) return (word, word);
         string guess = sb.ToString();
         if (!SpellRules.Touchable(guess)) return (word, word);     // never a space, a digit or an empty word
+        if (AccentSure is double a && SpellRules.AddsAccentOnly(word, guess)) sure = a;
         return Ruled(text, start, end, guess, least, sure, nameSure);
     }
 

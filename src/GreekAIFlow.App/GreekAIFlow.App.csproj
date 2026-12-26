@@ -10,12 +10,13 @@
     <AssemblyName>GreekAIFlow</AssemblyName>
     <Product>Greek AI Flow</Product>
     <Description>Fixes text typed in the wrong keyboard language, with a small model that runs on your computer</Description>
-    <Version>0.6.12</Version>
+    <Version>0.6.13</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- One small native exe, no .NET needed on the PC -->
     <PublishAot>true</PublishAot>
-    <OptimizationPreference>Size</OptimizationPreference>
+    <!-- Not Size: a size build leaves out the AVX2 and SSE4.1 math and runs about 5 times slower (the self-test checks). -->
+    <OptimizationPreference>Speed</OptimizationPreference>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <StackTraceSupport>true</StackTraceSupport>
     <DebugType>none</DebugType>

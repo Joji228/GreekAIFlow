@@ -48,14 +48,9 @@ public sealed class TypoSearch
     /// <summary>Words whose search ran past <see cref="BudgetMs"/> or the key's time.</summary>
     public long GaveUp { get; private set; }
 
-    private readonly float[] _a, _aBias, _b, _line;   // the picker learned with a model of this size
-
     public TypoSearch(CharModel model)
     {
         _model = model;
-        (_a, _aBias, _b, _line) = model.Hidden >= 768
-            ? (PickerWeightsBig.A, PickerWeightsBig.ABias, PickerWeightsBig.B, PickerWeightsBig.Line)
-            : (PickerWeights.A, PickerWeights.ABias, PickerWeights.B, PickerWeights.Line);
     }
 
     private const string Lower = "αβγδεζηθικλμνξοπρσςτυφχψω";
@@ -181,12 +176,12 @@ public sealed class TypoSearch
             x[k++] = i == top ? 1 : 0;
             x[k++] = (float)(c.Cost / 5);
             float score = 0;
-            for (int n = 0; n < k; n++) score += _line[n] * x[n];
+            for (int n = 0; n < k; n++) score += PickerWeights.Line[n] * x[n];
             for (int h = 0; h < PickerWeights.Hidden; h++)
             {
-                float a = _aBias[h];
-                for (int n = 0; n < k; n++) a += _a[h * k + n] * x[n];
-                score += _b[h] * MathF.Tanh(a);
+                float a = PickerWeights.ABias[h];
+                for (int n = 0; n < k; n++) a += PickerWeights.A[h * k + n] * x[n];
+                score += PickerWeights.B[h] * MathF.Tanh(a);
             }
             if (score > bestScore) { bestScore = score; best = c.Word; }
             if (c.Word == core) typedScore = score;

@@ -137,8 +137,6 @@ internal static class Texts
     public static string SpellerUpdateFailed(string name) => T(
         $"Getting {name}, the improved version, failed (no internet?). The model you have keeps working; Update tries again.",
         $"Η λήψη του {name}, της βελτιωμένης έκδοσης, απέτυχε (χωρίς internet;). Το μοντέλο που έχετε δουλεύει· η Ενημέρωση ξαναδοκιμάζει.");
-    public static string Cc1SpellDesc => T("Not used while CC1 is in use: CC1 does the spelling, accents and typos by itself, with spelling always on.",
-        "Δεν χρησιμοποιείται όσο είναι σε χρήση το CC1: το CC1 κάνει μόνο του ορθογραφία, τόνους και τυπογραφικά, με την ορθογραφία πάντα ενεργή.");
     public static string TagUpdate => T("Update", "Ενημέρωση");
     public static string Cc2SpellDesc => T(
         "Also fixes typos. In tests: 43% of typos fixed (today's model: 15%), but 15 of 1,000 correct sentences changed (today's: 7).",
@@ -191,10 +189,6 @@ internal static class Texts
     public static string BlockedTitle(string model) => T($"Paused while you test {model}", $"Σε παύση όσο δοκιμάζετε το {model}");
     public static string BlockedSpeller(string speller) => T($"It does the spelling for now, so {speller} is not used.",
         $"Κάνει αυτό την ορθογραφία, οπότε το {speller} δεν χρησιμοποιείται.");
-    public static string BlockedKeyboard => T("It does the keyboard by itself, so these models wait until you turn it off.",
-        "Διαβάζει μόνο του το πληκτρολόγιο, οπότε αυτά τα μοντέλα περιμένουν μέχρι να το κλείσετε.");
-    public static string BlockedSpellingCc1 => T("It does the spelling too, always on, so the spellcheck model is not used.",
-        "Κάνει και την ορθογραφία, πάντα ενεργή, οπότε το μοντέλο ορθογραφίας δεν χρησιμοποιείται.");
     public static string OpenDeveloper => T("Developer tab", "Ανάπτυξη");
     public static string InUse => T("In use", "Σε χρήση");
     public static string LoadingModel(string name) => T($"Loading {name}…", $"Φόρτωση: {name}…");
@@ -206,7 +200,6 @@ internal static class Texts
     public static string OpenFolder => T("Open folder", "Φάκελος");
     public static string TagBuiltIn => T("Built in", "Ενσωματωμένο");
     public static string TagRecommended => T("Recommended", "Προτείνεται");
-    public static string TagSlow => T("Slower", "Πιο αργό");
     public static string TagOld => T("Previous", "Προηγούμενο");
     public static string TagOwn => T("Your file", "Δικό σας");
     private static string MB(long bytes) => (bytes / 1e6).ToString("0", Culture);
@@ -239,9 +232,6 @@ internal static class Texts
         "Ενεργοποιήστε για να κατεβάσετε και να δοκιμάσετε μοντέλα. Όταν το κλείσετε, γυρίζει στα κανονικά.");
     public static string TestModels => T("Test models", "Δοκιμαστικά μοντέλα");
     public static string TagSpelling => T("Spelling", "Ορθογραφία");
-    public static string TagAllInOne => T("All in one", "Όλα σε ένα");
-    public static string Cc1Desc => T("One model for the keyboard, accents, spelling and typos. Slow: on an ordinary laptop it can miss words.",
-        "Ένα μοντέλο για πληκτρολόγιο, τόνους, ορθογραφία και τυπογραφικά. Αργό: σε απλό laptop μπορεί να χάνει λέξεις.");
     public static string Experiments => T("Experiments", "Πειράματα");
     public static string TypoSearch => T("New typo search", "Νέα διόρθωση τυπογραφικών");
     public static string TypoSearchDesc => T("Looks for a missing, extra or wrong letter before the spelling model checks the word.",

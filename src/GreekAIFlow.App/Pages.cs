@@ -119,7 +119,7 @@ internal static partial class Ui
             var r = new RectF(X0 + i * (tw + 12), y, tw, tileH);
             Card(c, r);
             c.Text(Caps(tiles[i].Label), r.X + 16, r.Y + 14, tw - 32, Font.Label, Pal.Stone);
-            // The value stays on one line: a long one ("Epsilon 1.1 Large") is drawn smaller.
+            // The value stays on one line: a long one ("Epsilon 1.1 Spellcheck") is drawn smaller.
             Font vf = c.Measure(tiles[i].Value, Font.Number).W <= tw - 32 ? Font.Number : Font.H2;
             var vr = new RectF(r.X + 16, r.Y + 32, tw - 32, 38);
             if (vf == Font.Number) c.Text(tiles[i].Value, vr.X, vr.Y, vr.W + 40, vf, i == 0 ? Pal.Clay : Pal.Cream);
@@ -251,7 +251,7 @@ internal static partial class Ui
         var row = new RectF(X0, y, CW, h);
         Card(c, row);
         const string id = "s:speller";
-        bool on = installed && S.Spellcheck && !Models.Cc2SpellOn && App.Fixer == null;
+        bool on = installed && S.Spellcheck && !Models.Cc2SpellOn;
         void Bar(float right, int p)
         {
             var track = new RectF(right - 150, y + h / 2 - 2, 110, 4);
@@ -485,23 +485,18 @@ internal static partial class Ui
         float left = X0 + pad, inner = CW - 2 * pad;
 
         y = Label(c, Texts.KeyboardModel, X0, y);
-        // A test model in use replaces one or both normal models: those are greyed out, with a note that says why.
-        bool cc1 = Models.Current == Models.Cc1, cc2 = Models.Cc2SpellOn && !cc1;
-        if (cc1) y = BlockedNote(c, "block:keys", y, Models.Cc1.Name, Texts.BlockedKeyboard);
         // Every model is listed (the page scrolls when they do not fit), so one not downloaded yet stays reachable.
-        var all = Models.All().Where(m => m != Models.Cc1).ToList();
+        var all = Models.All();
         const float rowH = 52, footH = 52;
         var card = new RectF(X0, y, CW, all.Count * rowH + footH);
         Card(c, card);
         float ry = y;
-        int mark = Hots.Count;
         for (int i = 0; i < all.Count; i++)
         {
             if (i > 0) c.Line(left, ry, card.Right - pad, ry, Pal.Line);
             DrawModelRow(c, all[i], left, ry, inner);
             ry += rowH;
         }
-        if (cc1) GreyOut(c, new RectF(card.X, card.Y, card.W, ry - card.Y), mark);
         // Under the list: how the model in use is doing, and the folder buttons.
         c.Line(left, ry, card.Right - pad, ry, Pal.Line);
         var folder = QuietButton(c, "models:folder", card.Right - pad, ry + 10, Texts.OpenFolder, () => App.Open(Models.Folder));
@@ -513,16 +508,14 @@ internal static partial class Ui
         y = card.Bottom + 22;
 
         y = Label(c, Texts.SpellingSection, X0, y);
-        if (cc1) y = BlockedNote(c, "block:spell", y, Models.Cc1.Name, Texts.BlockedSpellingCc1);
-        float top = y;
-        mark = Hots.Count;
-        y = Rows(c, y, [("s:on", Texts.Spelling, Texts.SpellingDesc, S.Spelling || cc1, () => App.Change(s => s.Spelling = !s.Spelling))]) + 10;
-        if (cc1) GreyOut(c, new RectF(X0, top, CW, y - 10 - top), mark);
+        y = Rows(c, y, [("s:on", Texts.Spelling, Texts.SpellingDesc, S.Spelling, () => App.Change(s => s.Spelling = !s.Spelling))]) + 10;
+        // The test spellcheck in use replaces the normal one: that card is greyed out, with a note that says why.
+        bool cc2 = Models.Cc2SpellOn;
         if (cc2) y = BlockedNote(c, "block:speller", y, Models.Cc2Speller.Name, Texts.BlockedSpeller((Models.SpellerHere ?? Models.Speller).Name));
-        top = y;
-        mark = Hots.Count;
+        float top = y;
+        int mark = Hots.Count;
         y = SpellerCard(c, y);
-        if (cc1 || cc2) GreyOut(c, new RectF(X0, top, CW, y - top), mark);
+        if (cc2) GreyOut(c, new RectF(X0, top, CW, y - top), mark);
         Tip(c, y + 16, Texts.SpellNote);
     }
 
@@ -561,7 +554,7 @@ internal static partial class Ui
     {
         bool inUse = info == Models.Current;
         string? tag = info.BuiltIn ? Texts.TagBuiltIn : info.Custom ? Texts.TagOwn
-            : info.Ms > 10 ? Texts.TagSlow : info.Id == "epsilon-1.gafm" ? Texts.TagOld : null;
+            : info.Id == "epsilon-1.gafm" ? Texts.TagOld : null;
         float nw = c.Measure(info.Name, Font.BodyBold).W;
         c.Line(info.Name, new RectF(x, y + 7, MathF.Min(nw + 4, w - 200), 22), Font.BodyBold, inUse ? Pal.ClayHi : Pal.Cream);
         float tx = x + MathF.Min(nw + 4, w - 200) + 8;
@@ -637,22 +630,17 @@ internal static partial class Ui
 
         if (S.DevFeatures)
         {
-            bool cc1 = Models.Current == Models.Cc1;
             y = Label(c, Texts.TestModels, X0, y);
             y = TestModelCard(c, y, "d:cc2spell", Models.Cc2Speller, Texts.TagSpelling,
-                cc1 ? Texts.Cc1SpellDesc : App.SpellerError is { } error && App.SpellerInfo == null && Models.Cc2SpellOn ? Texts.ModelFailed(error) : Texts.Cc2SpellDesc,
-                Models.Cc2SpellOn && S.Spellcheck && !cc1, () =>
+                App.SpellerError is { } error && App.SpellerInfo == null && Models.Cc2SpellOn ? Texts.ModelFailed(error) : Texts.Cc2SpellDesc,
+                Models.Cc2SpellOn && S.Spellcheck, () =>
                 {
-                    bool on = Models.Cc2SpellOn && S.Spellcheck && !cc1;
-                    if (cc1) Models.Use(Models.BuiltIn);
+                    bool on = Models.Cc2SpellOn && S.Spellcheck;
                     App.Change(s => { s.Cc2Spell = !on; if (!on) { s.Spellcheck = true; s.Spelling = true; } });
-                }) + 10;
-            y = TestModelCard(c, y, "d:cc1", Models.Cc1, Texts.TagAllInOne,
-                Models.Error is { } failed ? Texts.ModelFailed(failed) : Texts.Cc1Desc,
-                cc1, () => Models.Use(cc1 ? Models.BuiltIn : Models.Cc1)) + 20;
+                }) + 20;
 
             y = Label(c, Texts.Experiments, X0, y);
-            bool replaced = Models.Cc2SpellOn && !cc1;
+            bool replaced = Models.Cc2SpellOn;
             y = Rows(c, y, [("d:search", Texts.TypoSearch, replaced ? Texts.TypoSearchOff : Texts.TypoSearchDesc, S.TypoSearch && !replaced,
                 () => { if (!replaced) App.Change(s => s.TypoSearch = !s.TypoSearch); })]) + 20;
 
@@ -680,7 +668,6 @@ internal static partial class Ui
     /// <summary>Developer features on or off. Off goes back to the normal models.</summary>
     private static void SetDevFeatures(bool on)
     {
-        if (!on && Models.Current == Models.Cc1) Models.Use(Models.BuiltIn);
         App.Change(s => s.DevFeatures = on);
     }
 

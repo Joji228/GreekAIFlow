@@ -146,7 +146,7 @@ class Lessons:
         if r >= c2 + self.shares[3]:
             t = self.spelling(line).split(" ")
             return (t, "spelling") if len(t) == len(words) else (words, "clean")
-        # Mostly a word or two among accented ones, as when typing: the app found CC1 unsure there (21 Dec).
+        # Mostly a word or two among accented ones, as when typing: the app found models unsure there (21 Dec).
         p = self.rng.choice((0.08, 0.15, 0.3, 0.5))
         return [strip_accents(w) if GREEK.search(w) and self.rng.random() < p else w for w in words], "some accents missing"
 

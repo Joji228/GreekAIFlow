@@ -140,7 +140,7 @@ public sealed class LayoutEngine
 
     public LayoutSettings Settings { get; set; }
 
-    /// <summary>A spelling model (Epsilon 1.1 Spellcheck, or CC1's fix head): when set, Greek spelling is judged by it
+    /// <summary>A spelling model (Epsilon 1.1 Spellcheck): when set, Greek spelling is judged by it
     /// instead of by candidates and margins.</summary>
     public ISpeller? Speller { get; set; }
     /// <summary>Typo search (needs <see cref="LayoutSettings.Spelling"/>): asked first when a word is judged; the
@@ -178,7 +178,6 @@ public sealed class LayoutEngine
     public KeyAction Process(KeyEvent e)
     {
         if (e.Kind == KeyKind.Modifier) return KeyAction.PassThrough;
-        Speller?.NewKey();
         Search?.NewKey();
         if (e.WithShortcut || e.Kind == KeyKind.Other) { Reset(); return KeyAction.PassThrough; }
         switch (e.Kind)
@@ -294,7 +293,6 @@ public sealed class LayoutEngine
     /// </summary>
     public KeyAction Flush()
     {
-        Speller?.NewKey();
         Search?.NewKey();
         Word? p = _pending;
         _pending = null;

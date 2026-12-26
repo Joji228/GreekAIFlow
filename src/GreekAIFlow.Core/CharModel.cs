@@ -64,7 +64,7 @@ public sealed class CharModel
         return From(Gafm.Read(stream), int8);
     }
 
-    /// <summary>The keyboard model in a file already read (a CC1 file holds it next to its fix head).</summary>
+    /// <summary>The keyboard model in a file already read.</summary>
     public static CharModel From(Gafm.Contents file, bool int8 = false)
     {
         if (file.Config.TryGetProperty("kind", out JsonElement kind) && kind.GetString() == "spell")

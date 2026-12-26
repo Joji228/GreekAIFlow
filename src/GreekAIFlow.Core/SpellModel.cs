@@ -4,6 +4,12 @@ using System.Text.Json;
 
 namespace GreekAIFlow;
 
+/// <summary>What the engine asks of a spelling model: a word as it should be written (see <see cref="SpellModel.Judge"/>).</summary>
+public interface ISpeller
+{
+    (string Fix, string Guess) Judge(string text, int start, int end, double sure, double nameSure);
+}
+
 /// <summary>
 /// Epsilon 1 Spellcheck (gaf/spellnet.py): reads a piece of Greek text in both directions and says, for every
 /// character, what it should be: kept, deleted, or another vowel (with or without an accent, or ει/οι/αι).

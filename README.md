@@ -55,9 +55,9 @@ Updates install from inside the app. Uninstall from **About**.
 |---|---|---|
 | **Epsilon 1.1** | built in · keyboard and mixed text | 13 MB |
 | **Epsilon 1.1 Spellcheck** | optional download · accents and spelling | 15 MB |
-| Epsilon 1.1 Large / Small | optional · slower and sharper / faster | 20 / 8 MB |
+| Epsilon 1 | optional download · the previous keyboard model | 8 MB |
 
-Small character-level networks trained for this job only. The model never writes text of its own: it just picks the most likely reading of the keys you pressed.
+Small character-level networks trained for this job only. The keyboard model never writes text of its own: it just picks the most likely reading of the keys you pressed.
 How it was built and tested: [docs/BUILD.md](docs/BUILD.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## License

@@ -1,7 +1,7 @@
 # Big Reader: the reading teacher of Epsilon 2 Big, for Greek AI Flow (https://github.com/Joji228/GreekAIFlow).
 #
 # A character-level transformer that predicts the next character of Greek and English text, trained on the Library
-# (notebook epsilon-2-library). It is never shipped: the app's model (CC1, CC2...) learns from its predictions.
+# (notebook epsilon-2-library). It is never shipped: the app's models learn from its predictions.
 #
 #   python big_reader.py [--minutes M] [--dry_run] [--resume_from DIR] [--tiny]
 # On a machine with two GPUs it starts itself once per GPU (torchrun) and trains on both (DDP).

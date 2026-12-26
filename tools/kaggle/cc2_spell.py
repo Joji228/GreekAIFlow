@@ -1,6 +1,6 @@
 # CC2 Spellcheck: the second model of the CC2 family, for Greek AI Flow (https://github.com/Joji228/GreekAIFlow).
 #
-# The keyboard model (cc1.py --lm_only) tells Greek from English; this one fixes Greek accents, spelling and typos.
+# The keyboard model tells Greek from English; this one fixes Greek accents, spelling and typos.
 # It has the shape of Epsilon 1.1 Spellcheck (a 2 x 384 GRU read both ways, so it costs about the same per word) and
 # starts from its weights, so the accent skills are there from the first step. Its answers are Big Fixer's labels
 # (gaf/lessons.py: keep / delete / replace by X, and add X after it), so unlike Epsilon 1.1 it can also fix typos.
@@ -176,7 +176,7 @@ def evaluate(model, vocab, dev, device, tag, step, used, quick=False):
 
 # ------------------------------------------------------------------ teacher
 def load_teacher(device):
-    env = os.environ.get("CC1_FIXER")
+    env = os.environ.get("TEACHER_FIXER")
     hits = [Path(env)] if env else sorted(BR.IN.rglob("fixer/model.pt"))
     if not hits: raise SystemExit("Big Fixer not found (a fixer/model.pt on the input drive)")
     ck = torch.load(hits[0], map_location="cpu", weights_only=False)

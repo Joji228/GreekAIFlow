@@ -21,12 +21,13 @@ THE ρ IN THE TRAY
   Greek or English: the switch at the bottom of the window's side bar.
 
 MODELS
-  Epsilon 1.1 is built in. Under Models you can download others
-  (Large, Small, the older Epsilon 1), switch between them while the app
-  runs, and delete the ones you do not use. Your own .gafm files go in
-  %LocalAppData%\GreekAIFlow\models (Open folder).
-  For spelling, Spelling > Spellcheck model > Download adds Epsilon 1.1
-  Spellcheck (15 MB), a second model just for Greek spelling and accents.
+  Epsilon 1.1 is built in. Under Models you can download the older
+  Epsilon 1, switch between them while the app runs, and delete it again.
+  Your own .gafm files go in %LocalAppData%\GreekAIFlow\models
+  (Open folder).
+  For spelling, on the same Models page, Greek spelling > Download adds
+  Epsilon 1.1 Spellcheck (15 MB), a second model just for Greek spelling
+  and accents.
 
 UPDATES
   The app checks for a new version when it starts, when the PC wakes
@@ -72,13 +73,13 @@ Windows 10 και 11, 64-bit.
   Ελληνικά ή αγγλικά: ο διακόπτης κάτω αριστερά στο παράθυρο.
 
 ΜΟΝΤΕΛΑ
-  Το Epsilon 1.1 είναι ενσωματωμένο. Στα Μοντέλα κατεβάζετε κι άλλα
-  (Large, Small, το παλαιότερο Epsilon 1), αλλάζετε μοντέλο ενώ τρέχει
-  η εφαρμογή και διαγράφετε όσα δεν χρησιμοποιείτε. Δικά σας αρχεία
-  .gafm μπαίνουν στο %LocalAppData%\GreekAIFlow\models (Φάκελος).
-  Για την ορθογραφία: Ορθογραφία > Μοντέλο ορθογραφίας > Λήψη προσθέτει
-  το Epsilon 1.1 Spellcheck (15 MB), ένα δεύτερο μοντέλο μόνο για την
-  ελληνική ορθογραφία και τους τόνους.
+  Το Epsilon 1.1 είναι ενσωματωμένο. Στα Μοντέλα κατεβάζετε και το
+  παλαιότερο Epsilon 1, αλλάζετε μοντέλο ενώ τρέχει η εφαρμογή και το
+  διαγράφετε ξανά. Δικά σας αρχεία .gafm μπαίνουν στο
+  %LocalAppData%\GreekAIFlow\models (Φάκελος).
+  Για την ορθογραφία: στην ίδια σελίδα, Ελληνική ορθογραφία > Λήψη
+  προσθέτει το Epsilon 1.1 Spellcheck (15 MB), ένα δεύτερο μοντέλο μόνο
+  για την ορθογραφία και τους τόνους.
 
 ΕΝΗΜΕΡΩΣΕΙΣ
   Η εφαρμογή ψάχνει νέα έκδοση όταν ανοίγει, όταν ο υπολογιστής

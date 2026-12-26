@@ -40,10 +40,6 @@ internal static class Models
     public static readonly ModelInfo[] Catalog =
     [
         BuiltIn,
-        new("epsilon-1.1-large.gafm", "Epsilon 1.1 Large", 19_667_466, Release + "epsilon-1.1-large.gafm",
-            "c69ff392c59e5e82cd3feeaa9eca8f8ac4aa1aca5ba465bcb8c773324d2f0459", 78.8, 78.8, 98.6, 12.1),
-        new("epsilon-1.1-small.gafm", "Epsilon 1.1 Small", 7_663_944, Release + "epsilon-1.1-small.gafm",
-            "a581060cfd3b31b58a8adbca034229f2c197ae55f493db96566c0d74acbd5298", 77.0, 75.2, 97.2, 4.2),
         new("epsilon-1.gafm", "Epsilon 1", 7_663_944, Release + "gru384.gafm",
             "8ab5f1733e94d41c7a15c81f57368927dfbb459d5ee7cb3a96983525e6f35538", 73.6, 63.2, 98.4, 4.2),
     ];
@@ -64,13 +60,6 @@ internal static class Models
         "", "", double.NaN, double.NaN, double.NaN, double.NaN);
 
     /// <summary>
-    /// CC1, a test of the next design (developer mode only): one model that does the keyboard, accents, spelling and
-    /// typos alone. While it is in use the spellcheck model is not used and spelling is on.
-    /// </summary>
-    public static readonly ModelInfo Cc1 = new("cc1.gafm", "CC1", 28_903_052, DevModels + "cc1.gafm",
-        "9b61904ef9fdc3fd775e6e5a5efcd8b7dbdde4aabc8066194b147fdcd78cbb71", double.NaN, double.NaN, double.NaN, double.NaN);
-
-    /// <summary>
     /// CC2 Spellcheck, a test of the next spellcheck (developer mode only): it also fixes typos (missing, extra and
     /// wrong letters). Used in place of the spellcheck model while it is switched on in developer mode.
     /// </summary>
@@ -78,6 +67,9 @@ internal static class Models
         "51eed6ba471649d9d2cf830f63ae383b52bdb330cc30509b7ef700ee8bb836e9", double.NaN, double.NaN, double.NaN, double.NaN);
     /// <summary>How sure CC2 Spellcheck must be to change letters, and to only add an accent (as tested, 26 Dec).</summary>
     public const double Cc2Sure = 0.85, Cc2AccentSure = 0.5;
+
+    /// <summary>Files of models the app no longer offers: deleted from the models folder at start.</summary>
+    private static readonly string[] Retired = ["epsilon-1.1-large.gafm", "epsilon-1.1-small.gafm", "cc1.gafm"];
 
     /// <summary>The Developer tab is unlocked and its features are switched on.</summary>
     public static bool DevOn => _settings is { Developer: true, DevFeatures: true };
@@ -110,11 +102,10 @@ internal static class Models
     public static int? Progress(ModelInfo m) => Downloads.TryGetValue(m.Id, out int p) ? p : null;
     public static bool DownloadFailed(ModelInfo m) => Failed.Contains(m.Id);
 
-    /// <summary>The catalog (and CC1 in developer mode), then the user's own .gafm files in the models folder.</summary>
+    /// <summary>The catalog, then the user's own .gafm files in the models folder.</summary>
     public static List<ModelInfo> All()
     {
         var list = Catalog.ToList();
-        if (DevOn) list.Add(Cc1);
         try
         {
             if (Directory.Exists(Folder))
@@ -123,7 +114,7 @@ internal static class Models
                     string id = Path.GetFileName(file);
                     if (Catalog.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
                         || id.Equals(Speller.Id, StringComparison.OrdinalIgnoreCase)
-                        || id.Equals(Cc1.Id, StringComparison.OrdinalIgnoreCase)
+                        || Retired.Contains(id, StringComparer.OrdinalIgnoreCase)
                         || id.Equals(Cc2Speller.Id, StringComparison.OrdinalIgnoreCase)
                         || id.Equals(OldSpeller.Id, StringComparison.OrdinalIgnoreCase)) continue;
                     list.Add(new(id, Path.GetFileNameWithoutExtension(file), new FileInfo(file).Length, "", "",
@@ -139,36 +130,37 @@ internal static class Models
     public static ModelInfo? Find(string id) => All().FirstOrDefault(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>At start: the model chosen in the settings, or the built-in one if that file is gone or broken.</summary>
-    public static (CharModel Model, FixHead? Fixer, long Ms) LoadAtStart(Settings settings)
+    public static (CharModel Model, long Ms) LoadAtStart(Settings settings)
     {
         _settings = settings;
+        DeleteRetired();
         var watch = Stopwatch.StartNew();
         if (settings.Model.Length > 0 && Find(settings.Model) is { } m && Installed(m))
         {
             try
             {
-                var (model, fixer) = Open(m);
+                var model = Open(m);
                 Current = m;
-                return (model, fixer, watch.ElapsedMilliseconds);
+                return (model, watch.ElapsedMilliseconds);
             }
             catch (Exception e) { App.Log(e); Error = e.Message; }
         }
         Current = BuiltIn;
-        return (LoadBuiltIn(), null, watch.ElapsedMilliseconds);
+        return (LoadBuiltIn(), watch.ElapsedMilliseconds);
     }
 
-    /// <summary>A model file: a keyboard model, or a CC1 file (its trunk is the keyboard model, its head the speller).</summary>
-    private static (CharModel Model, FixHead? Fixer) Open(ModelInfo m)
+    private static void DeleteRetired()
     {
-        if (m.BuiltIn) return (LoadBuiltIn(), null);
-        string path = PathOf(m);
-        if (FixHead.IsCc1(path))
-        {
-            var fixer = FixHead.Load(path, int8: true);   // 8-bit: about twice as fast, the same fixes in the tests
-            return (fixer.Trunk, fixer);
-        }
-        return (CharModel.Load(path, int8: true), null);
+        foreach (string id in Retired)
+            try
+            {
+                string path = Path.Combine(Folder, id);
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception e) { App.Log(e); }
     }
+
+    private static CharModel Open(ModelInfo m) => m.BuiltIn ? LoadBuiltIn() : CharModel.Load(PathOf(m), int8: true);
 
     public static CharModel LoadBuiltIn()
     {
@@ -190,15 +182,14 @@ internal static class Models
             var watch = Stopwatch.StartNew();
             try
             {
-                var (model, fixer) = Open(m);
+                var model = Open(m);
                 long ms = watch.ElapsedMilliseconds;
                 App.OnMain(() =>
                 {
                     Switching = null;
                     Current = m;
-                    App.UseModel(model, fixer, ms);
+                    App.UseModel(model, ms);
                     App.Change(s => s.Model = m.Id);
-                    if (m == Cc1 && !DevOn) Use(BuiltIn);   // developer features were switched off while it loaded
                 });
             }
             catch (Exception e)
@@ -250,7 +241,6 @@ internal static class Models
                     actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
                 if (actual != m.Sha256) throw new InvalidDataException("The download does not match the release (SHA-256).");
                 if (m == Speller || m == Cc2Speller) SpellModel.Load(part);   // make sure it opens before it is offered
-                else if (m == Cc1) FixHead.Load(part);
                 else CharModel.Load(part);
                 File.Move(part, PathOf(m), true);
                 App.OnMain(() =>
@@ -291,7 +281,7 @@ internal static class Models
     }
 
     /// <summary>The models "keep only the one in use" would delete.</summary>
-    public static List<ModelInfo> Others() => InstalledModels().Where(m => !m.BuiltIn && m != Cc1 && m != Current && Switching != m).ToList();
+    public static List<ModelInfo> Others() => InstalledModels().Where(m => !m.BuiltIn && m != Current && Switching != m).ToList();
 
     public static void KeepOnlyCurrent()
     {

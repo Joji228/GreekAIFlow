@@ -3,7 +3,7 @@
 # A character-level transformer that reads a whole sentence as typed, in both directions, and labels every typed
 # character with how to fix it (gaf/lessons.py: keep / delete / replace by X, and add X after it). It learns from
 # lessons made on the fly from the Library's tidy lines (Typo Machine typos, sentences without accents, real Typo Hunt
-# fixes, clean sentences) plus clean English lines. It is never shipped: CC1 learns from its labels.
+# fixes, clean sentences) plus clean English lines. It is never shipped: the spellcheck model learns from its labels.
 #
 #   python big_fixer.py [--minutes M] [--dry_run] [--resume_from DIR] [--tiny]
 # Needs on the input drive: the Library (notebook epsilon-2-library), the code (gaf/ with typos.py, typo_profile.json,

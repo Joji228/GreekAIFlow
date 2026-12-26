@@ -3,10 +3,9 @@ numbers per candidate, learned from real typos; its weights are written into the
 
     GreekAIFlowBench MODEL ... --search_dump dump.tsv TYPOS.jsonl       # collect
     python -m gaf.picker TYPOS.jsonl dump.tsv [...]                     # learn, writes PickerWeights.cs
-    python -m gaf.picker --big TYPOS.jsonl dump.tsv [...]               # for a big keyboard model (768 wide or more)
 
 tools/train_picker.py does all of it in one command. The scores a model gives differ with its size, so a picker
-learned with one model judges badly with a much bigger one: there are two sets of weights.
+learned with one model judges badly with a much bigger one.
 
 TYPOS.jsonl holds the sentences that were typed ({"id", "text", "typed"}).
 """
@@ -112,8 +111,8 @@ internal static class {name}
 
 def main():
     torch.manual_seed(0)
-    name = "PickerWeightsBig" if "--big" in sys.argv else "PickerWeights"
-    files = [a for a in sys.argv[1:] if a != "--big"]
+    name = "PickerWeights"
+    files = sys.argv[1:]
     data, missed = read(files[0], files[1:])
     g = torch.Generator().manual_seed(1)
     order = torch.randperm(len(data), generator=g).tolist()

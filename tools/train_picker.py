@@ -1,10 +1,10 @@
 """Teaches the typo search's picker for a keyboard model, in one command:
 
-    python3 tools/train_picker.py MODEL.gafm [--big]     # --big for a model 768 wide or more
+    python3 tools/train_picker.py MODEL.gafm
 
 It makes sentences to type (real Wikipedia typos, and clean news and subtitle lines with made-up typos, none of them
 in a test set), has the app's engine search them with the model (about 25 minutes on 4 cores), and runs gaf/picker.py,
-which writes src/GreekAIFlow.Core/PickerWeights.cs (PickerWeightsBig.cs with --big). Build the bench first.
+which writes src/GreekAIFlow.Core/PickerWeights.cs. Build the bench first.
 """
 import argparse, json, os, random, re, string, subprocess, sys
 from pathlib import Path
@@ -61,7 +61,6 @@ def made_typos(n, rng):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("model")
-    ap.add_argument("--big", action="store_true")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--out", default="runs/picker")
     a = ap.parse_args()
@@ -81,7 +80,7 @@ def main():
                  "--search_dump", out / f"dump{k}.tsv", "--search_gate", "8", "--search_width", "24", "--search_letters", "12",
                  "--search_keep", "10", out / f"part{k}.jsonl"], stdout=o, stderr=e))
     if any(p.wait() for p in procs): sys.exit(f"a search failed: see {out}/search*.err")
-    subprocess.run([sys.executable, "-m", "gaf.picker", *(["--big"] if a.big else []), out / "all.jsonl",
+    subprocess.run([sys.executable, "-m", "gaf.picker", out / "all.jsonl",
                     *[out / f"dump{k}.tsv" for k in range(a.jobs)]], cwd=ROOT, check=True)
 
 

@@ -57,13 +57,7 @@ internal static unsafe class App
     public static long ModelLoadMs { get; private set; }
     /// <summary>Embedding, two GRU layers and the output layer, all of width Hidden.</summary>
     public static long Parameters => (long)Model.VocabSize * Model.Hidden * 2 + Model.VocabSize
-                                     + (long)Model.Layers * 3 * (2L * Model.Hidden * Model.Hidden + 2 * Model.Hidden)
-                                     + (Fixer?.HeadParameters ?? 0);
-    /// <summary>
-    /// CC1's fix head when a CC1 model is in use (developer mode): it does the spelling, accents and typos in place of
-    /// the spellcheck model, which is then not used.
-    /// </summary>
-    public static FixHead? Fixer { get; private set; }
+                                     + (long)Model.Layers * 3 * (2L * Model.Hidden * Model.Hidden + 2 * Model.Hidden);
     public static long FixesSession { get; private set; }
     public static long FixesTotal => _settings.FixesTotal;
     /// <summary>Average time the engine took per key press, in milliseconds (NaN before the first key).</summary>
@@ -192,7 +186,7 @@ internal static unsafe class App
 
     private static void MakeEngine(CharModel model)
     {
-        _engine = new LayoutEngine(model) { Speller = Fixer != null ? Fixer : _settings.Spellcheck ? Speller : null };
+        _engine = new LayoutEngine(model) { Speller = _settings.Spellcheck ? Speller : null };
         _engine.ReplaceKeptWords(_keptWords);
         _engine.WordKeptAsTyped += word => { Settings.AddKeptWord(word); _keptWords.Add(word.Trim()); Ui.Refresh(); };
         _pipeline = new InputPipeline(_engine);
@@ -209,7 +203,7 @@ internal static unsafe class App
     /// <summary>Loads the spellcheck model in the background when it is downloaded and switched on.</summary>
     public static void LoadSpeller()
     {
-        if (Speller != null || SpellerLoading || !_settings.Spellcheck || Fixer != null || Models.ActiveSpeller is not { } info) return;
+        if (Speller != null || SpellerLoading || !_settings.Spellcheck || Models.ActiveSpeller is not { } info) return;
         SpellerLoading = true;
         SpellerError = null;
         Task.Run(() =>
@@ -221,7 +215,7 @@ internal static unsafe class App
                 OnMain(() =>
                 {
                     SpellerLoading = false;
-                    if (!_settings.Spellcheck || Fixer != null || Models.ActiveSpeller != info) { if (_settings.Spellcheck) LoadSpeller(); return; }
+                    if (!_settings.Spellcheck || Models.ActiveSpeller != info) { if (_settings.Spellcheck) LoadSpeller(); return; }
                     Speller = speller;
                     SpellerInfo = info;
                     _engine.Speller = speller;
@@ -244,7 +238,6 @@ internal static unsafe class App
         if (Speller != null && SpellerInfo != Models.Speller) DropSpeller();   // the first model: swap it for the new one
         try { File.Delete(Models.PathOf(Models.OldSpeller)); } catch (Exception e) { Log(e); }
         if (_settings.Spellcheck) LoadSpeller();
-        else if (Fixer != null) Ui.Refresh();
         else Change(s => s.Spellcheck = true);   // loads it
     }
 
@@ -253,16 +246,15 @@ internal static unsafe class App
     {
         Speller = null;
         SpellerInfo = null;
-        _engine.Speller = Fixer;
+        _engine.Speller = null;
         _engine.Settings = _engine.Settings with { SpellSure = Tested.SpellSure };
         _pipeline.Reset();
     }
 
     /// <summary>Switches to another model while running (from the Models page): a new engine, the same settings.</summary>
-    public static void UseModel(CharModel model, FixHead? fixer, long loadMs)
+    public static void UseModel(CharModel model, long loadMs)
     {
         Model = model;
-        Fixer = fixer;
         ModelLoadMs = loadMs;
         MakeEngine(model);
         _keyTicks = _keyCount = 0;   // the speed shown is the new model's
@@ -279,10 +271,9 @@ internal static unsafe class App
         catch (Exception e) { Log(e); }
     }
 
-    public static int Run(Settings settings, CharModel model, FixHead? fixer, long loadMs, Page? open)
+    public static int Run(Settings settings, CharModel model, long loadMs, Page? open)
     {
         Model = model;
-        Fixer = fixer;
         ModelLoadMs = loadMs;
         _settings = settings;
         Texts.Use(_settings.Language);
@@ -529,31 +520,22 @@ internal static unsafe class App
     {
         _engine.Settings = _engine.Settings with
         {
-            Spelling = _settings.Spelling || Fixer != null,   // CC1 is tested with everything on
+            Spelling = _settings.Spelling,
             SwitchKeyboard = _settings.SwitchKeyboard,
             RememberUndoneWords = _settings.RememberUndone,
             Margin = _settings.Sureness switch { 0 => 4.5, 2 => 2.0, _ => Tested.Margin },   // the margins tested for each choice
             SpellBudgetMs = 60,   // a slower check is dropped (the word stays as typed), so typing never stalls
             SpellSure = SpellSureFor(SpellerInfo),
         };
-        if (Fixer != null)
-        {
-            Fixer.BudgetMs = 50;      // inside the keyboard hook: see TooSlowMs
-            Fixer.KeyBudgetMs = 80;
-            Fixer.Sure = _settings.Sureness switch { 0 => 0.9, 2 => 0.5, _ => 0.7 };
-            Fixer.AccentSure = _settings.Sureness switch { 0 => 0.5, 2 => 0.3, _ => 0.35 };
-        }
-        // Developer features try the typo search (TypoSearch) before the spelling model: the spellcheck model, or CC1's own
-        // fix head. CC1 is about three times slower per letter, so it tries fewer guesses (settings as tested).
-        // CC2 Spellcheck fixes typos itself and was tested without the search, so the search is off while it is chosen.
-        bool search = Models.DevOn && _settings.TypoSearch && !(Models.Cc2SpellOn && Fixer == null);   // CC1 does not use CC2
+        // Developer features try the typo search (TypoSearch) before the spellcheck model. CC2 Spellcheck fixes typos itself
+        // and was tested without the search, so the search is off while it is chosen.
+        bool search = Models.DevOn && _settings.TypoSearch && !Models.Cc2SpellOn;
         if (search != (_engine.Search != null))
             _engine.Search = !search ? null
-                : Fixer == null ? new TypoSearch(Model) { Gate = 11, PickerMargin = 1.0, Width = 24, Letters = 12, Keep = 10, BudgetMs = 80, KeyBudgetMs = 100 }
-                : new TypoSearch(Model) { Gate = 11, PickerMargin = 1.0, Width = 16, Letters = 10, Keep = 8, BudgetMs = 80, KeyBudgetMs = 100 };   // see TooSlowMs
+                : new TypoSearch(Model) { Gate = 11, PickerMargin = 1.0, Width = 24, Letters = 12, Keep = 10, BudgetMs = 80, KeyBudgetMs = 100 };
         if (Speller != null && SpellerInfo != Models.ActiveSpeller) DropSpeller();   // CC2 Spellcheck switched on or off
-        if ((!_settings.Spellcheck || Fixer != null) && Speller != null) DropSpeller();
-        else if (_settings.Spellcheck && Fixer == null && Speller == null) LoadSpeller();
+        if (!_settings.Spellcheck && Speller != null) DropSpeller();
+        else if (_settings.Spellcheck && Speller == null) LoadSpeller();
         _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app) && (Ui.Handle == 0 || _foreground != Ui.Handle);
         _pipeline.Enabled = _settings.On && !_offHere && !Uninstalled;
         _pipeline.SwapOnDoubleShift = _settings.SwapOnDoubleShift;
@@ -704,7 +686,7 @@ internal static unsafe class App
             if (took > System.Diagnostics.Stopwatch.Frequency / 5) _renewHook = true;   // over 200 ms: see RenewHookWhenIdle
         }
         // Too slow: Windows may already have let the key through without waiting for this hook, and then a retyped
-        // word would erase the wrong letters (as seen with CC1: "πππάει"). The key goes through, the word stays as typed.
+        // word would erase the wrong letters (as seen with a slow model: "πππάει"). The key goes through, the word stays as typed.
         if (took > System.Diagnostics.Stopwatch.Frequency * TooSlowMs / 1000)
         {
             Send.Clear();

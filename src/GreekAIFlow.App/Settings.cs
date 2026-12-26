@@ -25,10 +25,13 @@ internal sealed class Settings
     /// <summary>Programs where the app stays off, by file name ("keepass.exe").</summary>
     /// <summary>The model in use: a file name in the models folder, or empty for the one built in.</summary>
     public string Model = "";
-    /// <summary>Developer mode: unlocked by clicking the version line on the About page 7 times; shows test models and turns the typo
-    /// search on.</summary>
+    /// <summary>The Developer tab is shown: unlocked by clicking the version line on the About page 7 times.</summary>
     public bool Developer;
-    /// <summary>Developer mode: use CC2 Spellcheck (a test model that also fixes typos) in place of the spellcheck model.</summary>
+    /// <summary>The "Developer features" switch on that tab: test models and experiments.</summary>
+    public bool DevFeatures;
+    /// <summary>Developer features: the new typo search.</summary>
+    public bool TypoSearch = true;
+    /// <summary>Developer features: use CC2 Spellcheck (a test model that also fixes typos) in place of the spellcheck model.</summary>
     public bool Cc2Spell;
     public SortedSet<string> OffIn = new(StringComparer.OrdinalIgnoreCase);
 
@@ -44,6 +47,7 @@ internal sealed class Settings
         try
         {
             if (!System.IO.File.Exists(File)) return s;
+            bool? features = null;
             foreach (string line in System.IO.File.ReadAllLines(File))
             {
                 int eq = line.IndexOf('=');
@@ -72,6 +76,8 @@ internal sealed class Settings
                     case "language": s.Language = value is "el" or "en" ? value : ""; break;
                     case "fixes_total": if (long.TryParse(value, out long fixes)) s.FixesTotal = Math.Max(0, fixes); break;
                     case "developer": s.Developer = flag; break;
+                    case "developer_features": features = flag; break;
+                    case "typo_search": s.TypoSearch = flag; break;
                     case "cc2_spell": s.Cc2Spell = flag; break;
                     case "model": s.Model = value.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? value : ""; break;
                     case "off_in":
@@ -79,6 +85,8 @@ internal sealed class Settings
                         break;
                 }
             }
+            // Up to 0.6.11 developer mode had no switch of its own: whoever had it on keeps what they were testing.
+            s.DevFeatures = features ?? s.Developer;
         }
         catch (Exception e) { App.Log(e); }
         return s;
@@ -93,7 +101,7 @@ internal sealed class Settings
             static string B(bool b) => b ? "1" : "0";
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
-                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\nspellcheck_model={B(Spellcheck)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\nmodel={Model}\ndeveloper={B(Developer)}\ncc2_spell={B(Cc2Spell)}\n" +
+                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\nspellcheck_model={B(Spellcheck)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\nmodel={Model}\ndeveloper={B(Developer)}\ndeveloper_features={B(DevFeatures)}\ntypo_search={B(TypoSearch)}\ncc2_spell={B(Cc2Spell)}\n" +
                 $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }

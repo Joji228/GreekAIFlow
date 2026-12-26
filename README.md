@@ -45,7 +45,7 @@
 | **Ctrl+Alt+G** | Pause / resume |
 | **Backspace twice** after a fix | Undo it |
 | **Shift twice** | Swap the last word to the other language |
-| **Spelling page** | Turn on accent and spelling fixes; download the spellcheck model (15 MB) |
+| **Models page** | Turn on accent and spelling fixes; download the spellcheck model (15 MB) |
 
 Updates install from inside the app. Uninstall from **About**.
 

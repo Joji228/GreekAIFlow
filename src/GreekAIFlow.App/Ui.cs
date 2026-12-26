@@ -3,7 +3,8 @@ using static GreekAIFlow.App.Gdip;
 
 namespace GreekAIFlow.App;
 
-internal enum Page { Home, Typing, Spelling, Exceptions, Models, About }
+/// <summary>The pages, in the side bar's order. Developer is listed only once it is unlocked.</summary>
+internal enum Page { Home, Typing, Models, Exceptions, About, Developer }
 
 /// <summary>Colours of the window: red-figure pottery, clay on black glaze.</summary>
 internal static class Pal
@@ -411,7 +412,7 @@ internal static unsafe partial class Ui
         switch (vk)
         {
             case Win32.VK_ESCAPE:
-                if (_appPicker || _modelPicker) { _appPicker = _modelPicker = false; Refresh(); }
+                if (_appPicker) { _appPicker = false; Refresh(); }
                 else if (_dialog is Dialog.ConfirmUninstall or Dialog.ConfirmKeepOne or Dialog.ConfirmDelete) { _dialog = Dialog.None; Refresh(); } else Close();
                 return true;
             case Win32.VK_TAB:
@@ -436,7 +437,7 @@ internal static unsafe partial class Ui
             }
             case Win32.VK_UP or Win32.VK_DOWN when !_onboarding && Win32.Down(InputPipeline.VkControl) == false && _focus?.StartsWith("nav:") == true:
             {
-                int p = Math.Clamp((int)_page + (vk == Win32.VK_DOWN ? 1 : -1), 0, (int)Page.About);
+                int p = Math.Clamp((int)_page + (vk == Win32.VK_DOWN ? 1 : -1), 0, PageCount - 1);
                 Go((Page)p);
                 _focus = $"nav:{p}";
                 return true;
@@ -497,7 +498,7 @@ internal static unsafe partial class Ui
     {
         StopRecording();
         HotkeyError = null;
-        _appPicker = _modelPicker = false;
+        _appPicker = false;
         _page = page;
         _scroll = _maxScroll = 0;
         Refresh();
@@ -572,7 +573,7 @@ internal static unsafe partial class Ui
     /// <summary>The page, moved up by the scroll, clipped below the top strip; a thin bar shows where it is.</summary>
     private static void DrawScrolledPage(Canvas c)
     {
-        bool overlay = _appPicker || _modelPicker;
+        bool overlay = _appPicker;
         c.Clip(new RectF(Side, _scroll > 0 ? PageTop : 0, W - Side, H));
         c.Shift(-_scroll);
         c.Bottom = 0;
@@ -596,7 +597,7 @@ internal static unsafe partial class Ui
 
     private static void Scroll(float by)
     {
-        if (_onboarding || _dialog != Dialog.None || _appPicker || _modelPicker || _maxScroll <= 0) return;
+        if (_onboarding || _dialog != Dialog.None || _appPicker || _maxScroll <= 0) return;
         float to = Math.Clamp(_scroll + by, 0, _maxScroll);
         if (to == _scroll) return;
         _scroll = to;

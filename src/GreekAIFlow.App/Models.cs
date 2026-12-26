@@ -79,8 +79,10 @@ internal static class Models
     /// <summary>How sure CC2 Spellcheck must be to change letters, and to only add an accent (as tested, 26 Dec).</summary>
     public const double Cc2Sure = 0.85, Cc2AccentSure = 0.5;
 
-    /// <summary>CC2 Spellcheck is chosen and here (developer mode).</summary>
-    public static bool Cc2SpellOn => _settings is { Developer: true, Cc2Spell: true } && Installed(Cc2Speller);
+    /// <summary>The Developer tab is unlocked and its features are switched on.</summary>
+    public static bool DevOn => _settings is { Developer: true, DevFeatures: true };
+    /// <summary>CC2 Spellcheck is chosen and here (developer features).</summary>
+    public static bool Cc2SpellOn => DevOn && _settings!.Cc2Spell && Installed(Cc2Speller);
     /// <summary>The spellcheck model to use: CC2 Spellcheck when chosen, else the one on the Spelling page.</summary>
     public static ModelInfo? ActiveSpeller => Cc2SpellOn ? Cc2Speller : SpellerHere;
 
@@ -112,7 +114,7 @@ internal static class Models
     public static List<ModelInfo> All()
     {
         var list = Catalog.ToList();
-        if (_settings?.Developer == true) list.Add(Cc1);
+        if (DevOn) list.Add(Cc1);
         try
         {
             if (Directory.Exists(Folder))
@@ -196,6 +198,7 @@ internal static class Models
                     Current = m;
                     App.UseModel(model, fixer, ms);
                     App.Change(s => s.Model = m.Id);
+                    if (m == Cc1 && !DevOn) Use(BuiltIn);   // developer features were switched off while it loaded
                 });
             }
             catch (Exception e)
@@ -254,7 +257,6 @@ internal static class Models
                 {
                     Downloads.Remove(m.Id);
                     if (m == Speller) App.SpellerDownloaded();
-                    else if (m == Cc2Speller) App.Change(s => { s.Cc2Spell = true; s.Spellcheck = true; s.Spelling = true; });
                     Ui.Refresh();
                 });
             }
@@ -289,7 +291,7 @@ internal static class Models
     }
 
     /// <summary>The models "keep only the one in use" would delete.</summary>
-    public static List<ModelInfo> Others() => InstalledModels().Where(m => !m.BuiltIn && m != Current && Switching != m).ToList();
+    public static List<ModelInfo> Others() => InstalledModels().Where(m => !m.BuiltIn && m != Cc1 && m != Current && Switching != m).ToList();
 
     public static void KeepOnlyCurrent()
     {

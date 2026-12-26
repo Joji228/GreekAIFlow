@@ -44,8 +44,8 @@ internal static class Texts
     // ------------------------------------------------------------------ window: side bar
 
     public static string[] Pages => Greek
-        ? ["Αρχική", "Πληκτρολόγηση", "Ορθογραφία", "Εξαιρέσεις", "Μοντέλα", "Σχετικά"]
-        : ["Home", "Typing", "Spelling", "Exceptions", "Models", "About"];
+        ? ["Αρχική", "Πληκτρολόγηση", "Μοντέλα", "Εξαιρέσεις", "Σχετικά", "Ανάπτυξη"]
+        : ["Home", "Typing", "Models", "Exceptions", "About", "Developer"];
     public static string StatusOn => T("On", "Ενεργό");
     public static string StatusPaused => T("Paused", "Σε παύση");
     public static string StatusHint => T($"Click or {Key}", $"Κλικ ή {Key}");
@@ -120,17 +120,13 @@ internal static class Texts
 
     // ------------------------------------------------------------------ γʹ spelling
 
-    public static string SpellTitle => T("Greek spelling", "Ελληνική ορθογραφία");
-    public static string SpellSub => T("Optional: missing accents and common misspellings, fixed from the sentence around them.",
-        "Προαιρετικά: τόνοι που λείπουν και συχνά ορθογραφικά λάθη, διορθωμένα από την πρόταση γύρω τους.");
     public static string Spelling => T("Fix Greek spelling and accents", "Διόρθωση ορθογραφίας και τόνων");
     public static string SpellingDesc => T("Each Greek word is checked once the next one is typed, or after a short pause.",
         "Κάθε ελληνική λέξη ελέγχεται μόλις γραφτεί η επόμενη ή μετά από μια μικρή παύση.");
     public static string SpellingShort => T("Missing accents and common misspellings in Greek.", "Τόνοι που λείπουν και συχνά ορθογραφικά λάθη.");
-    public static string SpellerLabel => T("Spellcheck model", "Μοντέλο ορθογραφίας");
     public static string SpellerDesc => T(
-        "A second AI model, trained only on Greek spelling. Accents are added as soon as a word ends. In tests it gave 94% of words typed with no accents their accents, and fixed 79% of sentences with a spelling mistake (81% and 74% without it).",
-        "Ένα δεύτερο μοντέλο AI, μόνο για την ελληνική ορθογραφία. Οι τόνοι μπαίνουν μόλις τελειώσει η λέξη. Στις δοκιμές έβαλε τόνο στο 94% των λέξεων χωρίς τόνους και διόρθωσε το 79% των προτάσεων με ορθογραφικό λάθος (81% και 74% χωρίς αυτό).");
+        "A second model, trained only on Greek spelling. In tests it put the accents on 94% of words typed without them and fixed 79% of spelling mistakes (without it: 81% and 74%).",
+        "Ένα δεύτερο μοντέλο, μόνο για την ελληνική ορθογραφία. Στις δοκιμές έβαλε τόνο στο 94% των λέξεων χωρίς τόνους και διόρθωσε το 79% των ορθογραφικών λαθών (χωρίς αυτό: 81% και 74%).");
     public static string SpellerUpdateReady(string name) => T(
         $"{name} is ready: trained longer, it fixes more spelling mistakes and changes correct Greek less often. The model you have keeps working until then.",
         $"Το {name} είναι έτοιμο: εκπαιδεύτηκε περισσότερο, διορθώνει περισσότερα λάθη και αλλάζει λιγότερο το σωστό κείμενο. Το μοντέλο που έχετε δουλεύει ως τότε.");
@@ -141,30 +137,13 @@ internal static class Texts
     public static string SpellerUpdateFailed(string name) => T(
         $"Getting {name}, the improved version, failed (no internet?). The model you have keeps working; Update tries again.",
         $"Η λήψη του {name}, της βελτιωμένης έκδοσης, απέτυχε (χωρίς internet;). Το μοντέλο που έχετε δουλεύει· η Ενημέρωση ξαναδοκιμάζει.");
-    public static string SpellerLine(string name, string state) => T($"Spellcheck model: {name} · {state}", $"Ορθογραφία: {name} · {state}");
-    public static string OpenSpelling => T("Spelling page", "Σελίδα ορθογραφίας");
-    public static string SpellerNotHere => T("not downloaded", "δεν έχει ληφθεί");
-    public static string SpellerOn => T("in use", "σε χρήση");
-    public static string SpellerOff => T("off", "ανενεργό");
-    public static string SpellerCc1 => T("not used: CC1 does it", "δεν χρησιμοποιείται: το κάνει το CC1");
     public static string Cc1SpellDesc => T("Not used while CC1 is in use: CC1 does the spelling, accents and typos by itself, with spelling always on.",
         "Δεν χρησιμοποιείται όσο είναι σε χρήση το CC1: το CC1 κάνει μόνο του ορθογραφία, τόνους και τυπογραφικά, με την ορθογραφία πάντα ενεργή.");
     public static string TagUpdate => T("Update", "Ενημέρωση");
     public static string Cc2SpellDesc => T(
-        "A test of the next spellcheck: it also fixes typos (missing, extra or wrong letters). Used in place of the one above while it is on. In tests it fixed 43% of typos (today's: 15%), the same share of spelling mistakes and a few more accents, but it changed 15 of 1,000 correct sentences (today's: 7).",
-        "Δοκιμή του επόμενου μοντέλου ορθογραφίας: διορθώνει και τυπογραφικά (γράμμα που λείπει, περισσεύει ή είναι λάθος). Όσο είναι ενεργό, χρησιμοποιείται αντί για το παραπάνω. Στις δοκιμές διόρθωσε το 43% των τυπογραφικών (το σημερινό: 15%), το ίδιο ποσοστό ορθογραφικών και λίγο περισσότερους τόνους, αλλά άλλαξε 15 στις 1.000 σωστές προτάσεις (το σημερινό: 7).");
+        "Also fixes typos. In tests: 43% of typos fixed (today's model: 15%), but 15 of 1,000 correct sentences changed (today's: 7).",
+        "Διορθώνει και τυπογραφικά. Στις δοκιμές: 43% των τυπογραφικών (το σημερινό: 15%), αλλά άλλαξε 15 στις 1.000 σωστές προτάσεις (το σημερινό: 7).");
     public static string TileModelSubSpeller => T("with the spellcheck model, offline", "με το μοντέλο ορθογραφίας, χωρίς internet");
-    public static string TagNew => T("New", "Νέο");
-    public static string Examples => T("Examples", "Παραδείγματα");
-    /// <summary>Checked with the engine: each is fixed in a short sentence.</summary>
-    public static (string Typed, string Fixed, string Kind)[] SpellExamples =>
-    [
-        ("ειναι", "είναι", T("accent", "τόνος")),
-        ("ομορφη", "όμορφη", T("accent", "τόνος")),
-        ("πεδιά", "παιδιά", "ε → αι"),
-        ("σπήτι", "σπίτι", "η → ι"),
-        ("ευχαριστο", "ευχαριστώ", T("ο → ω, accent", "ο → ω, τόνος")),
-    ];
     public static string SpellNote => T(
         "A word starting with a capital in mid-sentence is taken for a name, so it needs more evidence before it changes.",
         "Μια λέξη με κεφαλαίο στη μέση της πρότασης θεωρείται όνομα, οπότε θέλει περισσότερα στοιχεία για να αλλάξει.");
@@ -205,17 +184,24 @@ internal static class Texts
     // ------------------------------------------------------------------ εʹ models
 
     public static string ModelsTitle => T("Models", "Μοντέλα");
-    public static string ModelsSub => T("Pick the model that fixes your typing. They all run on this PC, and switching takes a moment.",
-        "Διαλέξτε το μοντέλο που διορθώνει ό,τι γράφετε. Όλα τρέχουν σε αυτόν τον υπολογιστή και η αλλαγή παίρνει μια στιγμή.");
+    public static string ModelsSub => T("One model switches the keyboard, another checks Greek spelling.",
+        "Ένα μοντέλο αλλάζει το πληκτρολόγιο, ένα άλλο ελέγχει την ορθογραφία.");
+    public static string KeyboardModel => T("Keyboard model", "Μοντέλο πληκτρολογίου");
+    public static string SpellingSection => T("Greek spelling", "Ελληνική ορθογραφία");
+    public static string BlockedTitle(string model) => T($"Paused while you test {model}", $"Σε παύση όσο δοκιμάζετε το {model}");
+    public static string BlockedSpeller(string speller) => T($"It does the spelling for now, so {speller} is not used.",
+        $"Κάνει αυτό την ορθογραφία, οπότε το {speller} δεν χρησιμοποιείται.");
+    public static string BlockedKeyboard => T("It does the keyboard by itself, so these models wait until you turn it off.",
+        "Διαβάζει μόνο του το πληκτρολόγιο, οπότε αυτά τα μοντέλα περιμένουν μέχρι να το κλείσετε.");
+    public static string BlockedSpellingCc1 => T("It does the spelling too, always on, so the spellcheck model is not used.",
+        "Κάνει και την ορθογραφία, πάντα ενεργή, οπότε το μοντέλο ορθογραφίας δεν χρησιμοποιείται.");
+    public static string OpenDeveloper => T("Developer tab", "Ανάπτυξη");
     public static string InUse => T("In use", "Σε χρήση");
     public static string LoadingModel(string name) => T($"Loading {name}…", $"Φόρτωση: {name}…");
-    public static string ModelFacts(long parameters, int layers, int hidden) =>
-        T($"{Millions(parameters)} parameters · {layers} × {hidden}", $"{Millions(parameters)} παράμετροι · {layers} × {hidden}");
     public static string ModelLoaded(long ms, double keyMs) => double.IsNaN(keyMs)
         ? T($"Loaded in {ms} ms", $"Φορτώθηκε σε {ms} ms")
         : T($"Loaded in {ms} ms · {keyMs:0.0} ms per key", $"Φόρτωση {ms} ms · {keyMs.ToString("0.0", Culture)} ms ανά πλήκτρο");
     public static string ModelFailed(string reason) => T($"That model could not be used: {reason}", $"Αυτό το μοντέλο δεν μπόρεσε να χρησιμοποιηθεί: {reason}");
-    public static string AllModels => T("All models", "Όλα τα μοντέλα");
     public static string KeepOnly => T("Keep only the one in use", "Μόνο αυτό σε χρήση");
     public static string OpenFolder => T("Open folder", "Φάκελος");
     public static string TagBuiltIn => T("Built in", "Ενσωματωμένο");
@@ -224,11 +210,7 @@ internal static class Texts
     public static string TagOld => T("Previous", "Προηγούμενο");
     public static string TagOwn => T("Your file", "Δικό σας");
     private static string MB(long bytes) => (bytes / 1e6).ToString("0", Culture);
-    public static string TagDev => T("Developer test", "Δοκιμαστικό");
-    public static string ModelLine(ModelInfo m) => m == Models.Cc1
-        ? T($"One model for everything: keyboard, accents, spelling, typos · {MB(m.Bytes)} MB",
-            $"Ένα μοντέλο για όλα: πληκτρολόγιο, τόνοι, ορθογραφία, τυπογραφικά · {MB(m.Bytes)} MB")
-        : m.Tested
+    public static string ModelLine(ModelInfo m) => m.Tested
         ? T($"Mixed text {m.Mixed:0}% · spelling {m.Spelling:0}% · {m.Ms:0} ms a word · {MB(m.Bytes)} MB",
             $"Μικτό {m.Mixed:0}% · ορθογραφία {m.Spelling:0}% · {m.Ms:0} ms/λέξη · {MB(m.Bytes)} MB")
         : T($"Added by you · {MB(m.Bytes)} MB · not tested", $"Το προσθέσατε εσείς · {MB(m.Bytes)} MB · χωρίς δοκιμές");
@@ -247,10 +229,39 @@ internal static class Texts
     public static string DeleteOwnBody => T("You added this file yourself, so the app cannot download it again.",
         "Αυτό το αρχείο το προσθέσατε εσείς, οπότε η εφαρμογή δεν μπορεί να το κατεβάσει ξανά.");
 
-    // ------------------------------------------------------------------ στʹ about
+    // ------------------------------------------------------------------ στʹ developer
+
+    public static string DevTitle => T("Developer", "Ανάπτυξη");
+    public static string DevSub => T("Test models and experiments. They can make more mistakes than the normal ones.",
+        "Δοκιμαστικά μοντέλα και πειράματα. Μπορεί να κάνουν περισσότερα λάθη από τα κανονικά.");
+    public static string DevFeatures => T("Developer features", "Λειτουργίες προγραμματιστή");
+    public static string DevFeaturesDesc => T("Turn on to download and try test models. Turning it off goes back to the normal models.",
+        "Ενεργοποιήστε για να κατεβάσετε και να δοκιμάσετε μοντέλα. Όταν το κλείσετε, γυρίζει στα κανονικά.");
+    public static string TestModels => T("Test models", "Δοκιμαστικά μοντέλα");
+    public static string TagSpelling => T("Spelling", "Ορθογραφία");
+    public static string TagAllInOne => T("All in one", "Όλα σε ένα");
+    public static string Cc1Desc => T("One model for the keyboard, accents, spelling and typos. Slow: on an ordinary laptop it can miss words.",
+        "Ένα μοντέλο για πληκτρολόγιο, τόνους, ορθογραφία και τυπογραφικά. Αργό: σε απλό laptop μπορεί να χάνει λέξεις.");
+    public static string Experiments => T("Experiments", "Πειράματα");
+    public static string TypoSearch => T("New typo search", "Νέα διόρθωση τυπογραφικών");
+    public static string TypoSearchDesc => T("Looks for a missing, extra or wrong letter before the spelling model checks the word.",
+        "Ψάχνει γράμμα που λείπει, περισσεύει ή είναι λάθος, πριν ελέγξει τη λέξη το μοντέλο ορθογραφίας.");
+    public static string TypoSearchOff => T("Off while CC2 Spellcheck is on: it fixes typos by itself.",
+        "Κλειστή όσο είναι ενεργό το CC2 Spellcheck: διορθώνει τα τυπογραφικά μόνο του.");
+    public static string HideDeveloper => T("Hide this tab", "Απόκρυψη καρτέλας");
+    public static string HideDeveloperHint => T("To bring it back, click the version line on the About page 7 times.",
+        "Για να ξαναφανεί, πατήστε 7 φορές τη γραμμή της έκδοσης στα Σχετικά.");
+
+    // ------------------------------------------------------------------ εʹ about
 
     public static string VersionLine(string v) => T($"Version {v} · Windows 10 and 11", $"Έκδοση {v} · Windows 10 και 11");
-    public static string DeveloperOn => T("Developer mode: new typo search on (also with CC1, on the Models page)", "Λειτουργία προγραμματιστή: νέα διόρθωση λαθών (και με το CC1, στα Μοντέλα)");
+    public static string DeveloperOn => T("A Developer tab was added on the left.", "Προστέθηκε αριστερά η καρτέλα Ανάπτυξη.");
+    public static string ClicksLeft(int n, bool hide) => hide
+        ? T(n == 1 ? "1 more click to hide the Developer tab" : $"{n} more clicks to hide the Developer tab",
+            n == 1 ? "Άλλο 1 κλικ για απόκρυψη της καρτέλας Ανάπτυξη" : $"Άλλα {n} κλικ για απόκρυψη της καρτέλας Ανάπτυξη")
+        : T(n == 1 ? "1 more click to show the Developer tab" : $"{n} more clicks to show the Developer tab",
+            n == 1 ? "Άλλο 1 κλικ για την καρτέλα Ανάπτυξη" : $"Άλλα {n} κλικ για την καρτέλα Ανάπτυξη");
+    public static string DeveloperOff => T("The Developer tab was removed.", "Η καρτέλα Ανάπτυξη αφαιρέθηκε.");
     public static string Tagline => T("Type in Greek or English. The keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά. Το πληκτρολόγιο ακολουθεί.");
     public static string TaglineShort => T("Type in Greek or English.\nThe keyboard catches up.", "Γράψτε ελληνικά ή αγγλικά.\nΤο πληκτρολόγιο ακολουθεί.");
     public static string GitHubPage => T("GitHub page", "Στο GitHub");

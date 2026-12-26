@@ -543,10 +543,10 @@ internal static unsafe class App
             Fixer.Sure = _settings.Sureness switch { 0 => 0.9, 2 => 0.5, _ => 0.7 };
             Fixer.AccentSure = _settings.Sureness switch { 0 => 0.5, 2 => 0.3, _ => 0.35 };
         }
-        // Developer mode tries the typo search (TypoSearch) before the spelling model: the spellcheck model, or CC1's own
+        // Developer features try the typo search (TypoSearch) before the spelling model: the spellcheck model, or CC1's own
         // fix head. CC1 is about three times slower per letter, so it tries fewer guesses (settings as tested).
         // CC2 Spellcheck fixes typos itself and was tested without the search, so the search is off while it is chosen.
-        bool search = _settings.Developer && !Models.Cc2SpellOn;
+        bool search = Models.DevOn && _settings.TypoSearch && !(Models.Cc2SpellOn && Fixer == null);   // CC1 does not use CC2
         if (search != (_engine.Search != null))
             _engine.Search = !search ? null
                 : Fixer == null ? new TypoSearch(Model) { Gate = 11, PickerMargin = 1.0, Width = 24, Letters = 12, Keep = 10, BudgetMs = 80, KeyBudgetMs = 100 }

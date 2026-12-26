@@ -150,6 +150,9 @@ internal static class Texts
     public static string Cc1SpellDesc => T("Not used while CC1 is in use: CC1 does the spelling, accents and typos by itself, with spelling always on.",
         "Δεν χρησιμοποιείται όσο είναι σε χρήση το CC1: το CC1 κάνει μόνο του ορθογραφία, τόνους και τυπογραφικά, με την ορθογραφία πάντα ενεργή.");
     public static string TagUpdate => T("Update", "Ενημέρωση");
+    public static string Cc2SpellDesc => T(
+        "A test of the next spellcheck: it also fixes typos (missing, extra or wrong letters). Used in place of the one above while it is on. In tests it fixed 43% of typos (today's: 15%), the same share of spelling mistakes and a few more accents, but it changed 15 of 1,000 correct sentences (today's: 7).",
+        "Δοκιμή του επόμενου μοντέλου ορθογραφίας: διορθώνει και τυπογραφικά (γράμμα που λείπει, περισσεύει ή είναι λάθος). Όσο είναι ενεργό, χρησιμοποιείται αντί για το παραπάνω. Στις δοκιμές διόρθωσε το 43% των τυπογραφικών (το σημερινό: 15%), το ίδιο ποσοστό ορθογραφικών και λίγο περισσότερους τόνους, αλλά άλλαξε 15 στις 1.000 σωστές προτάσεις (το σημερινό: 7).");
     public static string TileModelSubSpeller => T("with the spellcheck model, offline", "με το μοντέλο ορθογραφίας, χωρίς internet");
     public static string TagNew => T("New", "Νέο");
     public static string Examples => T("Examples", "Παραδείγματα");

@@ -226,7 +226,9 @@ internal static partial class Ui
         y = Rows(c, y, [("s:on", Texts.Spelling, Texts.SpellingDesc, S.Spelling, () => App.Change(s => s.Spelling = !s.Spelling))]) + 18;
 
         y = Label(c, Texts.SpellerLabel, X0, y);
-        y = SpellerCard(c, y) + 18;
+        y = SpellerCard(c, y);
+        if (S.Developer) y = Cc2SpellCard(c, y + 10);
+        y += 18;
 
         y = Label(c, Texts.Examples, X0, y);
         var ex = Texts.SpellExamples;
@@ -278,7 +280,7 @@ internal static partial class Ui
         var row = new RectF(X0, y, CW, h);
         Card(c, row);
         const string id = "s:speller";
-        bool on = installed && S.Spellcheck;
+        bool on = installed && S.Spellcheck && !Models.Cc2SpellOn;
         void Bar(float right, int p)
         {
             var track = new RectF(right - 150, y + h / 2 - 2, 110, 4);
@@ -291,7 +293,12 @@ internal static partial class Ui
             float hover = HoverOf(id);
             if (hover > 0) c.Fill(row.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
             Toggle(c, id, X0 + CW - 60, y + h / 2 - 12, on, hover);
-            Hotspot(id, row, () => App.Change(s => { s.Spellcheck = !s.Spellcheck; if (s.Spellcheck) s.Spelling = true; }));
+            Hotspot(id, row, () => App.Change(s =>
+            {
+                if (Models.Cc2SpellOn) { s.Cc2Spell = false; s.Spellcheck = true; }   // from CC2 Spellcheck back to this one
+                else s.Spellcheck = !s.Spellcheck;
+                if (s.Spellcheck) s.Spelling = true;
+            }));
             FocusRing(c, id, row.Inflate(-2), 9);
             if (progress is int p) Bar(X0 + CW - 60 - 14, p);
             else if (outdated)
@@ -311,6 +318,62 @@ internal static partial class Ui
         c.Line(name, new RectF(X0 + 18, ty, MathF.Min(nw + 4, tw), titleH), Font.BodyBold, on ? Pal.ClayHi : Pal.Cream);
         if (nw + 4 + 80 < tw) Tag(c, outdated ? Texts.TagUpdate : Texts.TagNew, X0 + 18 + nw + 12, ty + titleH / 2 - 9, Pal.ClayHi);
         c.Text(desc, X0 + 18, ty + titleH + 6, tw, Font.Small, App.SpellerError != null ? Pal.Ochre : Pal.Stone);
+        return row.Bottom;
+    }
+
+    /// <summary>
+    /// CC2 Spellcheck (developer mode): download it, then a switch to use it in place of the spellcheck model above
+    /// (and a button to delete it).
+    /// </summary>
+    private static float Cc2SpellCard(Canvas c, float y)
+    {
+        var info = Models.Cc2Speller;
+        bool installed = Models.Installed(info);
+        int? progress = Models.Progress(info);
+        string download = Models.DownloadFailed(info) ? Texts.TryAgain : Texts.DownloadSize(info.Bytes);
+        float deleteW = c.Measure(Texts.Delete, Font.SmallBold).W + 30;
+        float rightW = installed ? 60 + 14 + (progress != null ? 160 : deleteW) : progress != null ? 160 : ButtonWidth(c, download) - 6 + 18;
+        float tw = CW - 18 - rightW - 16;
+        string desc = App.Fixer != null ? Texts.Cc1SpellDesc
+            : App.SpellerError is { } error && App.SpellerInfo == null && Models.Cc2SpellOn ? Texts.ModelFailed(error)
+            : Texts.Cc2SpellDesc;
+        float titleH = c.Measure(info.Name, Font.BodyBold, tw).H, descH = c.Measure(desc, Font.Small, tw).H;
+        float h = MathF.Max(64, 16 + titleH + 6 + descH + 16);
+        var row = new RectF(X0, y, CW, h);
+        Card(c, row);
+        const string id = "s:cc2spell";
+        bool on = Models.Cc2SpellOn && S.Spellcheck;
+        if (installed)
+        {
+            float hover = HoverOf(id);
+            if (hover > 0) c.Fill(row.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
+            Toggle(c, id, X0 + CW - 60, y + h / 2 - 12, on, hover);
+            Hotspot(id, row, () => App.Change(s =>
+            {
+                s.Cc2Spell = !on;
+                if (!on) { s.Spellcheck = true; s.Spelling = true; }
+            }));
+            FocusRing(c, id, row.Inflate(-2), 9);
+            QuietButton(c, id + ":delete", X0 + CW - 60 - 14, y + h / 2 - 16, Texts.Delete, () => Models.Delete(info));
+        }
+        else if (progress is int p)
+        {
+            float right = X0 + CW - 18;
+            var track = new RectF(right - 150, y + h / 2 - 2, 110, 4);
+            c.Fill(track, Pal.OffTrack, 2);
+            c.Fill(new RectF(track.X, track.Y, track.W * p / 100f, 4), Pal.Clay, 2);
+            c.Text($"{p}%", right - 34, y + h / 2 - 9, 34, Font.SmallBold, Pal.Cream, Align.Far);
+        }
+        else
+        {
+            float dw = ButtonWidth(c, download) - 6;
+            Button(c, id + ":get", new RectF(X0 + CW - 18 - dw, y + h / 2 - 16, dw, 32), download, true, () => Models.Download(info));
+        }
+        float ty = y + (h - titleH - 6 - descH) / 2;
+        float nw = c.Measure(info.Name, Font.BodyBold).W;
+        c.Line(info.Name, new RectF(X0 + 18, ty, MathF.Min(nw + 4, tw), titleH), Font.BodyBold, on ? Pal.ClayHi : Pal.Cream);
+        if (nw + 4 + 120 < tw) Tag(c, Texts.TagDev, X0 + 18 + nw + 12, ty + titleH / 2 - 9, Pal.ClayHi);
+        c.Text(desc, X0 + 18, ty + titleH + 6, tw, Font.Small, Pal.Stone);
         return row.Bottom;
     }
 
@@ -519,7 +582,7 @@ internal static partial class Ui
         c.Text(Caps(Texts.InUse), left, y + 14, 200, Font.Label, Pal.Stone);
         // The spellcheck model, under the keyboard model: which one, whether it is on, and a link to its page.
         {
-            var here = Models.SpellerHere;
+            var here = Models.ActiveSpeller;
             string state = App.Fixer != null ? Texts.SpellerCc1
                 : here == null ? Texts.SpellerNotHere : !S.Spellcheck || !S.Spelling ? Texts.SpellerOff
                 : App.Speller != null ? Texts.SpellerOn : Texts.Loading;

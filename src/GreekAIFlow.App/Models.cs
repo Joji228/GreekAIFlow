@@ -70,6 +70,20 @@ internal static class Models
     public static readonly ModelInfo Cc1 = new("cc1.gafm", "CC1", 28_903_052, DevModels + "cc1.gafm",
         "9b61904ef9fdc3fd775e6e5a5efcd8b7dbdde4aabc8066194b147fdcd78cbb71", double.NaN, double.NaN, double.NaN, double.NaN);
 
+    /// <summary>
+    /// CC2 Spellcheck, a test of the next spellcheck (developer mode only): it also fixes typos (missing, extra and
+    /// wrong letters). Used in place of the spellcheck model while it is switched on in developer mode.
+    /// </summary>
+    public static readonly ModelInfo Cc2Speller = new("cc2-spellcheck.gafm", "CC2 Spellcheck", 15_998_614, DevModels + "cc2-spellcheck.gafm",
+        "51eed6ba471649d9d2cf830f63ae383b52bdb330cc30509b7ef700ee8bb836e9", double.NaN, double.NaN, double.NaN, double.NaN);
+    /// <summary>How sure CC2 Spellcheck must be to change letters, and to only add an accent (as tested, 26 Dec).</summary>
+    public const double Cc2Sure = 0.85, Cc2AccentSure = 0.5;
+
+    /// <summary>CC2 Spellcheck is chosen and here (developer mode).</summary>
+    public static bool Cc2SpellOn => _settings is { Developer: true, Cc2Spell: true } && Installed(Cc2Speller);
+    /// <summary>The spellcheck model to use: CC2 Spellcheck when chosen, else the one on the Spelling page.</summary>
+    public static ModelInfo? ActiveSpeller => Cc2SpellOn ? Cc2Speller : SpellerHere;
+
     /// <summary>The spellcheck model on this PC: the current one, else the first one, else none.</summary>
     public static ModelInfo? SpellerHere => Installed(Speller) ? Speller : File.Exists(PathOf(OldSpeller)) ? OldSpeller : null;
     /// <summary>Only the first spellcheck model is here: an improved one can be downloaded.</summary>
@@ -108,6 +122,7 @@ internal static class Models
                     if (Catalog.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
                         || id.Equals(Speller.Id, StringComparison.OrdinalIgnoreCase)
                         || id.Equals(Cc1.Id, StringComparison.OrdinalIgnoreCase)
+                        || id.Equals(Cc2Speller.Id, StringComparison.OrdinalIgnoreCase)
                         || id.Equals(OldSpeller.Id, StringComparison.OrdinalIgnoreCase)) continue;
                     list.Add(new(id, Path.GetFileNameWithoutExtension(file), new FileInfo(file).Length, "", "",
                         double.NaN, double.NaN, double.NaN, double.NaN));
@@ -231,7 +246,7 @@ internal static class Models
                 await using (var file = File.OpenRead(part))
                     actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
                 if (actual != m.Sha256) throw new InvalidDataException("The download does not match the release (SHA-256).");
-                if (m == Speller) SpellModel.Load(part);   // make sure it opens before it is offered
+                if (m == Speller || m == Cc2Speller) SpellModel.Load(part);   // make sure it opens before it is offered
                 else if (m == Cc1) FixHead.Load(part);
                 else CharModel.Load(part);
                 File.Move(part, PathOf(m), true);
@@ -239,6 +254,7 @@ internal static class Models
                 {
                     Downloads.Remove(m.Id);
                     if (m == Speller) App.SpellerDownloaded();
+                    else if (m == Cc2Speller) App.Change(s => { s.Cc2Spell = true; s.Spellcheck = true; s.Spelling = true; });
                     Ui.Refresh();
                 });
             }
@@ -260,7 +276,7 @@ internal static class Models
     public static void Delete(ModelInfo m)
     {
         if (m.BuiltIn || m == Current || Switching == m) return;
-        if (m == Speller) App.DropSpeller();
+        if (m == Speller || (m == Cc2Speller && App.SpellerInfo == Cc2Speller)) App.DropSpeller();
         try
         {
             File.Delete(PathOf(m));
@@ -268,6 +284,7 @@ internal static class Models
         }
         catch (Exception e) { App.Log(e); Error = e.Message; }
         Failed.Remove(m.Id);
+        if (m == Cc2Speller) App.Change(s => s.Cc2Spell = false);   // back to the spellcheck model, if it is here
         Ui.Refresh();
     }
 

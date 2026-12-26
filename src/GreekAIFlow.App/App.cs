@@ -209,7 +209,7 @@ internal static unsafe class App
     /// <summary>Loads the spellcheck model in the background when it is downloaded and switched on.</summary>
     public static void LoadSpeller()
     {
-        if (Speller != null || SpellerLoading || !_settings.Spellcheck || Fixer != null || Models.SpellerHere is not { } info) return;
+        if (Speller != null || SpellerLoading || !_settings.Spellcheck || Fixer != null || Models.ActiveSpeller is not { } info) return;
         SpellerLoading = true;
         SpellerError = null;
         Task.Run(() =>
@@ -217,13 +217,15 @@ internal static unsafe class App
             try
             {
                 var speller = SpellModel.Load(Models.PathOf(info), int8: true);
+                if (info == Models.Cc2Speller) speller.AccentSure = Models.Cc2AccentSure;
                 OnMain(() =>
                 {
                     SpellerLoading = false;
-                    if (!_settings.Spellcheck || Fixer != null || Models.SpellerHere != info) return;
+                    if (!_settings.Spellcheck || Fixer != null || Models.ActiveSpeller != info) { if (_settings.Spellcheck) LoadSpeller(); return; }
                     Speller = speller;
                     SpellerInfo = info;
                     _engine.Speller = speller;
+                    _engine.Settings = _engine.Settings with { SpellSure = SpellSureFor(info) };
                     _pipeline.Reset();
                     Ui.Refresh();
                 });
@@ -252,6 +254,7 @@ internal static unsafe class App
         Speller = null;
         SpellerInfo = null;
         _engine.Speller = Fixer;
+        _engine.Settings = _engine.Settings with { SpellSure = Tested.SpellSure };
         _pipeline.Reset();
     }
 
@@ -519,6 +522,9 @@ internal static unsafe class App
 
     private static readonly LayoutSettings Tested = new();
 
+    /// <summary>How sure the spellcheck model must be to fix a word: CC2 Spellcheck was tested at its own level.</summary>
+    private static double SpellSureFor(ModelInfo? info) => info == Models.Cc2Speller ? Models.Cc2Sure : Tested.SpellSure;
+
     private static void ApplySettings()
     {
         _engine.Settings = _engine.Settings with
@@ -528,6 +534,7 @@ internal static unsafe class App
             RememberUndoneWords = _settings.RememberUndone,
             Margin = _settings.Sureness switch { 0 => 4.5, 2 => 2.0, _ => Tested.Margin },   // the margins tested for each choice
             SpellBudgetMs = 60,   // a slower check is dropped (the word stays as typed), so typing never stalls
+            SpellSure = SpellSureFor(SpellerInfo),
         };
         if (Fixer != null)
         {
@@ -538,11 +545,13 @@ internal static unsafe class App
         }
         // Developer mode tries the typo search (TypoSearch) before the spelling model: the spellcheck model, or CC1's own
         // fix head. CC1 is about three times slower per letter, so it tries fewer guesses (settings as tested).
-        bool search = _settings.Developer;
+        // CC2 Spellcheck fixes typos itself and was tested without the search, so the search is off while it is chosen.
+        bool search = _settings.Developer && !Models.Cc2SpellOn;
         if (search != (_engine.Search != null))
             _engine.Search = !search ? null
                 : Fixer == null ? new TypoSearch(Model) { Gate = 11, PickerMargin = 1.0, Width = 24, Letters = 12, Keep = 10, BudgetMs = 80, KeyBudgetMs = 100 }
                 : new TypoSearch(Model) { Gate = 11, PickerMargin = 1.0, Width = 16, Letters = 10, Keep = 8, BudgetMs = 80, KeyBudgetMs = 100 };   // see TooSlowMs
+        if (Speller != null && SpellerInfo != Models.ActiveSpeller) DropSpeller();   // CC2 Spellcheck switched on or off
         if ((!_settings.Spellcheck || Fixer != null) && Speller != null) DropSpeller();
         else if (_settings.Spellcheck && Fixer == null && Speller == null) LoadSpeller();
         _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app) && (Ui.Handle == 0 || _foreground != Ui.Handle);

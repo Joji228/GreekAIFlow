@@ -25,9 +25,13 @@ MODELS
   Epsilon 1, switch between them while the app runs, and delete it again.
   Your own .gafm files go in %LocalAppData%\GreekAIFlow\models
   (Open folder).
-  For spelling, on the same Models page, Greek spelling > Download adds
-  Epsilon 1.1 Spellcheck (15 MB), a second model just for Greek spelling
-  and accents.
+  For spelling, the same page has Greek spelling, with two models to
+  choose from, each a download:
+    Epsilon 1.1 Spellcheck (15 MB)  accents and spelling
+    Epsilon 2 Spellcheck (16 MB)    also fixes many typos
+  Fix typos (off unless you turn it on) looks harder for a slipped letter;
+  it also changes correct words more often. Point at an (i) to read about
+  each one.
 
 UPDATES
   The app checks for a new version when it starts, when the PC wakes
@@ -77,9 +81,13 @@ Windows 10 και 11, 64-bit.
   παλαιότερο Epsilon 1, αλλάζετε μοντέλο ενώ τρέχει η εφαρμογή και το
   διαγράφετε ξανά. Δικά σας αρχεία .gafm μπαίνουν στο
   %LocalAppData%\GreekAIFlow\models (Φάκελος).
-  Για την ορθογραφία: στην ίδια σελίδα, Ελληνική ορθογραφία > Λήψη
-  προσθέτει το Epsilon 1.1 Spellcheck (15 MB), ένα δεύτερο μοντέλο μόνο
-  για την ορθογραφία και τους τόνους.
+  Για την ορθογραφία: στην ίδια σελίδα, η Ελληνική ορθογραφία έχει δύο
+  μοντέλα για να διαλέξετε, το καθένα με λήψη:
+    Epsilon 1.1 Spellcheck (15 MB)  τόνοι και ορθογραφία
+    Epsilon 2 Spellcheck (16 MB)    διορθώνει και πολλά τυπογραφικά
+  Η Διόρθωση τυπογραφικών (κλειστή αν δεν την ανοίξετε) ψάχνει πιο
+  επίμονα για ένα λάθος γράμμα· αλλάζει και σωστές λέξεις πιο συχνά.
+  Δείξτε ένα (i) για να διαβάσετε για το καθένα.
 
 ΕΝΗΜΕΡΩΣΕΙΣ
   Η εφαρμογή ψάχνει νέα έκδοση όταν ανοίγει, όταν ο υπολογιστής

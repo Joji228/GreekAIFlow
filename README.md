@@ -45,7 +45,7 @@
 | **Ctrl+Alt+G** | Pause / resume |
 | **Backspace twice** after a fix | Undo it |
 | **Shift twice** | Swap the last word to the other language |
-| **Models page** | Turn on accent and spelling fixes; download the spellcheck model (15 MB) |
+| **Models page** | Turn on accent, spelling and typo fixes; pick the spelling model (15–16 MB download) |
 
 Updates install from inside the app. Uninstall from **About**.
 
@@ -55,6 +55,7 @@ Updates install from inside the app. Uninstall from **About**.
 |---|---|---|
 | **Epsilon 1.1** | built in · keyboard and mixed text | 13 MB |
 | **Epsilon 1.1 Spellcheck** | optional download · accents and spelling | 15 MB |
+| **Epsilon 2 Spellcheck** | optional download · accents, spelling and many typos | 16 MB |
 | Epsilon 1 | optional download · the previous keyboard model | 8 MB |
 
 Small character-level networks trained for this job only. The keyboard model never writes text of its own: it just picks the most likely reading of the keys you pressed.

@@ -85,6 +85,17 @@ jobs:
           name: GreekAIFlow-${{ steps.pack.outputs.version }}
           path: GreekAIFlow-${{ steps.pack.outputs.version }}
 
+      # A build of a branch, started by hand: the zip and the page pictures also go into a draft (seen only by those who
+      # can write to the repository, deleted after testing).
+      - name: Keep a draft copy for testing
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && inputs.release == ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path pages -DestinationPath pages.zip
+          gh release create "test-build-${{ github.run_number }}" GreekAIFlow-win-x64.zip pages.zip --draft --target "${{ github.sha }}" --title "Test build ${{ github.run_number }}" --notes "For testing only; delete."
+
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         uses: softprops/action-gh-release@v2
@@ -97,6 +108,7 @@ jobs:
             models/epsilon-1.1.gafm
             models/gru384.gafm
             models/epsilon-1.1-spellcheck.gafm
+            models/epsilon-2-spellcheck.gafm
           make_latest: true
           body: |
             **Download `GreekAIFlow-win-x64.zip` below** and unzip it anywhere. Inside the folder `GreekAIFlow-${{ steps.pack.outputs.version }}`, run `GreekAIFlow-${{ steps.pack.outputs.version }}.exe`; `README.txt` has the short version of everything. One file, nothing to install; Windows 10 and 11, 64-bit.
@@ -105,7 +117,8 @@ jobs:
             - Windows may say the publisher is unknown (the exe is not signed): **More info → Run anyway**.
             - **Double-click the ρ** in the tray for settings, **right-click** it for the menu; Ctrl+Alt+G pauses.
             - **Models:** Epsilon 1.1 is built in. Double-click the ρ → Models to download the older Epsilon 1 (`gru384.gafm`), switch while the app runs, or delete it. The `.gafm` files below are these models (CC BY-SA 4.0); the app downloads and checks them itself.
-            - **Spellcheck model:** on the same Models page, Greek spelling → Download (15 MB, `epsilon-1.1-spellcheck.gafm`). A second model trained only on Greek spelling: missing accents are added as soon as a word ends, other spelling fixes after the next word.
+            - **Spelling models:** on the same Models page, under Greek spelling, two to choose from, each downloaded with one click: **Epsilon 1.1 Spellcheck** (15 MB, accents and spelling) and **Epsilon 2 Spellcheck** (16 MB, also fixes many typos). Missing accents are added as soon as a word ends, other fixes after the next word.
+            - **Fix typos** (off by default): an extra search for one slipped letter. It catches more typos and also changes correct words more often.
             - **Updating:** the app checks for new versions by itself; About → **Update** installs one. Your settings carry over.
             - **Uninstall:** double-click the ρ → About → Uninstall. It deletes everything the app keeps in `%AppData%\GreekAIFlow` and the downloaded models.
 

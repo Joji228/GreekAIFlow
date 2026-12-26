@@ -11,6 +11,9 @@ You may use, share and change them, also commercially, as long as you:
 
 They learned from Greek and English text from Wikipedia (CC BY-SA) and from film and TV subtitles from OpenSubtitles,
 through OPUS (P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV
-Subtitles*). The models contain no copy of that text; the subtitle text itself is not redistributed.
+Subtitles*). Epsilon 2 Spellcheck also learned from FineWeb-2 and FineWeb web text (ODC-By 1.0,
+https://huggingface.co/datasets/HuggingFaceFW), Greek news, tweets and reviews (see
+[data credits](../docs/BUILD.md#data-credits)) and typing mistakes people fixed on Greek Wikipedia.
+The models contain no copy of that text; the text is not redistributed.
 
 The code of Greek AI Flow is under the GNU General Public License v3.0; see `LICENSE` in the repository root.

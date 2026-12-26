@@ -17,3 +17,8 @@ data/spell/
 !models/*.gafm
 data/*.log
 data/typo/
+
+# The AVX2 math, built from native/*.c
+*.obj
+*.lib
+*.a

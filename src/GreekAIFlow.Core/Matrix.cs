@@ -97,6 +97,19 @@ internal sealed class Matrix
                 dst[(b + 3) * stride + r] = t3 * scale + bias;
             }
         }
+        else if (_q != null && Native.Avx2 && Cols >= 16)
+        {
+            ref sbyte w = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_q), r * Cols);
+            float scale = _rowScale![r];
+            Span<int> t = stackalloc int[4];
+            for (; b + 4 <= n; b += 4)
+            {
+                Native.gaf_dot4(ref w, ref MemoryMarshal.GetArrayDataReference(xq[b]!), ref MemoryMarshal.GetArrayDataReference(xq[b + 1]!),
+                    ref MemoryMarshal.GetArrayDataReference(xq[b + 2]!), ref MemoryMarshal.GetArrayDataReference(xq[b + 3]!),
+                    Cols, ref MemoryMarshal.GetReference(t));
+                for (int k = 0; k < 4; k++) dst[(b + k) * stride + r] = t[k] * scale + bias;
+            }
+        }
         for (; b < n; b++) dst[b * stride + r] = Dot(r, x[b], xq[b]) + bias;
     }
 
@@ -104,6 +117,7 @@ internal sealed class Matrix
     {
         ref sbyte wr = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(w), offset);
         ref short ar = ref MemoryMarshal.GetReference(a);
+        if (!Avx2.IsSupported && n >= 32 && Native.Avx2) return Native.gaf_dot(ref wr, ref ar, n);
         int i = 0, sum = 0;
         if (Avx2.IsSupported && n >= 32)
         {
@@ -130,5 +144,78 @@ internal sealed class Matrix
         }
         for (; i < n; i++) sum += Unsafe.Add(ref wr, i) * Unsafe.Add(ref ar, i);
         return sum;
+    }
+
+    /// <summary>Row r times x the plain way, to check the fast ways against (<see cref="FastMath.Mismatches"/>).</summary>
+    internal float Plain(int r, short[] xq)
+    {
+        int sum = 0;
+        for (int c = 0; c < Cols; c++) sum += _q![r * Cols + c] * xq[c];
+        return sum * _rowScale![r];
+    }
+
+    // The released app is built for any 64-bit PC, and in such a build .NET cannot use AVX2 (Avx2.IsSupported is
+    // false there, whatever the processor). So the two loops above also exist in C (native/gafmath_avx2.c), linked
+    // into the exe, which asks the processor once. Without that code (another build of this library) it stays false.
+    internal static class Native
+    {
+        public static readonly bool Avx2 = Ask();
+
+        private static bool Ask()
+        {
+            try { return gaf_has_avx2() != 0; }
+            catch (DllNotFoundException) { return false; }
+            catch (EntryPointNotFoundException) { return false; }
+        }
+
+        [DllImport("gafmath")] private static extern int gaf_has_avx2();
+        [DllImport("gafmath"), SuppressGCTransition] public static extern int gaf_dot(ref sbyte w, ref short a, int n);
+        [DllImport("gafmath"), SuppressGCTransition]
+        public static extern void gaf_dot4(ref sbyte w, ref short a0, ref short a1, ref short a2, ref short a3, int n, ref int sums);
+    }
+}
+
+/// <summary>Which fast math this build and processor use, and a check of it, for the app's self-test.</summary>
+public static class FastMath
+{
+    /// <summary>True when the model's math runs on AVX2, through .NET or through the linked C code.</summary>
+    public static bool UsesAvx2 => Avx2.IsSupported || Matrix.Native.Avx2;
+
+    /// <summary>The fast math against a plain loop, on random numbers of many lengths. The number of answers that differ.</summary>
+    public static int Mismatches()
+    {
+        var random = new Random(1);
+        float Next() => (float)(random.NextDouble() * 2 - 1);
+        int wrong = 0;
+        foreach (int cols in new[] { 1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 47, 48, 63, 64, 65, 100, 512, 1024, 1055 })
+            for (int round = 0; round < 3; round++)
+            {
+                const int rows = 3, many = 9;
+                var w = new float[rows * cols];
+                for (int i = 0; i < w.Length; i++) w[i] = Next();
+                var matrix = new Matrix(w, rows, cols, int8: true);
+                var x = new float[many][];
+                var xq = new short[]?[many];
+                for (int b = 0; b < many; b++)
+                {
+                    x[b] = new float[cols];
+                    // The last round at the ends of the range, where the whole-number sums are largest.
+                    for (int i = 0; i < cols; i++) x[b][i] = round == 2 ? (random.Next(2) == 0 ? -1f : 1f) : Next();
+                    xq[b] = new short[cols];
+                    Matrix.Quantize(x[b], xq[b]!);
+                }
+                foreach (int n in new[] { 1, 3, 4, 5, 8, many })
+                {
+                    var got = new float[many * rows];
+                    for (int r = 0; r < rows; r++) matrix.RowTimes(r, x[..n], xq, got, rows, 0f);
+                    for (int b = 0; b < n; b++)
+                        for (int r = 0; r < rows; r++)
+                            if (got[b * rows + r] != matrix.Plain(r, xq[b]!)) wrong++;
+                }
+                for (int b = 0; b < many; b++)
+                    for (int r = 0; r < rows; r++)
+                        if (matrix.Dot(r, x[b], xq[b]) != matrix.Plain(r, xq[b]!)) wrong++;
+            }
+        return wrong;
     }
 }

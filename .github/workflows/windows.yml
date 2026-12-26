@@ -28,6 +28,10 @@ jobs:
       - name: Test
         run: dotnet test tests/GreekAIFlow.Tests -c Release
 
+      - name: Build the math for AVX2 processors (C, linked into the exe)
+        shell: cmd
+        run: native\build.cmd
+
       - name: Build the app (one native exe, model inside)
         run: dotnet publish src/GreekAIFlow.App -c Release -r win-x64 -o publish
 

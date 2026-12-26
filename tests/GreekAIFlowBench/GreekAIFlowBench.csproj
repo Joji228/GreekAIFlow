@@ -8,4 +8,9 @@
   <ItemGroup>
     <ProjectReference Include="../../src/GreekAIFlow.Core/GreekAIFlow.Core.csproj" />
   </ItemGroup>
+  <!-- To time the engine the way the app is built: an AOT publish with -p:GafMath=/path/to/libgafmath.a -->
+  <ItemGroup Condition="'$(GafMath)' != ''">
+    <DirectPInvoke Include="gafmath" />
+    <NativeLibrary Include="$(GafMath)" />
+  </ItemGroup>
 </Project>

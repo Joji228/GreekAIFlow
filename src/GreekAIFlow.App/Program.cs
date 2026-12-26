@@ -102,8 +102,12 @@ internal static class Program
             string got = text.ToString();
             Check("engine", got == "θα σε πάρω τηλέφωνο αύριο το πρωί ", $"\"{got}\" in {sw.ElapsedMilliseconds} ms");
 
-            // False if the exe was built without the fast math (a size build), which is about 5 times slower.
-            Check("fast math", !System.Runtime.Intrinsics.X86.X86Base.IsSupported || System.Runtime.Intrinsics.X86.Sse41.IsSupported, "SSE4.1");
+            // The fast math must be in the exe: SSE4.1 (missing from a size build, about 5 times slower) and, on a processor
+            // that has AVX2, the linked C code (native/build.cmd). And it must give the same numbers as a plain loop.
+            bool avx2 = System.Runtime.Intrinsics.X86.X86Base.IsSupported && (System.Runtime.Intrinsics.X86.X86Base.CpuId(7, 0).Ebx & (1 << 5)) != 0;
+            Check("fast math", System.Runtime.Intrinsics.X86.Sse41.IsSupported && (!avx2 || FastMath.UsesAvx2), FastMath.UsesAvx2 ? "AVX2" : "SSE4.1");
+            int wrong = FastMath.Mismatches();
+            Check("same sums", wrong == 0, wrong == 0 ? "" : $"{wrong} differ");
 
             nint icon = IconArt.Make(32, IconArt.On);
             Check("icon", icon != 0);

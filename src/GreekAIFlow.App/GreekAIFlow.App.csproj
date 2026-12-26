@@ -25,4 +25,10 @@
     <ProjectReference Include="../GreekAIFlow.Core/GreekAIFlow.Core.csproj" />
     <EmbeddedResource Include="../../models/epsilon-1.1.gafm" LogicalName="epsilon-1.1.gafm" />
   </ItemGroup>
+  <!-- The model's math for AVX2 processors, in C, linked into the exe. Build it first with native\build.cmd (the GitHub
+       build does); without it the app still works, about 1.7 times slower. -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)../../native/gafmath.lib')">
+    <DirectPInvoke Include="gafmath" />
+    <NativeLibrary Include="$(MSBuildThisFileDirectory)../../native/gafmath.lib" />
+  </ItemGroup>
 </Project>

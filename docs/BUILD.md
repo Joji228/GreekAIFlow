@@ -66,6 +66,17 @@ python3 -m pytest -q tests
 dotnet test -c Release tests/GreekAIFlow.Tests
 ```
 
+To build the Windows app (on Windows, with the Visual Studio C++ tools):
+
+```bash
+native\build.cmd
+```
+```bash
+dotnet publish src/GreekAIFlow.App -c Release -r win-x64 -o publish
+```
+
+`native\build.cmd` compiles the model's two hottest loops for processors with AVX2; the app checks the processor when it starts and runs on older ones too. .NET cannot do this by itself in a build that also has to run without AVX2. Without this step the app still builds, about 1.7 times slower.
+
 [DEVELOPMENT.md](DEVELOPMENT.md) has the full notes: every setting, every result so far, and known problems.
 
 ## Repository layout
@@ -74,6 +85,7 @@ dotnet test -c Release tests/GreekAIFlow.Tests
 |---|---|
 | `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, spelling, guardrails, and the key handling the app uses |
 | `src/GreekAIFlow.App/` | The Windows tray app, in plain Win32 compiled to native code: keyboard hook, sending fixes, switching the keyboard, tray menu |
+| `native/` | The model's math for AVX2 processors, in C, linked into the app |
 | `models/` | The app's models as `.gafm` files for C#: `epsilon-1.1.gafm` (built into the app), `epsilon-1.1-spellcheck.gafm`, and Epsilon 1 as `gru384.gafm` / `gru384.pt` (`gru384` is its training-run name). Also the models' licence |
 | `.github/workflows/` | Builds and tests the Windows app on every push |
 | `gaf/` | Python: data, training, the reference engine, evaluation, charts |

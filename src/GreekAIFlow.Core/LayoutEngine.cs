@@ -590,7 +590,10 @@ public sealed class LayoutEngine
         if (!SpellRules.Touchable(core)) return null;
         string left = Cut(TextBefore(_history.Count));
         var (_, guess) = Speller!.Judge(left + core, left.Length, left.Length + core.Length, Settings.SpellSure, Settings.SpellNameSure);
-        return guess == core ? null : text[..start] + guess + text[end..];
+        // A model that can add and remove letters can turn gibberish into a shorter word that reads better only for being
+        // shorter: here it may only spell the same sounds another way, as a model that cannot add letters does.
+        if (guess == core || Speller.Edits && !SpellRules.SameSound(core, guess)) return null;
+        return text[..start] + guess + text[end..];
     }
 
     private string Cut(string left) => left.Length > Settings.SpellContextChars ? left[^Settings.SpellContextChars..] : left;

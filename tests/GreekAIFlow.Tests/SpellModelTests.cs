@@ -103,6 +103,20 @@ public class SpellModelTests(ITestOutputHelper output)
         Assert.Equal(1, SpellRules.Syllables("ποιος") - 1);   // ποι-ος by letters: two groups (the rule list covers it)
     }
 
+    // What Epsilon 2 Spellcheck may offer when the app decides which keyboard a word was typed on: the same sounds
+    // written another way. Anything else would let it turn English typed on the Greek keyboard into a shorter Greek word.
+    [Theory]
+    [InlineData("βοιθια", "βοήθεια", true)]
+    [InlineData("Ωρεο", "Ωραίο", true)]
+    [InlineData("αλος", "άλλος", true)]
+    [InlineData("βοιθεια", "βοήθεια", true)]
+    [InlineData("Μοριυαμα", "Μοριάμα", false)]
+    [InlineData("Παςνελλ", "Πανελλ", false)]
+    [InlineData("δεψκσ", "δεσ", false)]
+    [InlineData("αυτο", "αυτι", false)]
+    [InlineData("του", "τη", false)]
+    public void KnowsTheSameSounds(string typed, string fix, bool same) => Assert.Equal(same, SpellRules.SameSound(typed, fix));
+
     [Fact]
     public void JudgingAWordIsFast()
     {

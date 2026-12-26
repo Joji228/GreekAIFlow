@@ -8,6 +8,9 @@ namespace GreekAIFlow;
 public interface ISpeller
 {
     (string Fix, string Guess) Judge(string text, int start, int end, double sure, double nameSure);
+
+    /// <summary>The model can add and remove any letter, so it can fix typos.</summary>
+    bool Edits => false;
 }
 
 /// <summary>
@@ -371,6 +374,25 @@ public static class SpellRules
             else { if (Vowels.Contains(low[i])) n++; i++; }
         }
         return n;
+    }
+
+    /// <summary>Two ways of writing the same sounds: they differ only in accents, in ι η υ ει οι, in ο ω, in ε αι, in a
+    /// doubled letter or in the form of sigma.</summary>
+    public static bool SameSound(string a, string b) => Sounds(a) == Sounds(b);
+
+    private static string Sounds(string word)
+    {
+        string low = Strip(word.ToLowerInvariant());
+        var sb = new StringBuilder(low.Length);
+        foreach (char c in low)                              // a doubled consonant sounds as one
+        {
+            char one = c switch { 'η' or 'ϊ' or 'ϋ' => 'ι', 'ω' => 'ο', 'ς' => 'σ', _ => c };
+            if (sb.Length == 0 || one != sb[^1] || Vowels.Contains(one)) sb.Append(one);
+        }
+        sb.Replace("ει", "ι").Replace("οι", "ι").Replace("υι", "ι").Replace("αι", "ε");
+        for (int i = 0; i < sb.Length; i++)
+            if (sb[i] == 'υ' && (i == 0 || sb[i - 1] is not ('ο' or 'α' or 'ε'))) sb[i] = 'ι';   // not ου, αυ, ευ
+        return sb.ToString();
     }
 
     /// <summary>The fix only adds an accent to a word typed with none.</summary>

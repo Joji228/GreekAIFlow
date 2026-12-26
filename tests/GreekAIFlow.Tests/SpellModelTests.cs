@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using GreekAIFlow;
 using Xunit;
 using Xunit.Abstractions;
@@ -35,6 +36,47 @@ public class SpellModelTests(ITestOutputHelper output)
                 Assert.True(worst < 1e-4, $"{text}: {worst}");
             }
         }
+    }
+
+    [Theory]
+    [InlineData(false, 1e-4)]
+    [InlineData(true, 2e-2)]     // 8-bit, as the app loads it: close, not exact
+    public void EditHeadsMatchThePythonModel(bool int8, double allowed)
+    {
+        SpellModel model = SpellModel.Load(Path.Combine(AppContext.BaseDirectory, "data", "spell_edit_parity.gafm"), int8);
+        Assert.True(model.Edits);
+        Assert.False(Small.Edits);
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "spell_edit_parity.json")));
+        foreach (JsonElement c in doc.RootElement.EnumerateArray())
+        {
+            string text = c.GetProperty("text").GetString()!;
+            float[][] got = model.Probabilities(text, 0, text.Length);
+            double worst = 0;
+            int i = 0;
+            foreach (JsonElement row in c.GetProperty("probs").EnumerateArray())
+            {
+                int k = 0;
+                foreach (JsonElement p in row.EnumerateArray()) worst = Math.Max(worst, Math.Abs(got[i][k++] - p.GetDouble()));
+                Assert.Equal(got[i].Length, k);
+                i++;
+            }
+            output.WriteLine($"{text}: largest difference {worst:E1} (8-bit: {int8})");
+            Assert.True(worst < allowed, $"{text}: {worst}");
+        }
+    }
+
+    [Fact]
+    public void EditHeadsNeverPutANonLetterIntoAWord()
+    {
+        // Random weights: whatever they say, the word stays a word.
+        SpellModel model = SpellModel.Load(Path.Combine(AppContext.BaseDirectory, "data", "spell_edit_parity.gafm"));
+        foreach (string text in new[] { "Θα σε παρω τηλεφωνο", "ηταν εκει χθες" })
+            foreach (Match w in Regex.Matches(text, @"\p{L}+"))
+            {
+                var (fix, guess) = model.Judge(text, w.Index, w.Index + w.Length, 0.0, 0.0);
+                Assert.True(SpellRules.Touchable(fix), fix);
+                Assert.True(SpellRules.Touchable(guess), guess);
+            }
     }
 
     [Fact]

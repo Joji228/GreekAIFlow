@@ -19,8 +19,16 @@ public sealed class SpellModel : ISpeller
     private readonly Matrix?[][] _wih;                     // [direction][layer]; layer 0's is folded into _inputTable
     private readonly Matrix[][] _whh;
     private readonly float[][][] _bih, _bhh;
-    private readonly Matrix _wout;
+    private readonly Matrix _wout;                          // the labels; with edit heads, "keep, delete, replace by X"
     private readonly float[] _bout;
+    // A spellcheck with edit heads (CC2 Spellcheck) also says, for every character, what to add after it, so it can
+    // fix typos: missing, extra and wrong letters. Null for Epsilon 1 Spellcheck.
+    private readonly Matrix? _wins;
+    private readonly float[]? _bins;
+    private readonly string[] _chars;
+
+    /// <summary>True for a model that can add, remove and change any letter (CC2 Spellcheck).</summary>
+    public bool Edits => _wins != null;
 
     /// <summary>True when the weights are kept as 8-bit numbers (see <see cref="Matrix"/>).</summary>
     public bool Int8 => _wout.Int8;
@@ -38,8 +46,10 @@ public sealed class SpellModel : ISpeller
         _hidden = config.GetProperty("hidden").GetInt32();
         _layers = config.GetProperty("layers").GetInt32();
         int emb = config.GetProperty("emb").GetInt32();
-        _labels = config.GetProperty("label_names").EnumerateArray().Select(v => v.GetString()!).ToArray();
-        _labelCount = _labels.Length;
+        bool edits = config.TryGetProperty("edits", out JsonElement e2) && e2.GetBoolean();
+        _chars = vocab;
+        _labels = edits ? Array.Empty<string>() : config.GetProperty("label_names").EnumerateArray().Select(v => v.GetString()!).ToArray();
+        _labelCount = edits ? 2 + vocab.Length : _labels.Length;
         _vocabSize = vocab.Length;
         for (int i = 0; i < vocab.Length; i++) if (vocab[i].Length == 1) _index[vocab[i][0]] = i;
         int H = _hidden, g = 3 * H;
@@ -65,7 +75,9 @@ public sealed class SpellModel : ISpeller
             _inputTable[d] = table;
         }
 
-        _wout = new Matrix(t["out.weight"], _labelCount, 2 * H, int8); _bout = t["out.bias"];
+        string head = edits ? "act" : "out";
+        _wout = new Matrix(t[$"{head}.weight"], _labelCount, 2 * H, int8); _bout = t[$"{head}.bias"];
+        if (edits) { _wins = new Matrix(t["ins.weight"], 1 + vocab.Length, 2 * H, int8); _bins = t["ins.bias"]; }
     }
 
     /// <summary>True if the file is a spellcheck model (its header says "kind": "spell").</summary>
@@ -122,7 +134,9 @@ public sealed class SpellModel : ISpeller
     /// <summary>Times the model actually ran (a repeated text is answered from memory).</summary>
     public int Runs { get; private set; }
 
-    /// <summary>Label probabilities for the characters text[from..to), one row of <see cref="Labels"/> each.</summary>
+    /// <summary>Label probabilities for the characters text[from..to), one row of <see cref="Labels"/> each; with edit
+    /// heads, one row of 2 + characters (keep, delete, replace by each) followed by 1 + characters (add nothing,
+    /// add each after it).</summary>
     public float[][] Probabilities(string text, int from, int to)
     {
         if (text != _lastText)
@@ -154,11 +168,17 @@ public sealed class SpellModel : ISpeller
         short[] xq = Quantized(x);
         for (int t = 0; t < T; t++)
         {
-            float[] row = new float[_labelCount];
+            int adds = _wins == null ? 0 : 1 + _vocabSize;
+            float[] row = new float[_labelCount + adds];
             ReadOnlySpan<float> h = x.AsSpan(t * 2 * H, 2 * H);
             ReadOnlySpan<short> hq = xq.Length == 0 ? default : xq.AsSpan(t * 2 * H, 2 * H);
             for (int k = 0; k < _labelCount; k++) row[k] = _wout.Dot(k, h, hq) + _bout[k];
-            TensorPrimitives.SoftMax(row, row);
+            TensorPrimitives.SoftMax(row.AsSpan(0, _labelCount), row.AsSpan(0, _labelCount));
+            if (_wins != null)
+            {
+                for (int k = 0; k < adds; k++) row[_labelCount + k] = _wins.Dot(k, h, hq) + _bins![k];
+                TensorPrimitives.SoftMax(row.AsSpan(_labelCount), row.AsSpan(_labelCount));
+            }
             result[t] = row;
         }
         return result;
@@ -226,6 +246,7 @@ public sealed class SpellModel : ISpeller
     /// </summary>
     public (string Fix, string Guess) Judge(string text, int start, int end, double sure, double nameSure)
     {
+        if (_wins != null) return JudgeEdits(text, start, end, sure, nameSure);
         string word = text[start..end];
         float[][] p = Probabilities(text, start, end);
         var sb = new StringBuilder(word.Length + 2);
@@ -241,7 +262,56 @@ public sealed class SpellModel : ISpeller
             if (best != Delete) sb.Append(_labels[best]);
         }
         if (!changes) return (word, word);
+        return Ruled(text, start, end, sb.ToString(), least, sure, nameSure);
+    }
+
+    /// <summary>Judge for a model with edit heads. It was taught on a text between a new line and a space
+    /// (tools/kaggle/cc2_spell.py), so it reads it that way: a missing first letter is "added after" the character
+    /// before the word.</summary>
+    private (string Fix, string Guess) JudgeEdits(string text, int start, int end, double sure, double nameSure)
+    {
+        string word = text[start..end];
+        // rows[0] is the character before the word, rows[1..] are the word's own.
+        float[][] rows = Probabilities("\n" + text + " ", start, end + 1);
+        var sb = new StringBuilder(word.Length + 4);
+        double least = 1.0;
+        bool changes = false;
+        for (int i = 0; i <= word.Length; i++)
+        {
+            float[] row = rows[i];
+            if (i > 0)
+            {
+                int act = Best(row, 0, _labelCount);
+                if (act == Keep) sb.Append(word[i - 1]);
+                else
+                {
+                    changes = true;
+                    least = Math.Min(least, row[act]);
+                    if (act != Delete) sb.Append(_chars[act - 2]);
+                }
+            }
+            int add = Best(row, _labelCount, 1 + _vocabSize);
+            if (add == 0) continue;
+            changes = true;
+            least = Math.Min(least, row[_labelCount + add]);
+            sb.Append(_chars[add - 1]);
+        }
+        if (!changes) return (word, word);
         string guess = sb.ToString();
+        if (!SpellRules.Touchable(guess)) return (word, word);     // never a space, a digit or an empty word
+        return Ruled(text, start, end, guess, least, sure, nameSure);
+    }
+
+    private static int Best(float[] row, int from, int count)
+    {
+        int best = 0;
+        for (int k = 1; k < count; k++) if (row[from + k] > row[from + best]) best = k;
+        return best;
+    }
+
+    private static (string Fix, string Guess) Ruled(string text, int start, int end, string guess, double least, double sure, double nameSure)
+    {
+        string word = text[start..end];
         if (!SpellRules.Allowed(text, start, end, guess)) return (word, word);
         if (SpellRules.NameLike(text, start) && !SpellRules.AddsAccentOnly(word, guess)) sure = Math.Max(sure, nameSure);
         return (least >= sure ? guess : word, guess);

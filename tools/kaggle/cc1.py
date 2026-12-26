@@ -115,7 +115,7 @@ def load_keyboard(model, vocab, path):
     for t in head["tensors"]:
         size = int(np.prod(t["shape"]))
         w = torch.from_numpy(np.frombuffer(b, "<f4", size, at).reshape(t["shape"]).copy()); at += 4 * size
-        if t["name"] in ("embed.weight", "out.weight", "out.bias"): sd[t["name"]][new] = w[was]
+        if t["name"] in ("embed.weight", "out.weight", "out.bias"): sd[t["name"]][new] = w[was].to(sd[t["name"]].device)
         else:
             if sd[t["name"]].shape != w.shape: raise SystemExit(f"--init_trunk: {t['name']} is {tuple(w.shape)}, CC1's is {tuple(sd[t['name']].shape)}")
             sd[t["name"]].copy_(w)

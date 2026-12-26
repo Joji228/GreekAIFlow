@@ -57,7 +57,7 @@ def load_spellcheck(model, vocab, path):
     for t in head["tensors"]:
         size = int(np.prod(t["shape"]))
         w = torch.from_numpy(np.frombuffer(b, "<f4", size, at).reshape(t["shape"]).copy()); at += 4 * size
-        if t["name"] == "emb.weight": sd["embed.weight"][new] = w[was]; copied += 1
+        if t["name"] == "emb.weight": sd["embed.weight"][new] = w[was].to(sd["embed.weight"].device); copied += 1
         elif t["name"].startswith("rnn."):
             if sd[t["name"]].shape != w.shape: raise SystemExit(f"--init: {t['name']} is {tuple(w.shape)}, the model's is {tuple(sd[t['name']].shape)}")
             sd[t["name"]].copy_(w); copied += 1

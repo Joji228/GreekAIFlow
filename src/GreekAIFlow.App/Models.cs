@@ -27,8 +27,7 @@ internal static class Models
     public const string BuiltInResource = "epsilon-1.1.gafm";
     private const string Release = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.1/";
     private const string SpellRelease = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.5/";
-    /// <summary>Test models for developer mode: kept on their own branch, out of the releases.</summary>
-    private const string DevModels = "https://raw.githubusercontent.com/Joji228/GreekAIFlow/dev-models/";
+    private const string Spell2Release = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.14/";
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GreekAIFlow", "models");
 
@@ -60,31 +59,38 @@ internal static class Models
         "", "", double.NaN, double.NaN, double.NaN, double.NaN);
 
     /// <summary>
-    /// CC2 Spellcheck, a test of the next spellcheck (developer mode only): it also fixes typos (missing, extra and
-    /// wrong letters). Used in place of the spellcheck model while it is switched on in developer mode.
+    /// The second spellcheck model offered next to <see cref="Speller"/>: it also fixes typos (missing, extra and wrong
+    /// letters). The user picks one of the two under Greek spelling.
     /// </summary>
-    public static readonly ModelInfo Cc2Speller = new("cc2-spellcheck.gafm", "CC2 Spellcheck", 15_998_614, DevModels + "cc2-spellcheck.gafm",
-        "51eed6ba471649d9d2cf830f63ae383b52bdb330cc30509b7ef700ee8bb836e9", double.NaN, double.NaN, double.NaN, double.NaN);
-    /// <summary>How sure CC2 Spellcheck must be to change letters, and to only add an accent (as tested, 26 Dec).</summary>
-    public const double Cc2Sure = 0.85, Cc2AccentSure = 0.5;
+    public static readonly ModelInfo Speller2 = new("epsilon-2-spellcheck.gafm", "Epsilon 2 Spellcheck", 15_998_614,
+        Spell2Release + "epsilon-2-spellcheck.gafm", "050e9c8012534c24fc7af0a6c2c094fc53cda5dbb254813417a6c57b7dfc0b57",
+        double.NaN, double.NaN, double.NaN, double.NaN);
+    /// <summary>How sure Epsilon 2 Spellcheck must be to change letters, and to only add an accent (as tested).</summary>
+    public const double Speller2Sure = 0.85, Speller2AccentSure = 0.5;
 
     /// <summary>Files of models the app no longer offers: deleted from the models folder at start.</summary>
-    private static readonly string[] Retired = ["epsilon-1.1-large.gafm", "epsilon-1.1-small.gafm", "cc1.gafm"];
+    private static readonly string[] Retired = ["epsilon-1.1-large.gafm", "epsilon-1.1-small.gafm", "cc1.gafm", "cc2-spellcheck.gafm"];
 
-    /// <summary>The Developer tab is unlocked and its features are switched on.</summary>
-    public static bool DevOn => _settings is { Developer: true, DevFeatures: true };
-    /// <summary>CC2 Spellcheck is chosen and here (developer features).</summary>
-    public static bool Cc2SpellOn => DevOn && _settings!.Cc2Spell && Installed(Cc2Speller);
-    /// <summary>The spellcheck model to use: CC2 Spellcheck when chosen, else the one on the Spelling page.</summary>
-    public static ModelInfo? ActiveSpeller => Cc2SpellOn ? Cc2Speller : SpellerHere;
+    /// <summary>The spellcheck model to use: the one picked, else the other one if only that is here, else none.</summary>
+    public static ModelInfo? ActiveSpeller
+    {
+        get
+        {
+            ModelInfo? one = SpellerHere, two = Installed(Speller2) ? Speller2 : null;
+            return _settings is { Spellcheck2: true } ? two ?? one : one ?? two;
+        }
+    }
 
-    /// <summary>The spellcheck model on this PC: the current one, else the first one, else none.</summary>
+    /// <summary>Epsilon 1.1 Spellcheck on this PC, else the first spellcheck model in its place, else none.</summary>
     public static ModelInfo? SpellerHere => Installed(Speller) ? Speller : File.Exists(PathOf(OldSpeller)) ? OldSpeller : null;
     /// <summary>Only the first spellcheck model is here: an improved one can be downloaded.</summary>
     public static bool SpellerOutdated => SpellerHere == OldSpeller;
 
-    /// <summary>The app's settings (the same object the app changes), for developer mode.</summary>
+    /// <summary>The app's settings (the same object the app changes), for the choice of spellcheck model.</summary>
     private static Settings? _settings;
+
+    /// <summary>For the page check, which draws the window without starting the app.</summary>
+    public static void PreparePages(Settings settings) => _settings = settings;
 
     /// <summary>The model in use now.</summary>
     public static ModelInfo Current { get; private set; } = BuiltIn;
@@ -115,7 +121,7 @@ internal static class Models
                     if (Catalog.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
                         || id.Equals(Speller.Id, StringComparison.OrdinalIgnoreCase)
                         || Retired.Contains(id, StringComparer.OrdinalIgnoreCase)
-                        || id.Equals(Cc2Speller.Id, StringComparison.OrdinalIgnoreCase)
+                        || id.Equals(Speller2.Id, StringComparison.OrdinalIgnoreCase)
                         || id.Equals(OldSpeller.Id, StringComparison.OrdinalIgnoreCase)) continue;
                     list.Add(new(id, Path.GetFileNameWithoutExtension(file), new FileInfo(file).Length, "", "",
                         double.NaN, double.NaN, double.NaN, double.NaN));
@@ -240,13 +246,13 @@ internal static class Models
                 await using (var file = File.OpenRead(part))
                     actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
                 if (actual != m.Sha256) throw new InvalidDataException("The download does not match the release (SHA-256).");
-                if (m == Speller || m == Cc2Speller) SpellModel.Load(part);   // make sure it opens before it is offered
+                if (m == Speller || m == Speller2) SpellModel.Load(part);   // make sure it opens before it is offered
                 else CharModel.Load(part);
                 File.Move(part, PathOf(m), true);
                 App.OnMain(() =>
                 {
                     Downloads.Remove(m.Id);
-                    if (m == Speller) App.SpellerDownloaded();
+                    if (m == Speller || m == Speller2) App.SpellerDownloaded(m);
                     Ui.Refresh();
                 });
             }
@@ -268,15 +274,18 @@ internal static class Models
     public static void Delete(ModelInfo m)
     {
         if (m.BuiltIn || m == Current || Switching == m) return;
-        if (m == Speller || (m == Cc2Speller && App.SpellerInfo == Cc2Speller)) App.DropSpeller();
+        bool spell = m == Speller || m == Speller2;
+        // A spellcheck model in use is let go of first. Deleting on the Epsilon 1.1 row also removes the first model.
+        if (spell && (App.SpellerInfo == m || m == Speller && App.SpellerInfo == OldSpeller)) App.DropSpeller();
         try
         {
             File.Delete(PathOf(m));
-            if (m == Speller) File.Delete(PathOf(OldSpeller));   // Delete on the Spelling page removes either
+            if (m == Speller) File.Delete(PathOf(OldSpeller));
         }
         catch (Exception e) { App.Log(e); Error = e.Message; }
         Failed.Remove(m.Id);
-        if (m == Cc2Speller) App.Change(s => s.Cc2Spell = false);   // back to the spellcheck model, if it is here
+        // The other spellcheck model, if it is here, takes over.
+        if (spell) App.Change(s => { if (m == Speller2) s.Spellcheck2 = false; else if (Installed(Speller2)) s.Spellcheck2 = true; });
         Ui.Refresh();
     }
 

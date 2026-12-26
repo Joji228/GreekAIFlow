@@ -27,12 +27,12 @@ internal sealed class Settings
     public string Model = "";
     /// <summary>The Developer tab is shown: unlocked by clicking the version line on the About page 7 times.</summary>
     public bool Developer;
-    /// <summary>The "Developer features" switch on that tab: test models and experiments.</summary>
+    /// <summary>The "Developer features" switch on that tab, for test models and experiments (none at the moment).</summary>
     public bool DevFeatures;
-    /// <summary>Developer features: the new typo search.</summary>
-    public bool TypoSearch = true;
-    /// <summary>Developer features: use CC2 Spellcheck (a test model that also fixes typos) in place of the spellcheck model.</summary>
-    public bool Cc2Spell;
+    /// <summary>With spelling on: also look for typos, with the typo search (off at first).</summary>
+    public bool TypoFix;
+    /// <summary>Use Epsilon 2 Spellcheck rather than Epsilon 1.1 Spellcheck.</summary>
+    public bool Spellcheck2;
     public SortedSet<string> OffIn = new(StringComparer.OrdinalIgnoreCase);
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GreekAIFlow");
@@ -47,7 +47,9 @@ internal sealed class Settings
         try
         {
             if (!System.IO.File.Exists(File)) return s;
-            bool? features = null;
+            bool? features = null, typoFix = null, spellcheck2 = null;
+            // Up to 0.6.13 these two were developer features: the typo search, and the second spellcheck model under test.
+            bool devSearch = true, devSpell2 = false;
             foreach (string line in System.IO.File.ReadAllLines(File))
             {
                 int eq = line.IndexOf('=');
@@ -77,8 +79,10 @@ internal sealed class Settings
                     case "fixes_total": if (long.TryParse(value, out long fixes)) s.FixesTotal = Math.Max(0, fixes); break;
                     case "developer": s.Developer = flag; break;
                     case "developer_features": features = flag; break;
-                    case "typo_search": s.TypoSearch = flag; break;
-                    case "cc2_spell": s.Cc2Spell = flag; break;
+                    case "typo_search": devSearch = flag; break;
+                    case "typo_fix": typoFix = flag; break;
+                    case "cc2_spell": devSpell2 = flag; break;
+                    case "spellcheck_2": spellcheck2 = flag; break;
                     case "model": s.Model = value.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? value : ""; break;
                     case "off_in":
                         foreach (string app in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) s.OffIn.Add(app);
@@ -87,6 +91,10 @@ internal sealed class Settings
             }
             // Up to 0.6.11 developer mode had no switch of its own: whoever had it on keeps what they were testing.
             s.DevFeatures = features ?? s.Developer;
+            // What someone had on in developer mode stays on now that both are on the Models page.
+            bool dev = s.Developer && s.DevFeatures;
+            s.TypoFix = typoFix ?? (dev && devSearch && !devSpell2);
+            s.Spellcheck2 = spellcheck2 ?? (dev && devSpell2);
         }
         catch (Exception e) { App.Log(e); }
         return s;
@@ -101,7 +109,7 @@ internal sealed class Settings
             static string B(bool b) => b ? "1" : "0";
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
-                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\nspellcheck_model={B(Spellcheck)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\nmodel={Model}\ndeveloper={B(Developer)}\ndeveloper_features={B(DevFeatures)}\ntypo_search={B(TypoSearch)}\ncc2_spell={B(Cc2Spell)}\n" +
+                $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\nspellcheck_model={B(Spellcheck)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\nmodel={Model}\ndeveloper={B(Developer)}\ndeveloper_features={B(DevFeatures)}\ntypo_fix={B(TypoFix)}\nspellcheck_2={B(Spellcheck2)}\n" +
                 $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }

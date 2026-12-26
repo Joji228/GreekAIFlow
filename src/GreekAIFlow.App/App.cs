@@ -67,6 +67,15 @@ internal static unsafe class App
     public static string OffHereApp => _offHere ? Display(_app) : "";
     public static bool StartsWithWindows { get; private set; }
 
+    /// <summary>Only what drawing the window needs, for the page check: no tray, no hooks, nothing saved.</summary>
+    public static void PreparePages(Settings settings, CharModel model)
+    {
+        _settings = settings;
+        Model = model;
+        _keptWords = [];
+        Models.PreparePages(settings);
+    }
+
     /// <summary>Changes settings from the window, then saves and applies them.</summary>
     public static void Change(Action<Settings> change)
     {
@@ -203,6 +212,10 @@ internal static unsafe class App
     /// <summary>Loads the spellcheck model in the background when it is downloaded and switched on.</summary>
     public static void LoadSpeller()
     {
+        // Epsilon 2 picked but not here: carried over from developer mode, where the file had another name. Fetch it; until
+        // then Epsilon 1.1 does the spelling.
+        if (_settings.Spellcheck && _settings.Spellcheck2 && !Models.Installed(Models.Speller2) && !Models.DownloadFailed(Models.Speller2))
+            Models.Download(Models.Speller2);
         if (Speller != null || SpellerLoading || !_settings.Spellcheck || Models.ActiveSpeller is not { } info) return;
         SpellerLoading = true;
         SpellerError = null;
@@ -211,7 +224,7 @@ internal static unsafe class App
             try
             {
                 var speller = SpellModel.Load(Models.PathOf(info), int8: true);
-                if (info == Models.Cc2Speller) speller.AccentSure = Models.Cc2AccentSure;
+                if (info == Models.Speller2) speller.AccentSure = Models.Speller2AccentSure;
                 OnMain(() =>
                 {
                     SpellerLoading = false;
@@ -233,12 +246,15 @@ internal static unsafe class App
         if (Models.SpellerOutdated && !Models.DownloadFailed(Models.Speller)) Models.Download(Models.Speller);
     }
 
-    public static void SpellerDownloaded()
+    public static void SpellerDownloaded(ModelInfo m)
     {
-        if (Speller != null && SpellerInfo != Models.Speller) DropSpeller();   // the first model: swap it for the new one
-        try { File.Delete(Models.PathOf(Models.OldSpeller)); } catch (Exception e) { Log(e); }
-        if (_settings.Spellcheck) LoadSpeller();
-        else Change(s => s.Spellcheck = true);   // loads it
+        if (m == Models.Speller)
+        {
+            if (Speller != null && SpellerInfo == Models.OldSpeller) DropSpeller();   // the first model: swap it for the new one
+            try { File.Delete(Models.PathOf(Models.OldSpeller)); } catch (Exception e) { Log(e); }
+        }
+        if (_settings.Spellcheck) ApplySettings();   // loads it, if it is the one to use
+        else Change(s => { s.Spellcheck = true; s.Spellcheck2 = m == Models.Speller2; });   // downloaded to be used
     }
 
     /// <summary>Stops using the spellcheck model and frees its memory (switched off or deleted).</summary>
@@ -513,8 +529,8 @@ internal static unsafe class App
 
     private static readonly LayoutSettings Tested = new();
 
-    /// <summary>How sure the spellcheck model must be to fix a word: CC2 Spellcheck was tested at its own level.</summary>
-    private static double SpellSureFor(ModelInfo? info) => info == Models.Cc2Speller ? Models.Cc2Sure : Tested.SpellSure;
+    /// <summary>How sure the spellcheck model must be to fix a word: Epsilon 2 Spellcheck was tested at its own level.</summary>
+    private static double SpellSureFor(ModelInfo? info) => info == Models.Speller2 ? Models.Speller2Sure : Tested.SpellSure;
 
     private static void ApplySettings()
     {
@@ -527,13 +543,12 @@ internal static unsafe class App
             SpellBudgetMs = 60,   // a slower check is dropped (the word stays as typed), so typing never stalls
             SpellSure = SpellSureFor(SpellerInfo),
         };
-        // Developer features try the typo search (TypoSearch) before the spellcheck model. CC2 Spellcheck fixes typos itself
-        // and was tested without the search, so the search is off while it is chosen.
-        bool search = Models.DevOn && _settings.TypoSearch && !Models.Cc2SpellOn;
+        // "Fix typos": the typo search (TypoSearch) looks before the spellcheck model does, with either spellcheck model.
+        bool search = _settings.TypoFix && _settings.Spelling;
         if (search != (_engine.Search != null))
             _engine.Search = !search ? null
                 : new TypoSearch(Model) { Gate = 11, PickerMargin = 1.0, Width = 24, Letters = 12, Keep = 10, BudgetMs = 80, KeyBudgetMs = 100 };
-        if (Speller != null && SpellerInfo != Models.ActiveSpeller) DropSpeller();   // CC2 Spellcheck switched on or off
+        if (Speller != null && SpellerInfo != Models.ActiveSpeller) DropSpeller();   // the other spellcheck model was picked
         if (!_settings.Spellcheck && Speller != null) DropSpeller();
         else if (_settings.Spellcheck && Speller == null) LoadSpeller();
         _offHere = _app.Length > 0 && _settings.OffIn.Contains(_app) && (Ui.Handle == 0 || _foreground != Ui.Handle);

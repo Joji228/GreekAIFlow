@@ -43,6 +43,27 @@ jobs:
           "exe size: {0:N1} MB" -f ((Get-Item publish/GreekAIFlow.exe).Length / 1MB)
           if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
 
+      - name: Pictures of the window's pages (kept with the build)
+        shell: pwsh
+        run: |
+          function Shoot($dir) {
+            $p = Start-Process publish/GreekAIFlow.exe -ArgumentList '--pages', "$PWD/pages/$dir" -Wait -PassThru
+            Get-Content "pages/$dir/heights.txt"
+            if ($p.ExitCode -ne 0) { throw "a page does not fit the window" }
+          }
+          Shoot fresh
+          # Again with the other models on the PC, as the Models page then looks.
+          $models = "$env:LOCALAPPDATA\GreekAIFlow\models"
+          New-Item -ItemType Directory -Force $models | Out-Null
+          Copy-Item models/epsilon-1.1-spellcheck.gafm, models/epsilon-2-spellcheck.gafm $models
+          Copy-Item models/gru384.gafm "$models/epsilon-1.gafm"
+          Shoot installed
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pages
+          path: pages
+
       - name: Package (a folder with the versioned exe and a short readme)
         id: pack
         shell: pwsh

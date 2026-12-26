@@ -9,6 +9,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args.Length >= 2 && args[0] == "--selftest") return SelfTest(args[1]);
+        if (args.Length >= 2 && args[0] == "--pages") return Pages(args[1]);
         int feed = Array.IndexOf(args, "--update-feed");
         if (feed >= 0 && feed + 1 < args.Length) Updater.FeedOverride = args[feed + 1];
         int from = Array.IndexOf(args, "--updated-from");
@@ -117,6 +118,9 @@ internal static class Program
             if (icon != 0) Win32.DestroyIcon(icon);
 
             Check("window drawing", DrawOnce(out string drawn), drawn);
+            // No page scrolls, in either language, at the usual screen scales (only measurable with the app's own font).
+            string tall = CheckPages(model, null);
+            Check("pages fit", tall.Length == 0 || !Canvas.HasSegoe, !Canvas.HasSegoe ? "not checked (no Segoe UI)" : tall);
 
             nint hook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, &NoHook, Win32.GetModuleHandle(null), 0);
             Check("keyboard hook", hook != 0);
@@ -129,6 +133,41 @@ internal static class Program
         catch (Exception e) { Check("exception", false, e.ToString()); }
         File.WriteAllText(reportPath, report.ToString());
         return ok ? 0 : 1;
+    }
+
+    /// <summary>--pages: a picture of every page in both languages, and how tall each is, into a folder.</summary>
+    private static int Pages(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var report = new StringBuilder();
+        string tall = CheckPages(Models.LoadBuiltIn(), folder, report);
+        File.WriteAllText(Path.Combine(folder, "heights.txt"), report.ToString());
+        return tall.Length == 0 || !Canvas.HasSegoe ? 0 : 1;
+    }
+
+    /// <summary>Measures every page; returns the ones taller than the window. With a folder, saves their pictures too.</summary>
+    private static string CheckPages(CharModel model, string? folder, StringBuilder? report = null)
+    {
+        var tall = new List<string>();
+        // As someone who turned everything on would see it, with developer mode unlocked (one more tab and line).
+        var settings = new Settings { Developer = true, Spelling = true, Spellcheck2 = true, TypoFix = true, Welcomed = true };
+        App.PreparePages(settings, model);
+        foreach (string language in new[] { "en", "el" })
+        {
+            Texts.Use(language);
+            foreach (Page page in Enum.GetValues<Page>())
+                foreach (float scale in new[] { 1f, 1.25f, 1.5f, 2f })
+                {
+                    string? picture = folder != null && scale == 2 ? Path.Combine(folder, $"{language}-{page}.bmp") : null;
+                    float height = Ui.PageHeight(page, scale, picture);
+                    report?.AppendLine($"{language} {page,-10} {scale:0.00}x {height,6:0} of {Ui.H:0}");
+                    if (height > Ui.H) tall.Add($"{language} {page} {scale}x: {height:0}");
+                }
+            if (folder != null)   // the longest ⓘ note, open
+                Ui.PageHeight(Page.Models, 2, Path.Combine(folder, $"{language}-Models-note.bmp"), "i:s:typos");
+        }
+        Texts.Use("");
+        return string.Join("; ", tall);
     }
 
     /// <summary>Calls every drawing function the window uses, on an off-screen bitmap.</summary>

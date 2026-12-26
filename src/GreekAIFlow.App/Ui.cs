@@ -521,11 +521,13 @@ internal static unsafe partial class Ui
         _paintedAt = now;
         _animating = false;
         _editAt = null;
+        _tip = null;
         Hots.Clear();
         using (var c = new Canvas(mem, _scale))
         {
             c.Clear(Pal.Bg);
             if (_onboarding) DrawWelcome(c); else { DrawSidebar(c); DrawScrolledPage(c); }
+            if (_tip is { } tip && _dialog == Dialog.None) DrawTip(c, tip.At, tip.Text);
             if (_dialog != Dialog.None)
             {
                 Hots.Clear();   // the page behind is not clickable
@@ -603,6 +605,40 @@ internal static unsafe partial class Ui
         _scroll = to;
         Refresh();
     }
+    // ------------------------------------------------------------------ the ⓘ notes
+
+    private static (RectF At, string Text)? _tip;
+
+    /// <summary>A small ⓘ: pointing at it, or reaching it with Tab, explains the thing beside it.</summary>
+    private static void Info(Canvas c, string id, float cx, float cy, string text)
+    {
+        bool shown = _hover == id || _focusVisible && _focus == id;
+        uint color = Pal.Mix(Pal.Stone, Pal.ClayHi, MathF.Max(HoverOf(id), shown ? 1 : 0));
+        c.Ring(cx, cy, 7, color, 1.3f);
+        c.Circle(cx, cy - 3.2f, 1.1f, color);
+        c.Line(cx, cy - 0.4f, cx, cy + 3.6f, color, 1.6f);
+        var hit = new RectF(cx - 11, cy - 11, 22, 22);
+        Hotspot(id, hit, () => { });   // over the row it sits on, so a click here flips nothing
+        FocusRing(c, id, hit.Inflate(-2), 9);
+        if (shown) _tip = (new RectF(hit.X, hit.Y - (_inPage ? _scroll : 0), hit.W, hit.H), text);
+    }
+
+    /// <summary>The note of an ⓘ, in a box below it (above, near the bottom of the window).</summary>
+    private static void DrawTip(Canvas c, RectF at, string text)
+    {
+        const float w = 320, pad = 12;
+        float h = c.Measure(text, Font.Small, w - 2 * pad).H + 2 * pad;
+        float x = Math.Clamp(at.X + at.W / 2 - w / 2, Side + 10, W - w - 14);
+        float y = at.Bottom + 4;
+        if (y + h > H - 10) y = at.Y - 4 - h;
+        var box = new RectF(x, y, w, h);
+        for (int i = 4; i >= 1; i--)   // a soft shadow
+            c.Fill(new RectF(box.X - i, box.Y - i + 4, box.W + 2 * i, box.H + 2 * i), (uint)(0x1C - i * 4) << 24, 10 + i);
+        c.Fill(box, 0xFF362D28, 10);
+        c.Stroke(box, Pal.ClayLow, 10);
+        c.Text(text, x + pad, y + pad, w - 2 * pad, Font.Small, Pal.Cream);
+    }
+
     private static float HoverOf(string id) => Anim("hover:" + id, _hover == id ? 1 : 0);
     private static bool Pressed(string id) => _pressed == id && _hover == id;
 
@@ -659,7 +695,7 @@ internal static unsafe partial class Ui
 
     /// <summary>A row's height; <paramref name="reserve"/> is room kept free on the right, left of the switch.</summary>
     private static float RowHeight(Canvas c, float w, string title, string desc, float reserve = 0) =>
-        Math.Max(60, 15 + c.Measure(title, Font.BodyBold, w - 96 - reserve).H + (desc.Length > 0 ? 4 + c.Measure(desc, Font.Small, w - 96 - reserve).H : 0) + 15);
+        Math.Max(54, 11 + c.Measure(title, Font.BodyBold, w - 96 - reserve).H + (desc.Length > 0 ? 3 + c.Measure(desc, Font.Small, w - 96 - reserve).H : 0) + 11);
 
     /// <summary>A setting with a switch on the right; the whole row is clickable.</summary>
     private static float ToggleRow(Canvas c, string id, float x, float y, float w, string title, string desc, bool on, Action flip, bool first, bool enabled = true,
@@ -671,10 +707,10 @@ internal static unsafe partial class Ui
         if (hover > 0) c.Fill(row.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
         if (!first) c.Line(x + 18, y, x + w - 18, y, Pal.Line);
         float tw = w - 96 - reserve;
-        float th = c.Measure(title, Font.BodyBold, tw).H, dh = desc.Length > 0 ? c.Measure(desc, Font.Small, tw).H + 4 : 0;
+        float th = c.Measure(title, Font.BodyBold, tw).H, dh = desc.Length > 0 ? c.Measure(desc, Font.Small, tw).H + 3 : 0;
         float ty = y + (h - th - dh) / 2;
         c.Text(title, x + 18, ty, tw, Font.BodyBold, enabled ? Pal.Cream : Pal.Stone);
-        if (desc.Length > 0) c.Text(desc, x + 18, ty + th + 4, tw, Font.Small, descColor);
+        if (desc.Length > 0) c.Text(desc, x + 18, ty + th + 3, tw, Font.Small, descColor);
         if (enabled)
         {
             Toggle(c, id, x + w - 60, y + h / 2 - 12, on, hover);
@@ -774,7 +810,7 @@ internal static unsafe partial class Ui
     private static void TryBox(Canvas c, RectF r, EditUse use = EditUse.Try)
     {
         UseEdit(use);
-        bool focused = Win32.GetFocus() == Edit;
+        bool focused = Edit != 0 && Win32.GetFocus() == Edit;
         c.Fill(r, Pal.Field, 9);
         c.Stroke(r, focused ? Pal.Clay : Pal.Line, 9, focused ? 1.5f : 1);
         float eh = 22;

@@ -24,6 +24,8 @@ TrunkReader? head = (TrunkReader?)cc1 ?? cc2;
 CharModel model = head?.Trunk ?? CharModel.Load(args[0], args.Contains("--int8"));
 LayoutSettings settings = new LayoutSettings();
 SpellModel? speller = null;
+SpellModel? speller2 = null;      // --speller2: a second spellcheck asked only when the first leaves a word alone
+double speller2Sure = 0.95;
 List<string> files = new();
 HashSet<string> skip = new();
 int stream = 1;
@@ -58,6 +60,8 @@ for (int i = 1; i < args.Length; i++)
         case "--cc1_name_sure": cc1!.NameSure = double.Parse(args[++i]); break;
         case "--speller": speller = SpellModel.Load(args[++i], args.Contains("--int8")); break;
         case "--one_core": if (speller != null) speller.TwoCores = false; break;
+        case "--speller2": speller2 = SpellModel.Load(args[++i], args.Contains("--int8")); break;
+        case "--speller2_sure": speller2Sure = double.Parse(args[++i]); break;
         case "--spell_accent_sure": speller!.AccentSure = double.Parse(args[++i]); break;
         case "--spell_sure": settings = settings with { SpellSure = double.Parse(args[++i]) }; break;
         case "--spell_name_sure": settings = settings with { SpellNameSure = double.Parse(args[++i]) }; break;
@@ -143,7 +147,7 @@ for (int first = 0; first < cases.Count; first += stream)
     var group = cases.Skip(first).Take(stream).ToList();
     caseId = group[0].Id;
     head?.Reset();
-    LayoutEngine engine = new LayoutEngine(model, settings) { Speller = (ISpeller?)speller ?? (ISpeller?)cc1 ?? cc2, Search = typos };
+    LayoutEngine engine = new LayoutEngine(model, settings) { Speller = speller2 != null ? new PairSpeller(speller!, speller2, speller2Sure) : (ISpeller?)speller ?? (ISpeller?)cc1 ?? cc2, Search = typos };
     engine.ReplaceKeptWords(keep);
     Box box = new Box(engine, group[0].Start);
     // One long text: each case's words follow the last case's, as if typed in one go.
@@ -279,5 +283,18 @@ sealed class Box(LayoutEngine engine, Layout active)
         Key[] keys = _dead != null ? new[] { _dead.Value, e.Key } : new[] { e.Key };
         _dead = null;
         _text.Append(Keyboard.Type(keys, Layout.Greek) ?? "?");
+    }
+}
+
+/// <summary>Two spellchecks: the first decides as usual; where it leaves a word as typed, the second may still fix it,
+/// at its own certainty. A test of whether today's spellcheck plus a typo model beats either alone (and at what cost).</summary>
+sealed class PairSpeller(ISpeller first, ISpeller second, double secondSure) : ISpeller
+{
+    public (string Fix, string Guess) Judge(string text, int start, int end, double sure, double nameSure)
+    {
+        var a = first.Judge(text, start, end, sure, nameSure);
+        if (a.Fix != text[start..end]) return a;
+        var b = second.Judge(text, start, end, secondSure, Math.Max(secondSure, nameSure));
+        return b.Fix != text[start..end] ? b : a;
     }
 }

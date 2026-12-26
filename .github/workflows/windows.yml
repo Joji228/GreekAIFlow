@@ -85,17 +85,6 @@ jobs:
           name: GreekAIFlow-${{ steps.pack.outputs.version }}
           path: GreekAIFlow-${{ steps.pack.outputs.version }}
 
-      # A build of a branch, started by hand: the zip and the page pictures also go into a draft (seen only by those who
-      # can write to the repository, deleted after testing).
-      - name: Keep a draft copy for testing
-        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && inputs.release == ''
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          Compress-Archive -Path pages -DestinationPath pages.zip
-          gh release create "test-build-${{ github.run_number }}" GreekAIFlow-win-x64.zip pages.zip --draft --target "${{ github.sha }}" --title "Test build ${{ github.run_number }}" --notes "For testing only; delete."
-
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         uses: softprops/action-gh-release@v2

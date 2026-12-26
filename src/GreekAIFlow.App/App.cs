@@ -68,10 +68,12 @@ internal static unsafe class App
     public static bool StartsWithWindows { get; private set; }
 
     /// <summary>Only what drawing the window needs, for the page check: no tray, no hooks, nothing saved.</summary>
-    public static void PreparePages(Settings settings, CharModel model)
+    public static void PreparePages(Settings settings, CharModel model, long loadMs)
     {
         _settings = settings;
         Model = model;
+        ModelLoadMs = loadMs;
+        HotkeyWorks = true;
         _keptWords = [];
         Models.PreparePages(settings);
     }

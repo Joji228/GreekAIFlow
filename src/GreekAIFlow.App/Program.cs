@@ -119,7 +119,7 @@ internal static class Program
 
             Check("window drawing", DrawOnce(out string drawn), drawn);
             // No page scrolls, in either language, at the usual screen scales (only measurable with the app's own font).
-            string tall = CheckPages(model, null);
+            string tall = CheckPages(model, 0, null);
             Check("pages fit", tall.Length == 0 || !Canvas.HasSegoe, !Canvas.HasSegoe ? "not checked (no Segoe UI)" : tall);
 
             nint hook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, &NoHook, Win32.GetModuleHandle(null), 0);
@@ -140,18 +140,21 @@ internal static class Program
     {
         Directory.CreateDirectory(folder);
         var report = new StringBuilder();
-        string tall = CheckPages(Models.LoadBuiltIn(), folder, report);
+        var clock = Stopwatch.StartNew();
+        CharModel model = Models.LoadBuiltIn();
+        string tall = CheckPages(model, clock.ElapsedMilliseconds, folder, report);
         File.WriteAllText(Path.Combine(folder, "heights.txt"), report.ToString());
         return tall.Length == 0 || !Canvas.HasSegoe ? 0 : 1;
     }
 
     /// <summary>Measures every page; returns the ones taller than the window. With a folder, saves their pictures too.</summary>
-    private static string CheckPages(CharModel model, string? folder, StringBuilder? report = null)
+    private static string CheckPages(CharModel model, long loadMs, string? folder, StringBuilder? report = null)
     {
         var tall = new List<string>();
         // As someone who turned everything on would see it, with developer mode unlocked (one more tab and line).
-        var settings = new Settings { Developer = true, Spelling = true, Spellcheck2 = true, TypoFix = true, Welcomed = true };
-        App.PreparePages(settings, model);
+        // Epsilon 2 picked; the typo search stays off, as it starts.
+        var settings = new Settings { Developer = true, Spelling = true, Spellcheck2 = true, Welcomed = true };
+        App.PreparePages(settings, model, loadMs);
         foreach (string language in new[] { "en", "el" })
         {
             Texts.Use(language);

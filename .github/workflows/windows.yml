@@ -78,6 +78,12 @@ jobs:
           [IO.File]::WriteAllText("$PWD/$dir/README.txt", $text, [Text.UTF8Encoding]::new($true))
           Compress-Archive -Path $dir -DestinationPath GreekAIFlow-win-x64.zip
           "version=$v" >> $env:GITHUB_OUTPUT
+          # The release page: this version's "what's new" (if written) on top of the standing how-to.
+          $new = "docs/release/WHATS-NEW-$v.md"
+          $notes = ""
+          if (Test-Path $new) { $notes = "## New in $v`n`n" + ((Get-Content $new | Select-Object -Skip 1) -join "`n").Trim() + "`n`n" }
+          $notes += (Get-Content docs/release/RELEASE.md -Raw).Replace('{VERSION}', $v)
+          [IO.File]::WriteAllText("$PWD/release-notes.md", $notes)
           Get-ChildItem -Recurse $dir | Select-Object FullName, Length | Format-Table -AutoSize
 
       - uses: actions/upload-artifact@v4
@@ -99,15 +105,4 @@ jobs:
             models/epsilon-1.1-spellcheck.gafm
             models/epsilon-2-spellcheck.gafm
           make_latest: true
-          body: |
-            **Download `GreekAIFlow-win-x64.zip` below** and unzip it anywhere. Inside the folder `GreekAIFlow-${{ steps.pack.outputs.version }}`, run `GreekAIFlow-${{ steps.pack.outputs.version }}.exe`; `README.txt` has the short version of everything. One file, nothing to install; Windows 10 and 11, 64-bit.
-
-            - Needs the Greek and the English keyboard in Windows; the first-run welcome checks.
-            - Windows may say the publisher is unknown (the exe is not signed): **More info → Run anyway**.
-            - **Double-click the ρ** in the tray for settings, **right-click** it for the menu; Ctrl+Alt+G pauses.
-            - **Models:** Epsilon 1.1 is built in. Double-click the ρ → Models to download the older Epsilon 1 (`gru384.gafm`), switch while the app runs, or delete it. The `.gafm` files below are these models (CC BY-SA 4.0); the app downloads and checks them itself.
-            - **Spelling models:** on the same Models page, under Greek spelling, two to choose from, each downloaded with one click: **Epsilon 1.1 Spellcheck** (15 MB, accents and spelling) and **Epsilon 2 Spellcheck** (16 MB, also fixes many typos). Missing accents are added as soon as a word ends, other fixes after the next word.
-            - **Fix typos** (off by default): an extra search for one slipped letter. It catches more typos and also changes correct words more often.
-            - **Updating:** the app checks for new versions by itself; About → **Update** installs one. Your settings carry over.
-            - **Uninstall:** double-click the ρ → About → Uninstall. It deletes everything the app keeps in `%AppData%\GreekAIFlow` and the downloaded models.
-
+          body_path: release-notes.md

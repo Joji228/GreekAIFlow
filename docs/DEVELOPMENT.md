@@ -13,7 +13,7 @@ A machine restart kills running jobs, but files on disk survive: `data/`, `runs/
 - the C# bench with `--skip`
 
 **Fresh machine.** If the session moves to a new cloud machine, only what is on GitHub comes back.
-- The trained model is in the repo: `models/gru384.pt` (weights only) and `models/gru384.gafm` (for C# and the app). Since 2026-12-15 both are the **fine-tuned** gru384 (run `ft2`, see step 4 below); the original is in git history.
+- The app's models are in `models/`. The oldest keeps its training files: `models/gru384.pt` (weights only) and `models/gru384.gafm` (for C# and the app). Since 2026-12-15 both are the **fine-tuned** gru384 (run `ft2`, see step 4 below); the original is in git history.
   - Copy it with `cp models/gru384.gafm data/gru384.gafm`, or export it again with `python3 -m gaf.export models/gru384.pt data/gru384.gafm`.
 - To rebuild `data/`, follow section 4. The test sets come out the same if the Wikipedia dumps have not changed, but `latest` dumps do change over time.
 - Results tables are kept in this file.
@@ -30,6 +30,8 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `uptime` (time since the restart)
 - `runs/jobs/*.log`
 - the line counts of the result files
+
+**State (2026-12-27):** v0.6.14 is released: Epsilon 2 Spellcheck and the Fix typos switch on the Models page (section 5d). Checked after release: an update from 0.6.13 with GitHub's real release listing, and the app's download of the new model. Next: the Epsilon 2 keyboard model.
 
 **State (2026-12-26):** v0.6.13 is released (much faster: the fast int8 math is in the exe, AVX2 where the processor has it). The published zip was checked after release: update from 0.6.12 with GitHub's real release listing, self-test as native, Haswell, Nehalem and Core 2, and 20 sentences typed into Notepad. Found earlier that day: every release up to 0.6.12 was built with `OptimizationPreference` `Size`, which leaves the SSE4.1 int8 math out of the exe (`Matrix.DotInt8` becomes a plain loop). Measured with a Native AOT bench on Linux: about 65 ms per word end against 12 ms with `Speed` (7 ms for an `x86-64-v3` build: not used, it would drop PCs without AVX2. The `Avx2` paths in `Matrix` are only compiled in such a build, so no release has used them). In 300 dev sentences the size build threw away 40 answers over 150 ms, and with the typo search on the search gave up on every word. 0.6.13 is therefore built with `Speed`, and the owner asked for the AVX2 speed too (their PCs: i7-4770, Ryzen 5 5500U) without locking out PCs that lack it. So the two int8 loops also exist in C (`native/gafmath_avx2.c`, processor check in `gafmath_cpu.c`), built by `native/build.cmd` in the workflow and linked into the exe (`DirectPInvoke`), used only where .NET has no AVX2 itself: 11.4 → 8.0 ms per word on the AOT bench, identical answers; 3.2 million random sums under AddressSanitizer all right; correct on emulated Haswell, Zen 2, Sandy Bridge, Nehalem and Core 2. The self-test fails if the exe lacks the C code or its sums differ from a plain loop. To time it on Linux: build `libgafmath.a` with gcc (`-mavx2` for `gafmath_avx2.c` only) and publish the bench with `-p:GafMath=/path/libgafmath.a`. **Time the app with an AOT build** (`dotnet publish tests/GreekAIFlowBench -r linux-x64 -p:PublishAot=true -p:OptimizationPreference=...`), not with `dotnet run`: earlier speed figures in these notes are from the ordinary .NET build and are not what the released app did.
 
@@ -924,30 +926,22 @@ Speed in this run (one core, all sets running at once): 8–9 ms per word end wi
 
 ## 7. Known problems
 
-- **Spelling mode is too eager.**
-  - It changes names (Μερλιέ → Μέρλιε).
-  - It mangles χρηματοοικονομικά, because the vowel grouping splits οο+ι badly.
-  - Fix: a higher margin, skip capitalised words in mid-sentence, and repair the grouping.
-- **en_ok misses** are names at the start of a sentence: Apostolof → Αποστολοφ, "O heavens".
-- **mixed misses** are English names typed while Greek is active: Saber → Σαβερ, H.Q. → Η.:.
-- **Greeklish misses** are mostly accent placement and rare words.
+- **Mixed text** (about 79% of sentences): most misses are names, single letters and acronyms that could be either language.
+- **Typos:** Epsilon 2 Spellcheck fixes under half of real ones. The Fix typos switch finds more, but changes correct words about twice as often.
+- **The first words of a sentence** typed on the English keyboard can stay as typed when one of them has a missing letter (`to spti`).
+- **Passwords** are recognised by their shape only (one word then Enter or Tab in a new box, or symbols after the first word), not by asking Windows whether the box is a password box.
+- **Window:** no screen-reader support, and a model download cannot be cancelled.
 - **Benchmarks** must run in Release and with nothing else using the CPU.
 
 ## 8. Next steps
 
-1. Done: `gru384` finished and the full dev comparison is in section 6 and the README.
-2. Tune these on dev: layout `margin`, `span_margin`, `spell_margin`, `keep_margin`, `beam`. Then score the test split once.
-3. Port Greeklish to C#, keeping the Python reference in step with it.
-   - Idea: beam over unaccented spellings, then rescore accents.
-   - Use `AdvanceBatch` to reach about 50 ms per word or less.
-4. Make spelling mode safer (see Known problems).
-5. Measure C# latency with nothing else running.
-6. Ship the model: maybe an fp16 or int8 export, committed to the repo.
-7. Build a Windows tray app with GitHub Actions. **Open decision:** reuse GreekReFlow's GPLv3 app shell (this project then becomes GPLv3) or write a new one.
-8. Write a final head-to-head report against GreekReFlow.
-9. Maybe a larger final model trained on a free GPU, such as Kaggle through its official API. Keys go through the environment's secure credential form, never into chat or files.
+1. The Epsilon 2 keyboard model: clearly better than Epsilon 1.1, at no more cost on the owner's PC.
+2. Better typo fixing, without changing more correct words.
+3. When Epsilon 2 is complete: Hugging Face (see Publishing in section 5d).
 
 ## 9. Working conventions
+
+- **Release page:** `docs/release/WHATS-NEW-X.Y.Z.md` (first line is its title) goes on top, then `docs/release/RELEASE.md`. The Windows workflow puts them together.
 
 - **Commits:** author `Joji228 <Joji228@users.noreply.github.com>`. Commit messages are plain, with no extra trailers. Set it per clone:
   ```bash

@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Type Greek and English without ever switching the keyboard.</b><br>
-  <sub>A tiny AI model on your own PC · fixes the wrong keyboard, accents and spelling as you type · offline · free</sub>
+  <sub>A tiny AI model on your own PC fixes the wrong keyboard, accents, spelling and typos as you type. Offline and free.</sub>
 </p>
 
 <p align="center">
@@ -20,50 +20,50 @@
 
 ## What it does
 
-- **Wrong keyboard, fixed.** `kalhm;era` → καλημέρα, `ηελλο` → hello. The keyboard switches for you.
-- **Mixed text stays mixed.** It reads the whole sentence, so the English in *πάμε για coffee* stays English.
-- **Accents and spelling** *(optional)*. `βοιθεια` → βοήθεια, `τυποι` → τύποι.
-- **Private.** Runs on your CPU, even a basic laptop. Nothing you type leaves your PC.
-- **Never touches** passwords, web or e-mail addresses, or the words and apps you exclude.
-
-## vs GreekReFlow
-
-![Greek AI Flow v0.6.5 vs GreekReFlow on the same test sentences](docs/images/vs-greekreflow.png)
-
-<sub>Same 2,000 held-out sentences per test (500 for no accents), typed key by key into the same simulated text box. Full numbers in [DEVELOPMENT.md](docs/DEVELOPMENT.md).</sub>
+- **Wrong keyboard.** `kalhm;era` → καλημέρα, `ηελλο` → hello.
+- **Mixed text.** The English in *πάμε για coffee* stays English.
+- **Accents, spelling and typos** *(optional)*. `βοιθεια` → βοήθεια, `σπτι` → σπίτι.
+- **Private.** Runs on your CPU. Nothing you type leaves your PC.
+- **Careful.** Skips web and e-mail addresses, tries to spot passwords, and leaves alone the apps and words you exclude.
 
 ## Get started
 
-1. [Download the zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip), unzip it, run `GreekAIFlow-<version>.exe`. Nothing to install; Windows 10/11, 64-bit.
+1. [Download the zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip), unzip and run it. Windows 10 or 11, 64-bit, nothing to install.
    If Windows warns about an unknown publisher: **More info → Run anyway**.
-2. Have the **Greek** and **US English** keyboards added in Windows.
-3. The **ρ** sits in the tray. Just type.
+2. Add the **Greek** and **US English** keyboards in Windows.
+3. Find the **ρ** in the tray and just type.
 
-| | |
+| Shortcut | What it does |
 |---|---|
-| **Double-click the ρ** | Settings, models, exceptions, a box to try it |
-| **Ctrl+Alt+G** | Pause / resume |
-| **Backspace twice** after a fix | Undo it |
+| **Double-click the ρ** | Settings, models, exceptions |
+| **Ctrl+Alt+G** | Pause or resume |
+| **Backspace twice** | Undo a fix |
 | **Shift twice** | Swap the last word to the other language |
-| **Models page** | Turn on accent, spelling and typo fixes; pick the spelling model (15–16 MB download) |
 
-Updates install from inside the app. Uninstall from **About**.
+Spelling fixes are off until you turn them on. Updates install from inside the app; uninstall from **About**.
 
-## The models
+## Models
 
-| Model | | Size |
+| Model | For | Size |
 |---|---|---|
-| **Epsilon 1.1** | built in · keyboard and mixed text | 13 MB |
-| **Epsilon 1.1 Spellcheck** | optional download · accents and spelling | 15 MB |
-| **Epsilon 2 Spellcheck** | optional download · accents, spelling and many typos | 16 MB |
-| Epsilon 1 | optional download · the previous keyboard model | 8 MB |
+| **Epsilon 1.1** | wrong keyboard, mixed text | 13 MB, built in |
+| **Epsilon 1.1 Spellcheck** | accents, spelling | 15 MB download |
+| **Epsilon 2 Spellcheck** *(new)* | accents, spelling, typos | 16 MB download |
+| Epsilon 1 | the previous keyboard model | 8 MB download |
 
-Small character-level networks trained for this job only. The keyboard model never writes text of its own: it just picks the most likely reading of the keys you pressed.
-How it was built and tested: [docs/BUILD.md](docs/BUILD.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos (1.1 Spellcheck: 14), with accents and spelling about the same.
+
+## Compared with GreekReFlow
+
+<p align="center">
+  <img src="docs/images/vs-greekreflow.png" width="780" alt="Sentences exactly right, Greek AI Flow against GreekReFlow: Greek typed on the English keyboard 99.8% and 98.7%, English typed on the Greek keyboard 99.7% and 95.6%, mixed sentences 79.1% and 55.1%, correct Greek left alone 99.9% and 99.4%, correct English left alone 99.9% and 99.7%">
+</p>
+
+<sub>2,000 held-out sentences per test, typed key by key. [Method and all results](docs/DEVELOPMENT.md).</sub>
 
 ## License
 
-Code [GPL-3.0](LICENSE) · models [CC BY-SA 4.0](models/LICENSE.md) · training text from Wikipedia and OpenSubtitles ([credits](docs/BUILD.md#data-credits)).
+Code [GPL-3.0](LICENSE) · models [CC BY-SA 4.0](models/LICENSE.md) · trained on Wikipedia, film subtitles and web text ([credits](docs/BUILD.md#data-credits)) · [build it yourself](docs/BUILD.md)
 
 ---
 

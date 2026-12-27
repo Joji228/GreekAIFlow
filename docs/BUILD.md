@@ -34,7 +34,7 @@ How to rebuild the data, train the models and run the tests. For every result so
    python3 -m gaf.prepare 300
    ```
 
-3. Train. This takes about 2 hours on 4 CPU cores. Add `--resume` to continue after an interruption.
+3. Train a small keyboard model (Epsilon 1's size). About 2 hours on 4 CPU cores; add `--resume` to continue after an interruption.
    ```bash
    python3 -m gaf.train gru384 --hidden 384 --layers 2 --chars 100 --eval_every 500
    ```
@@ -55,7 +55,11 @@ How to rebuild the data, train the models and run the tests. For every result so
    python3 -m gaf.compare dev --ai data/results/AI.jsonl --ref data/results/greekreflow_dev.jsonl --out results.png
    ```
 
-6. Bigger models train on Kaggle's free GPUs. `tools/kaggle/` has the notebook scripts for Epsilon 1 Big and Epsilon 1.1, and `kg.py`, a small wrapper around the Kaggle command line.
+6. The shipped models train on Kaggle's free GPUs, with the notebook scripts in `tools/kaggle/` (`kg.py` there wraps the Kaggle command line):
+   - `epsilon_1_big.py`, `epsilon_1_1.py`: the keyboard models.
+   - `spell_train.py`, `epsilon_spell.py`: Epsilon 1.1 Spellcheck.
+   - `greek_web_text.py`, `typo_hunt.py`, `epsilon_2_library.py`: the training text for Epsilon 2.
+   - `big_fixer.py` (the teacher), `cc2_spell.py`: Epsilon 2 Spellcheck.
 
 To run the tests:
 
@@ -86,7 +90,7 @@ dotnet publish src/GreekAIFlow.App -c Release -r win-x64 -o publish
 | `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, spelling, guardrails, and the key handling the app uses |
 | `src/GreekAIFlow.App/` | The Windows tray app, in plain Win32 compiled to native code: keyboard hook, sending fixes, switching the keyboard, tray menu |
 | `native/` | The model's math for AVX2 processors, in C, linked into the app |
-| `models/` | The app's models as `.gafm` files for C#: `epsilon-1.1.gafm` (built into the app), `epsilon-1.1-spellcheck.gafm`, and Epsilon 1 as `gru384.gafm` / `gru384.pt` (`gru384` is its training-run name). Also the models' licence |
+| `models/` | The app's models as `.gafm` files for C#: `epsilon-1.1.gafm` (built into the app), `epsilon-1.1-spellcheck.gafm`, `epsilon-2-spellcheck.gafm` (`gaf/spellnet2.py` runs it in PyTorch), and Epsilon 1 as `gru384.gafm` / `gru384.pt` (`gru384` is its training-run name). Also the models' licence |
 | `.github/workflows/` | Builds and tests the Windows app on every push |
 | `gaf/` | Python: data, training, the reference engine, evaluation, charts |
 | `tools/` | Text extraction from Wikipedia and OpenSubtitles, the icon, and `kaggle/` for GPU training |

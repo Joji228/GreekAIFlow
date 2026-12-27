@@ -955,7 +955,7 @@ Held-out test sentences with one letter removed from the first or second word (b
 - Speed, one core, AOT, 2,000 sentences: about 4 ms per word end as before; 99% under 14 ms before and 14 to 16 ms after. The single slowest word went from 36 to 56 ms.
 - The careful and eager settings, `gru384` and both spellcheck models were checked with `OpeningGate` 20, before the last speed change; the defaults were checked again after it.
 
-### Audit after 0.7.1 (not released yet)
+### Audit after 0.7.1 (released as 0.7.2)
 
 About 1.4 million random keys (spelling off, both spellcheck models, typo search, random settings), with a check after every key that the engine's idea of the text matches the end of the box and that it never erases more than was typed. Plus 300 damaged model files (all refused with an ordinary error or still readable) and a reading of the code. Found and fixed:
 

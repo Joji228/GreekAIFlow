@@ -11,9 +11,10 @@ internal static unsafe partial class Ui
     /// <summary>
     /// How tall a page's content is at the screen scale, in the window's units (more than <see cref="H"/>: it scrolls).
     /// With <paramref name="picture"/>, the window is saved there as a BMP file; with <paramref name="hover"/>, as if
-    /// the mouse were on that control.
+    /// the mouse were on that control; with <paramref name="open"/> ("sel:kb" or "sel:sp"), with that drop-down list open,
+    /// and then the result is how far down the list reaches (or more than the window where it starts above it).
     /// </summary>
-    public static float PageHeight(Page page, float scale, string? picture = null, string? hover = null)
+    public static float PageHeight(Page page, float scale, string? picture = null, string? hover = null, string? open = null)
     {
         int w = (int)(W * scale), h = (int)(H * scale);
         nint dc = Win32.CreateCompatibleDC(0);
@@ -23,6 +24,8 @@ internal static unsafe partial class Ui
         nint old = Win32.SelectObject(dc, bitmap);
         (_scale, _page, _scroll, _maxScroll, _ease, _onboarding, _dialog, _appPicker) = (scale, page, 0, 0, 1, false, Dialog.None, false);
         (_hover, _focus, _pressed, _tip) = (hover, null, null, null);
+        _menu = open == "sel:kb" ? Menu.Keyboard : open == "sel:sp" ? Menu.Spelling : Menu.None;
+        _menuFirst = 0;
         Hots.Clear();
         float height;
         using (var c = new Canvas(dc, scale))
@@ -31,6 +34,11 @@ internal static unsafe partial class Ui
             DrawSidebar(c);
             DrawScrolledPage(c);
             height = c.Bottom + 24;   // the room a page keeps under its last line (DrawScrolledPage)
+            if (_menu != Menu.None)
+            {
+                DrawMenu(c);
+                height = _menuBox.Y < 0 ? H + 1 - _menuBox.Y : _menuBox.Bottom;
+            }
             if (_tip is { } tip) DrawTip(c, tip.At, tip.Text);
             DrawChrome(c);
         }
@@ -40,6 +48,7 @@ internal static unsafe partial class Ui
         Win32.DeleteDC(dc);
         Hots.Clear();
         _hover = null;
+        _menu = Menu.None;
         return height;
     }
 

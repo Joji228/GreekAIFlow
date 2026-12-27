@@ -21,17 +21,15 @@ THE ρ IN THE TRAY
   Greek or English: the switch at the bottom of the window's side bar.
 
 MODELS
-  Epsilon 1.1 is built in. Under Models you can download the older
-  Epsilon 1, switch between them while the app runs, and delete it again.
+  Epsilon 1.1 is built in. Under Models, open the list to switch models
+  while the app runs: picking one that is not on this PC downloads it.
   Your own .gafm files go in %LocalAppData%\GreekAIFlow\models
-  (Open folder).
-  For spelling, the same page has Greek spelling, with two models to
-  choose from, each a download:
+  (Open folder, at the foot of the list).
+  For spelling, the same page has Greek spelling, with its own list:
     Epsilon 1.1 Spellcheck (15 MB)  accents and spelling
     Epsilon 2 Spellcheck (16 MB)    also fixes many typos
   Fix typos (off unless you turn it on) looks harder for a slipped letter;
-  it also changes correct words more often. Point at an (i) to read about
-  each one.
+  it takes a little longer per word. Point at an (i) to read about each.
 
 UPDATES
   The app checks for a new version when it starts, when the PC wakes
@@ -77,16 +75,17 @@ Windows 10 και 11, 64-bit.
   Ελληνικά ή αγγλικά: ο διακόπτης κάτω αριστερά στο παράθυρο.
 
 ΜΟΝΤΕΛΑ
-  Το Epsilon 1.1 είναι ενσωματωμένο. Στα Μοντέλα κατεβάζετε και το
-  παλαιότερο Epsilon 1, αλλάζετε μοντέλο ενώ τρέχει η εφαρμογή και το
-  διαγράφετε ξανά. Δικά σας αρχεία .gafm μπαίνουν στο
-  %LocalAppData%\GreekAIFlow\models (Φάκελος).
-  Για την ορθογραφία: στην ίδια σελίδα, η Ελληνική ορθογραφία έχει δύο
-  μοντέλα για να διαλέξετε, το καθένα με λήψη:
+  Το Epsilon 1.1 είναι ενσωματωμένο. Στα Μοντέλα ανοίγετε τη λίστα και
+  αλλάζετε μοντέλο ενώ τρέχει η εφαρμογή: όποιο δεν είναι σε αυτόν τον
+  υπολογιστή κατεβαίνει όταν το διαλέξετε. Δικά σας αρχεία .gafm
+  μπαίνουν στο %LocalAppData%\GreekAIFlow\models (Φάκελος, στο κάτω
+  μέρος της λίστας).
+  Για την ορθογραφία: στην ίδια σελίδα, η Ελληνική ορθογραφία έχει τη
+  δική της λίστα:
     Epsilon 1.1 Spellcheck (15 MB)  τόνοι και ορθογραφία
     Epsilon 2 Spellcheck (16 MB)    διορθώνει και πολλά τυπογραφικά
   Η Διόρθωση τυπογραφικών (κλειστή αν δεν την ανοίξετε) ψάχνει πιο
-  επίμονα για ένα λάθος γράμμα· αλλάζει και σωστές λέξεις πιο συχνά.
+  επίμονα για ένα λάθος γράμμα· θέλει λίγο περισσότερο χρόνο ανά λέξη.
   Δείξτε ένα (i) για να διαβάσετε για το καθένα.
 
 ΕΝΗΜΕΡΩΣΕΙΣ

@@ -176,6 +176,44 @@ internal static class Models
         return CharModel.Load(stream, int8: true);
     }
 
+    /// <summary>A model chosen before it was on this PC: it is switched to once it has downloaded.</summary>
+    private static ModelInfo? _wanted, _wantedSpeller;
+
+    /// <summary>The keyboard and spellcheck model last chosen from the lists (a failed download of it is shown).</summary>
+    public static ModelInfo? Chosen { get; private set; }
+    public static ModelInfo? ChosenSpeller { get; private set; }
+
+    /// <summary>Chooses a keyboard or spellcheck model: switches to it, downloading it first if it is not here.</summary>
+    public static void Pick(ModelInfo m)
+    {
+        bool spell = m == Speller || m == Speller2 || m == OldSpeller;
+        if (spell) ChosenSpeller = m;
+        else Chosen = m;
+        if (Installed(m))
+        {
+            if (spell) PickSpeller(m);
+            else { _wanted = null; Use(m); }
+            return;
+        }
+        if (spell) _wantedSpeller = m;
+        else _wanted = m;
+        Download(m);
+        Ui.Refresh();
+    }
+
+    private static void PickSpeller(ModelInfo m)
+    {
+        _wantedSpeller = null;
+        App.Change(s => { s.Spellcheck = true; s.Spelling = true; s.Spellcheck2 = m == Speller2; });
+    }
+
+    /// <summary>Spelling without a spellcheck model: the keyboard model checks words by itself.</summary>
+    public static void PickNoSpeller()
+    {
+        ChosenSpeller = _wantedSpeller = null;
+        App.Change(s => s.Spellcheck = false);
+    }
+
     /// <summary>Loads a model in the background, then makes it the one in use (and remembers the choice).</summary>
     public static void Use(ModelInfo m)
     {
@@ -253,6 +291,8 @@ internal static class Models
                 {
                     Downloads.Remove(m.Id);
                     if (m == Speller || m == Speller2) App.SpellerDownloaded(m);
+                    if (m == _wantedSpeller) PickSpeller(m);
+                    if (m == _wanted) { _wanted = null; Use(m); }
                     Ui.Refresh();
                 });
             }
@@ -264,6 +304,8 @@ internal static class Models
                     App.Log(e);
                     Downloads.Remove(m.Id);
                     Failed.Add(m.Id);
+                    if (m == _wanted) _wanted = null;
+                    if (m == _wantedSpeller) _wantedSpeller = null;
                     Ui.Refresh();
                 });
             }

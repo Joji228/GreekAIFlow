@@ -263,6 +263,7 @@ internal static unsafe partial class Ui
         _editFont = _editBrush = 0;
         Handle = Edit = 0;
         _hover = _pressed = _focus = null;
+        _menu = Menu.None;
         _tracking = false;
         if (Recording) { Recording = false; App.ReleaseHotkey(); }
         HotkeyError = null;
@@ -412,7 +413,8 @@ internal static unsafe partial class Ui
         switch (vk)
         {
             case Win32.VK_ESCAPE:
-                if (_appPicker) { _appPicker = false; Refresh(); }
+                if (_menu != Menu.None) CloseMenu();
+                else if (_appPicker) { _appPicker = false; Refresh(); }
                 else if (_dialog is Dialog.ConfirmUninstall or Dialog.ConfirmKeepOne or Dialog.ConfirmDelete) { _dialog = Dialog.None; Refresh(); } else Close();
                 return true;
             case Win32.VK_TAB:
@@ -435,6 +437,12 @@ internal static unsafe partial class Ui
                 if (hot is { Id: not null } h2) { h2.Click(); Refresh(); }
                 return true;
             }
+            case Win32.VK_UP or Win32.VK_DOWN when _menu != Menu.None:
+                MenuMove(vk == Win32.VK_DOWN ? 1 : -1);
+                return true;
+            case Win32.VK_DOWN when _focusVisible && _focus?.StartsWith("sel:") == true:
+                ToggleMenu(_focus == "sel:kb" ? Menu.Keyboard : Menu.Spelling);
+                return true;
             case Win32.VK_UP or Win32.VK_DOWN when !_onboarding && Win32.Down(InputPipeline.VkControl) == false && _focus?.StartsWith("nav:") == true:
             {
                 int p = Math.Clamp((int)_page + (vk == Win32.VK_DOWN ? 1 : -1), 0, PageCount - 1);
@@ -499,6 +507,7 @@ internal static unsafe partial class Ui
         StopRecording();
         HotkeyError = null;
         _appPicker = false;
+        _menu = Menu.None;
         _page = page;
         _scroll = _maxScroll = 0;
         Refresh();
@@ -527,6 +536,8 @@ internal static unsafe partial class Ui
         {
             c.Clear(Pal.Bg);
             if (_onboarding) DrawWelcome(c); else { DrawSidebar(c); DrawScrolledPage(c); }
+            if (_menu != Menu.None && (_onboarding || _page != Page.Models)) _menu = Menu.None;
+            if (_menu != Menu.None && _dialog == Dialog.None) DrawMenu(c);
             if (_tip is { } tip && _dialog == Dialog.None) DrawTip(c, tip.At, tip.Text);
             if (_dialog != Dialog.None)
             {
@@ -599,6 +610,7 @@ internal static unsafe partial class Ui
 
     private static void Scroll(float by)
     {
+        if (_menu != Menu.None) { MenuScroll(by > 0 ? 1 : -1); return; }
         if (_onboarding || _dialog != Dialog.None || _appPicker || _maxScroll <= 0) return;
         float to = Math.Clamp(_scroll + by, 0, _maxScroll);
         if (to == _scroll) return;

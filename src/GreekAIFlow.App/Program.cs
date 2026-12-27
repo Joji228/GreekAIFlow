@@ -121,6 +121,8 @@ internal static class Program
             // No page scrolls, in either language, at the usual screen scales (only measurable with the app's own font).
             string tall = CheckPages(model, 0, null);
             Check("pages fit", tall.Length == 0 || !Canvas.HasSegoe, !Canvas.HasSegoe ? "not checked (no Segoe UI)" : tall);
+            // What a frame of the window costs (the Models page is the busiest; with a list open it is drawn over).
+            Check("drawing speed", true, DrawTimes());
 
             nint hook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, &NoHook, Win32.GetModuleHandle(null), 0);
             Check("keyboard hook", hook != 0);
@@ -133,6 +135,19 @@ internal static class Program
         catch (Exception e) { Check("exception", false, e.ToString()); }
         File.WriteAllText(reportPath, report.ToString());
         return ok ? 0 : 1;
+    }
+
+    /// <summary>Milliseconds to draw one frame at 150% scale: a page, and the Models page with a list open.</summary>
+    private static string DrawTimes()
+    {
+        static double Time(Page page, string? open)
+        {
+            for (int i = 0; i < 3; i++) Ui.PageHeight(page, 1.5f, open: open);   // the first draws load fonts
+            var watch = Stopwatch.StartNew();
+            for (int i = 0; i < 40; i++) Ui.PageHeight(page, 1.5f, open: open);
+            return watch.Elapsed.TotalMilliseconds / 40;
+        }
+        return $"home {Time(Page.Home, null):0.0} ms, models {Time(Page.Models, null):0.0} ms, models with a list {Time(Page.Models, "sel:sp"):0.0} ms";
     }
 
     /// <summary>--pages: a picture of every page in both languages, and how tall each is, into a folder.</summary>
@@ -165,6 +180,15 @@ internal static class Program
                     float height = Ui.PageHeight(page, scale, picture);
                     report?.AppendLine($"{language} {page,-10} {scale:0.00}x {height,6:0} of {Ui.H:0}");
                     if (height > Ui.H) tall.Add($"{language} {page} {scale}x: {height:0}");
+                }
+            // The two drop-down lists of the Models page, open: each must fit the window.
+            foreach (string box in new[] { "sel:kb", "sel:sp" })
+                foreach (float scale in new[] { 1f, 1.25f, 1.5f, 2f })
+                {
+                    string? picture = folder != null && scale == 2 ? Path.Combine(folder, $"{language}-Models-{box[4..]}.bmp") : null;
+                    float bottom = Ui.PageHeight(Page.Models, scale, picture, open: box);
+                    report?.AppendLine($"{language} list {box[4..],-4} {scale:0.00}x {bottom,6:0} of {Ui.H:0}");
+                    if (bottom > Ui.H) tall.Add($"{language} list {box[4..]} {scale}x: {bottom:0}");
                 }
             if (folder != null)   // the longest ⓘ note, open
                 Ui.PageHeight(Page.Models, 2, Path.Combine(folder, $"{language}-Models-note.bmp"), "i:s:typos");

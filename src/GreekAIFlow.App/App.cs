@@ -256,7 +256,6 @@ internal static unsafe class App
             try { File.Delete(Models.PathOf(Models.OldSpeller)); } catch (Exception e) { Log(e); }
         }
         if (_settings.Spellcheck) ApplySettings();   // loads it, if it is the one to use
-        else Change(s => { s.Spellcheck = true; s.Spellcheck2 = m == Models.Speller2; });   // downloaded to be used
     }
 
     /// <summary>Stops using the spellcheck model and frees its memory (switched off or deleted).</summary>
@@ -549,7 +548,7 @@ internal static unsafe class App
         bool search = _settings.TypoFix && _settings.Spelling;
         if (search != (_engine.Search != null))
             _engine.Search = !search ? null
-                : new TypoSearch(Model) { Gate = 11, PickerMargin = 1.0, Width = 24, Letters = 12, Keep = 10, BudgetMs = 80, KeyBudgetMs = 100 };
+                : new TypoSearch(Model) { Gate = 11, PickerMargin = 2.0, Width = 24, Letters = 12, Keep = 10, BudgetMs = 80, KeyBudgetMs = 100 };
         if (Speller != null && SpellerInfo != Models.ActiveSpeller) DropSpeller();   // the other spellcheck model was picked
         if (!_settings.Spellcheck && Speller != null) DropSpeller();
         else if (_settings.Spellcheck && Speller == null) LoadSpeller();

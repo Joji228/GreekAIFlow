@@ -136,24 +136,24 @@ internal static class Texts
         "Each Greek word is checked once the next one is typed, or after a short pause. A word starting with a capital in mid-sentence is taken for a name, so it needs more evidence before it changes.",
         "Κάθε ελληνική λέξη ελέγχεται μόλις γραφτεί η επόμενη ή μετά από μια μικρή παύση. Μια λέξη με κεφαλαίο στη μέση της πρότασης θεωρείται όνομα, οπότε θέλει περισσότερα στοιχεία για να αλλάξει.");
     public static string InfoSpeller => T(
-        "A second model, only for Greek spelling: missing accents and misspellings. In tests it fixed 14 of 100 typos. Stays as the backup for Epsilon 2.",
-        "Ένα δεύτερο μοντέλο, μόνο για την ελληνική ορθογραφία: τόνοι και ορθογραφικά λάθη. Στις δοκιμές διόρθωσε 14 στα 100 τυπογραφικά. Μένει ως εφεδρεία του Epsilon 2.");
+        "Only for Greek spelling: missing accents and misspellings. The one used unless you choose another. In tests it fixed 14 of 100 typos.",
+        "Μόνο για την ελληνική ορθογραφία: τόνοι και ορθογραφικά λάθη. Χρησιμοποιείται αν δεν διαλέξετε άλλο. Στις δοκιμές διόρθωσε 14 στα 100 τυπογραφικά.");
     public static string InfoSpeller2 => T(
         "The newer spelling model. About as good on accents and spelling, and it also fixes typos: 43 of 100 in tests (Epsilon 1.1: 14). About 1 ms slower per word.",
         "Το νεότερο μοντέλο ορθογραφίας. Περίπου το ίδιο καλό σε τόνους και ορθογραφία, και διορθώνει και τυπογραφικά: 43 στα 100 στις δοκιμές (Epsilon 1.1: 14). Περίπου 1 ms πιο αργό ανά λέξη.");
     public static string InfoTypoFix => T(
-        "Looks for one slipped letter before the spelling model checks the word. Typos fixed in tests: 64 of 100 with Epsilon 1.1, 69 with Epsilon 2. It also changes correct words about twice as often, so it starts switched off.",
-        "Ψάχνει ένα λάθος γράμμα πριν ελέγξει τη λέξη το μοντέλο ορθογραφίας. Τυπογραφικά που διορθώθηκαν στις δοκιμές: 64 στα 100 με το Epsilon 1.1, 69 με το Epsilon 2. Αλλάζει και σωστές λέξεις περίπου διπλάσιες φορές, γι' αυτό ξεκινά κλειστή.");
+        "Looks for one slipped letter before the spelling model checks the word. Typos fixed in tests: 47 of 100 with Epsilon 1.1, 59 with Epsilon 2 (without it: 14 and 43). Takes about 2 ms longer a word, and changes a correct word slightly more often.",
+        "Ψάχνει ένα λάθος γράμμα πριν ελέγξει τη λέξη το μοντέλο ορθογραφίας. Τυπογραφικά που διορθώθηκαν στις δοκιμές: 47 στα 100 με το Epsilon 1.1, 59 με το Epsilon 2 (χωρίς αυτό: 14 και 43). Θέλει περίπου 2 ms ακόμα ανά λέξη και αλλάζει λίγο συχνότερα σωστή λέξη.");
     public static string SpellerUpdateReady(string name) => T(
-        $"{name} is ready: trained longer, it fixes more spelling mistakes and changes correct Greek less often. The model you have keeps working until then.",
-        $"Το {name} είναι έτοιμο: εκπαιδεύτηκε περισσότερο, διορθώνει περισσότερα λάθη και αλλάζει λιγότερο το σωστό κείμενο. Το μοντέλο που έχετε δουλεύει ως τότε.");
+        $"{name} is ready: it fixes more, with fewer mistakes.",
+        $"Το {name} είναι έτοιμο: διορθώνει περισσότερα, με λιγότερα λάθη.");
     public static string SpellerUpdating(string name) => T(
-        $"Getting {name}, the improved version. The model you have keeps working meanwhile.",
-        $"Λήψη του {name}, της βελτιωμένης έκδοσης. Το μοντέλο που έχετε δουλεύει στο μεταξύ.");
+        $"Getting {name}…",
+        $"Λήψη του {name}…");
     public static string UpdateSize(long bytes) => T($"Update · {MB(bytes)} MB", $"Ενημέρωση · {MB(bytes)} MB");
     public static string SpellerUpdateFailed(string name) => T(
-        $"Getting {name}, the improved version, failed (no internet?). The model you have keeps working; Update tries again.",
-        $"Η λήψη του {name}, της βελτιωμένης έκδοσης, απέτυχε (χωρίς internet;). Το μοντέλο που έχετε δουλεύει· η Ενημέρωση ξαναδοκιμάζει.");
+        $"The update failed (no internet?).",
+        $"Η ενημέρωση απέτυχε (χωρίς internet;).");
     public static string TagUpdate => T("Update", "Ενημέρωση");
     public static string TileModelSubSpeller => T("with the spellcheck model, offline", "με το μοντέλο ορθογραφίας, χωρίς internet");
 
@@ -215,12 +215,13 @@ internal static class Texts
         ? T($"Mixed text {m.Mixed:0}% · spelling {m.Spelling:0}% · {m.Ms:0} ms a word · {MB(m.Bytes)} MB",
             $"Μικτό {m.Mixed:0}% · ορθογραφία {m.Spelling:0}% · {m.Ms:0} ms/λέξη · {MB(m.Bytes)} MB")
         : T($"Added by you · {MB(m.Bytes)} MB · not tested", $"Το προσθέσατε εσείς · {MB(m.Bytes)} MB · χωρίς δοκιμές");
-    public static string ModelsHint => T("Mixed text: Greek and English in one sentence, fixed. Spelling: mistakes fixed with spelling on. Same 500 sentences each.",
-        "Μικτό κείμενο: ελληνικά και αγγλικά στην ίδια πρόταση, διορθώθηκαν. Ορθογραφία: λάθη που διορθώθηκαν με την ορθογραφία ενεργή. Ίδιες 500 προτάσεις στο καθένα.");
-    public static string UseModel => T("Use", "Χρήση");
+    public static string NoSpeller => T("No spelling model", "Χωρίς μοντέλο ορθογραφίας");
+    public static string NoSpellerLine => T("The keyboard model checks spelling by itself. It fixes less.", "Ελέγχει μόνο του το μοντέλο πληκτρολογίου. Διορθώνει λιγότερα.");
+    public static string DownloadingModel(string name, int percent) => T($"Downloading {name} · {percent}%", $"Λήψη του {name} · {percent}%");
+    public static string DownloadFailedFor(string name) => T($"{name}: the download failed (no internet?).", $"{name}: η λήψη απέτυχε (χωρίς internet;).");
+    public static string Retry => T("Try again", "Ξανά");
     public static string Loading => T("Loading…", "Φόρτωση…");
     public static string DownloadSize(long bytes) => T($"Download · {MB(bytes)} MB", $"Λήψη · {MB(bytes)} MB");
-    public static string TryAgain => T("Download failed · try again", "Η λήψη απέτυχε · ξανά");
     public static string Delete => T("Delete", "Διαγραφή");
     public static string KeepOneTitle => T("Keep only the model in use?", "Να μείνει μόνο το μοντέλο σε χρήση;");
     public static string KeepOneBody(IEnumerable<string> names, string current) =>

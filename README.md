@@ -29,9 +29,11 @@
 ## Get started
 
 1. [Download the zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip), unzip and run it. Windows 10 or 11, 64-bit, nothing to install.
-   If Windows warns about an unknown publisher: **More info → Run anyway**.
 2. Add the **Greek** and **US English** keyboards in Windows.
 3. Find the **ρ** in the tray and just type.
+
+> [!NOTE]
+> Windows SmartScreen may say **"Windows protected your PC"** because the app is not signed. To run it, click **More info → Run anyway**.
 
 | Shortcut | What it does |
 |---|---|

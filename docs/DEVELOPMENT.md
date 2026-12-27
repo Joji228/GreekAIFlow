@@ -31,6 +31,8 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
+**State (2026-12-27):** v0.7.2 is released: bug fixes from an audit ("Audit after 0.7.1" in section 6). Checked after release: the published exe's self-test under Wine, the update from the published 0.7.1 through GitHub's real release listing (settings kept), and a sentence typed into the updated app.
+
 **State (2026-12-27):** v0.7.1 is released: the first words of a sentence are judged together ("The first words of a sentence" in section 6). Checked after release: the exe's self-test under Wine, the update from the published 0.7.0 through GitHub's real release listing (settings kept), and "to spti einai" typed into the app's box.
 
 **Before that (2026-12-27):** v0.7.0 is released: drop-down lists for both models and a stricter typo search (section 5d). Checked after release: an update from 0.6.14 with GitHub's real release listing (settings kept); old and new exe under Wine the same in model load (64 ms), engine time (24 ms), memory (96 MB) and idle CPU (none); on the build's real Windows a frame takes 4.4 ms, 9.3 ms with a list open. Next: the Epsilon 2 keyboard model.

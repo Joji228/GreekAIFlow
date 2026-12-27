@@ -87,7 +87,8 @@ public sealed class InputPipeline
         if (!k.Down) return OnKeyUp(k);
         if (IsShift(k.Vk))
         {
-            if (_shiftDownAt < 0) { _shiftDownAt = _clock(); _shiftAlone = true; }
+            // Not with Ctrl, Alt or Windows held: Alt+Shift switches the keyboard language.
+            if (_shiftDownAt < 0) { _shiftDownAt = _clock(); _shiftAlone = !k.Shortcut; }
             return false;
         }
         _shiftAlone = false;
@@ -95,6 +96,7 @@ public sealed class InputPipeline
         if (!Enabled) return false;
 
         KeyEvent e = ToEvent(k);
+        if (e.Kind == KeyKind.Modifier) return false;   // Ctrl and Alt are held, not typed: sending them again would tap them
         bool busy = Busy;
         KeyAction a = _engine.Process(e);
         if (!a.Swallow)
@@ -164,7 +166,8 @@ public sealed class InputPipeline
     public static Output Replay(RawKey k)
     {
         if (k.Vk is VkSpace) return Output.KeyPress(k.Vk, ' ');
-        if (ToKey(k.Vk, k.Shift, k.CapsLock) is Key key && !(k.Layout == Layout.Greek && Keyboard.IsDeadKey(key)))
+        // With Ctrl or Alt it is a shortcut (Ctrl+V): the key itself must be pressed, not its letter typed.
+        if (!k.Shortcut && ToKey(k.Vk, k.Shift, k.CapsLock) is Key key && !(k.Layout == Layout.Greek && Keyboard.IsDeadKey(key)))
         {
             char? c = k.Layout == Layout.Greek ? Keyboard.Greek(key) : Keyboard.English(key);
             if (c is char ch) return Output.KeyPress(k.Vk, ch);

@@ -238,11 +238,17 @@ internal static unsafe partial class Ui
         }
     }
 
+    private static nint _bigIcon, _smallIcon;
+
     private static void SetIcons()
     {
         nint big = IconArt.Make((int)(32 * _scale), IconArt.On), small = IconArt.Make((int)(16 * _scale), IconArt.On);
         Win32.SendMessage(Handle, Win32.WM_SETICON, 1, big);
         Win32.SendMessage(Handle, Win32.WM_SETICON, 0, small);
+        // The ones from the last time the window was open (or the last screen scale): Windows does not free them.
+        if (_bigIcon != 0) Win32.DestroyIcon(_bigIcon);
+        if (_smallIcon != 0) Win32.DestroyIcon(_smallIcon);
+        (_bigIcon, _smallIcon) = (big, small);
     }
 
     private static void SetEditFont()

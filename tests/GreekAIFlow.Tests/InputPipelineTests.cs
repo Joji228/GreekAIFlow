@@ -58,6 +58,29 @@ public class InputPipelineTests
     }
 
     [Fact]
+    public void CtrlAndShortcutsKeepWorkingWhileAFixIsOnItsWay()
+    {
+        var p = new InputPipeline(new LayoutEngine(Small), () => 0);
+        var send = new List<Output>();
+        p.Sent(4);
+        Assert.False(p.OnKey(new RawKey(0xA2, true, Layout.English, Shortcut: true), send));   // Ctrl stays held
+        Assert.True(p.OnKey(new RawKey(0x56, true, Layout.English, Shortcut: true), send));    // Ctrl+V: the key, not "v"
+        Assert.Equal([Output.KeyPress(0x56)], send);
+    }
+
+    [Fact]
+    public void AfterTabTheWordsInTheBoxBeforeAreForgotten()
+    {
+        if (Trained() is not CharModel model) return;
+        var engine = new LayoutEngine(model);
+        void Type(string keys) { foreach (char c in keys) engine.Process(new KeyEvent(KeyKind.Key, Layout.English, new Key(c, false))); }
+        Type("kalhmera");
+        engine.Process(new KeyEvent(KeyKind.Tab, Layout.English));
+        Assert.False(engine.Process(new KeyEvent(KeyKind.Backspace, Layout.English)).Swallow);
+        Assert.False(engine.Process(new KeyEvent(KeyKind.Space, Layout.English)).Swallow);   // nothing of the old box is retyped
+    }
+
+    [Fact]
     public void ShiftTwiceAsksForASwap()
     {
         long now = 0;
@@ -75,6 +98,20 @@ public class InputPipelineTests
         p.OnKey(new RawKey(0x41, true, Layout.English, Shift: true), send);
         p.OnKey(new RawKey(0xA0, false, Layout.English), send);
         Tap();
+        Assert.False(p.PendingSwap);
+    }
+
+    [Fact]
+    public void AltShiftTwiceIsNotShiftTwice()
+    {
+        long now = 0;
+        var p = new InputPipeline(new LayoutEngine(Small), () => now);
+        var send = new List<Output>();
+        for (int i = 0; i < 2; i++)
+        {
+            p.OnKey(new RawKey(0xA0, true, Layout.English, Shortcut: true), send); now += 50;   // Alt already held
+            p.OnKey(new RawKey(0xA0, false, Layout.English), send); now += 100;
+        }
         Assert.False(p.PendingSwap);
     }
 

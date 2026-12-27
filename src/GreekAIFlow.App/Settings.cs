@@ -138,7 +138,10 @@ internal sealed class Settings
         try
         {
             Directory.CreateDirectory(Folder);
-            System.IO.File.AppendAllLines(KeptWordsFile, [word.Trim()]);
+            // A file edited by hand may not end in a new line: the word must not join the last one.
+            string before = System.IO.File.Exists(KeptWordsFile) ? System.IO.File.ReadAllText(KeptWordsFile) : "";
+            string gap = before.Length > 0 && !before.EndsWith('\n') ? Environment.NewLine : "";
+            System.IO.File.AppendAllText(KeptWordsFile, gap + word.Trim() + Environment.NewLine);
         }
         catch (Exception e) { App.Log(e); }
     }

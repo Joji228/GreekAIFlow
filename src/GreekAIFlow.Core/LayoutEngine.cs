@@ -145,6 +145,7 @@ public sealed class LayoutEngine
     private CharModel.State _base;          // state after the text before the words in history
     private Layout _wordLayout;
     private bool _wordInvalid, _keepWord, _inAddress, _freshField = true;
+    private bool _lost;                     // the current word: how many characters it has on screen is not known
     private UndoInfo? _undo;
     private string? _spellGuess;            // set by Spell: the spelling the model likes best, when not good enough to show
     private Word? _pending;                 // SpellLater: the word whose spelling is judged when the next word ends
@@ -182,7 +183,7 @@ public sealed class LayoutEngine
         _keys.Clear();
         _history.Clear();
         _base = _model.Start();
-        _wordInvalid = _keepWord = _inAddress = false;
+        _wordInvalid = _lost = _keepWord = _inAddress = false;
         _freshField = true;
         _undo = null;
         _pending = null;
@@ -195,16 +196,19 @@ public sealed class LayoutEngine
         if (e.WithShortcut || e.Kind == KeyKind.Other) { Reset(); return KeyAction.PassThrough; }
         switch (e.Kind)
         {
-            case KeyKind.Backspace: return Backspace();
+            case KeyKind.Backspace: return Backspace(e.Layout);
             case KeyKind.SwapLastWord: return SwapLastWord();
             case KeyKind.Key when Keyboard.IsWordKey(e.Key):
-                if (_keys.Count == 0) { _wordLayout = e.Layout; _wordInvalid = false; }
-                else if (e.Layout != _wordLayout) _wordInvalid = true;
-                if (_keys.Count >= MaxWordLength) _wordInvalid = true; else _keys.Add(e.Key);
+                if (_keys.Count == 0) { _wordLayout = e.Layout; _wordInvalid = _lost = false; }
+                else if (e.Layout != _wordLayout) _wordInvalid = _lost = true;
+                if (_keys.Count >= MaxWordLength) _wordInvalid = _lost = true; else _keys.Add(e.Key);
                 _undo = null;
                 return KeyAction.PassThrough;
             default:
-                return EndWord(e);
+                KeyAction ended = EndWord(e);
+                // Tab goes to another box: the words so far are not there, so Backspace must not take them back up.
+                if (e.Kind == KeyKind.Tab) ClearHistory();
+                return ended;
         }
     }
 
@@ -379,7 +383,9 @@ public sealed class LayoutEngine
 
         var (screen, eatsSpace) = Keyboard.Render(keys, typedIn);
         bool sendKeyFirst = false;
-        if (screen == null || invalid) { ClearHistory(); return KeyAction.PassThrough; }
+        // An accent key still waiting: only a Space can be dealt with. Enter or Tab would have to be sent before the
+        // fix, which then lands after the message was sent or in the next box.
+        if (screen == null || invalid || eatsSpace && boundary.Kind != KeyKind.Space) { ClearHistory(); return KeyAction.PassThrough; }
         if (eatsSpace)
         {
             // "Email:" on the Greek keyboard: the colon is an accent key there, and the Space shows it as ¨.
@@ -390,7 +396,8 @@ public sealed class LayoutEngine
 
         CharModel.State context = ContextState();
         Word word = new Word { Keys = keys, TypedIn = typedIn, Layout = typedIn, Screen = screen, After = context,
-            NoSpell = keepAsTyped || _kept.Contains(screen) || _kept.Contains(screen.Trim(Punctuation)) };
+            // The waiting accent is not on screen until the Space: no spelling change may erase it.
+            NoSpell = eatsSpace || keepAsTyped || _kept.Contains(screen) || _kept.Contains(screen.Trim(Punctuation)) };
         Layout target = Keyboard.Other(typedIn);
         string? alt = keepAsTyped || _kept.Contains(screen) ? null : Retype(keys, target, sep);
 
@@ -797,11 +804,13 @@ public sealed class LayoutEngine
 
     // ------------------------------------------------------------------ Backspace, undo, swap
 
-    private KeyAction Backspace()
+    private KeyAction Backspace(Layout keyboard)
     {
         _pending = null;
         if (_keys.Count > 0)
         {
+            // Never retype earlier words from a count that may be wrong.
+            if (_lost) ClearHistory();
             RemoveLastKey();
             _undo = null;
             return KeyAction.PassThrough;
@@ -817,8 +826,7 @@ public sealed class LayoutEngine
             }
             UndoInfo u = _undo;
             Reset();
-            _keys.AddRange(u.WordKeys);
-            _wordLayout = u.SwitchBack;
+            TakeUp(u.WordKeys, u.SwitchBack, u.WordScreen, u.SwitchBack);
             _keepWord = true;
             _freshField = false;
             if (Settings.RememberUndoneWords) { KeepAsTyped(u.WordScreen); WordKeptAsTyped?.Invoke(u.WordScreen); }
@@ -830,12 +838,20 @@ public sealed class LayoutEngine
             if (last.Sep.Length > 0) { last.Sep = last.Sep[..^1]; return KeyAction.PassThrough; }
             // Back into the previous word: keep following it.
             _history.RemoveAt(_history.Count - 1);
-            _keys.AddRange(last.Keys);
-            _wordLayout = last.Layout;
-            _wordInvalid = last.Layout != last.TypedIn && Keyboard.Type(last.Keys, last.Layout) != last.Screen;
+            TakeUp(last.Keys, last.Layout, last.Screen, keyboard);
             RemoveLastKey();
         }
         return KeyAction.PassThrough;
+    }
+
+    /// <summary>Takes up a word already on screen, so Backspace can go on into it and past it.</summary>
+    private void TakeUp(List<Key> keys, Layout layout, string screen, Layout keyboard)
+    {
+        _lost = false;
+        _wordInvalid = Keyboard.Type(keys, layout) != screen;
+        _wordLayout = _wordInvalid ? keyboard : layout;
+        // A word the app respelled no longer matches its keys: leave it alone, counting one "key" per character.
+        _keys.AddRange(_wordInvalid ? Enumerable.Repeat(new Key('a', false), screen.Length) : keys);
     }
 
     private void RemoveLastKey()
@@ -843,8 +859,13 @@ public sealed class LayoutEngine
         if (_keys.Count == 0) return;
         if (_wordLayout == Layout.Greek)
         {
-            if (Keyboard.IsDeadKey(_keys[^1])) { _wordInvalid = true; return; }
-            if (_keys.Count >= 2 && Keyboard.IsDeadKey(_keys[^2])) _keys.RemoveAt(_keys.Count - 1); // ά is one character
+            if (Keyboard.IsDeadKey(_keys[^1])) { _wordInvalid = _lost = true; return; }
+            if (_keys.Count >= 2 && Keyboard.IsDeadKey(_keys[^2]))
+            {
+                // ά is one character; an accent that did not join its letter (΅ε) is two, and cannot be followed.
+                if (Keyboard.Type(new[] { _keys[^2], _keys[^1] }, Layout.Greek)?.Length != 1) { _wordInvalid = _lost = true; return; }
+                _keys.RemoveAt(_keys.Count - 1);
+            }
         }
         _keys.RemoveAt(_keys.Count - 1);
     }

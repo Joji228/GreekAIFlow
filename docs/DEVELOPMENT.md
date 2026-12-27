@@ -955,12 +955,25 @@ Held-out test sentences with one letter removed from the first or second word (b
 - Speed, one core, AOT, 2,000 sentences: about 4 ms per word end as before; 99% under 14 ms before and 14 to 16 ms after. The single slowest word went from 36 to 56 ms.
 - The careful and eager settings, `gru384` and both spellcheck models were checked with `OpeningGate` 20, before the last speed change; the defaults were checked again after it.
 
+### Audit after 0.7.1 (not released yet)
+
+About 1.4 million random keys (spelling off, both spellcheck models, typo search, random settings), with a check after every key that the engine's idea of the text matches the end of the box and that it never erases more than was typed. Plus 300 damaged model files (all refused with an ordinary error or still readable) and a reading of the code. Found and fixed:
+
+- **Could erase the wrong text:** after Tab, Backspace took the old box's words back up; after backspacing into a word the app had respelled, a changed length went unnoticed; a stray accent mark (`΅ε`), a word typed partly on each keyboard or over 40 keys long did the same. The rule now: when the number of characters on screen is not known, forget the earlier words.
+- **A waiting accent key before Enter or Tab** could put the fix after the message was sent. Such a word is now left alone.
+- **While a fix was still being typed:** Ctrl or Alt were turned into a tap (so Ctrl+V could type "v"), and arrows were resent without the extended-key flag.
+- **Alt+Shift twice** (switching keyboards) counted as Shift twice. A held Caps Lock flipped the app's idea of it again and again.
+- **Small:** a word added to `words-left-alone.txt` could join the last line of a hand-edited file, or be listed twice; each opening of the window leaked two icons.
+
+The test sentences come out exactly as before (6,500 compared).
+
 ## 7. Known problems
 
 - **Mixed text** (about 79% of sentences): most misses are names, single letters and acronyms that could be either language.
 - **Typos:** Epsilon 2 Spellcheck fixes under half of real ones. The Fix typos switch reaches about 6 in 10, for about 2 ms more per word.
 - **The first words of a sentence** can still stay as typed when one of them has a missing letter: about 1 in 25 such sentences without accents.
 - **Passwords** are recognised by their shape only (one word then Enter or Tab in a new box, or symbols after the first word), not by asking Windows whether the box is a password box. Still changed: a `!` after the word (`kalhmera!23`), a passphrase with spaces, a terminal's password prompt after a command.
+- **Caps Lock** is followed by the app itself: with the Windows option "press Shift to turn off Caps Lock", fixes can come out in the wrong case until another window is used.
 - **Window:** no screen-reader support, and a model download cannot be cancelled.
 - **Benchmarks** must run in Release and with nothing else using the CPU.
 

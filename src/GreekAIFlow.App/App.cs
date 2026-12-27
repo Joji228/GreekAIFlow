@@ -37,7 +37,7 @@ internal static unsafe class App
     private static nint _foreground;
     private static string _app = "";            // the program the user last typed in
     private static bool _offHere;
-    private static bool _capsLock;
+    private static bool _capsLock, _capsHeld;
     private static long _lastKeyAt, _flushedFor = -1;
     /// <summary>When the keyboard hook was last set again (see <see cref="RenewHookWhenIdle"/>).</summary>
     private static long _hookSetAt;
@@ -199,7 +199,13 @@ internal static unsafe class App
     {
         _engine = new LayoutEngine(model) { Speller = _settings.Spellcheck ? Speller : null };
         _engine.ReplaceKeptWords(_keptWords);
-        _engine.WordKeptAsTyped += word => { Settings.AddKeptWord(word); _keptWords.Add(word.Trim()); Ui.Refresh(); };
+        _engine.WordKeptAsTyped += word =>
+        {
+            if (_keptWords.Contains(word.Trim(), StringComparer.OrdinalIgnoreCase)) return;   // listed already
+            Settings.AddKeptWord(word);
+            _keptWords.Add(word.Trim());
+            Ui.Refresh();
+        };
         _pipeline = new InputPipeline(_engine);
     }
 
@@ -687,7 +693,11 @@ internal static unsafe class App
             _capsLock = (Win32.GetKeyState(InputPipeline.VkCapital) & 1) != 0;
             ApplySettings();   // resets the engine and checks "keep off in this app"
         }
-        if (down && vk == InputPipeline.VkCapital) _capsLock = !_capsLock;
+        if (vk == InputPipeline.VkCapital)
+        {
+            if (down && !_capsHeld) _capsLock = !_capsLock;   // a held key repeats; the light flips once
+            _capsHeld = down;
+        }
         if (down) _lastKeyAt = Environment.TickCount64;
         bool shortcut = Win32.Down(InputPipeline.VkControl) || Win32.Down(InputPipeline.VkMenu) || Win32.Down(0x5B) || Win32.Down(0x5C);
         if (window == Ui.Handle && window != 0 && !Ui.TypingHere) return false;   // the app's own window, outside the try-it box
@@ -810,8 +820,10 @@ internal static unsafe class App
 
     private static void AddKey(ushort vk)
     {
-        Add(vk, 0, 0);
-        Add(vk, 0, Win32.KEYEVENTF_KEYUP);
+        // Arrows, Home, End, Delete and the like are "extended" keys; without the flag they act as number-pad keys.
+        uint extended = vk is >= 0x21 and <= 0x2E ? Win32.KEYEVENTF_EXTENDEDKEY : 0;
+        Add(vk, 0, extended);
+        Add(vk, 0, extended | Win32.KEYEVENTF_KEYUP);
     }
 
     private static void AddChar(char c)

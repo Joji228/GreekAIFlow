@@ -931,7 +931,7 @@ Speed in this run (one core, all sets running at once): 8–9 ms per word end wi
 
 **Hero GIF.** `tests/GreekAIFlowBench --frames FILE` writes the text box and the active keyboard after every key; the GIF is drawn from those frames (three sentences, each right in the engine with the spellcheck model: `Χρειαζομε βοιθεια με το Excel, ...` from the English keyboard, `Ειδα το νεο episode του Breaking Bad χθες, ηταν τελιο!` from the Greek one, `Θα σε παρω τηλεφωνο μετα το meeting, okay;` from the English one). Sentences the engine got wrong were not used, for example `report` and `restart` written in Greek letters (ρεπόρτ, ρεσταρτ), `link` → λινκ, `Kolonaki` → Κολονάκι, and `ξεκινα` left without its accent.
 
-### The first words of a sentence (after 0.7.0, not released)
+### The first words of a sentence (0.7.1)
 
 "to spti einai" typed on the English keyboard stayed "to spti ειναι": each of the first two words read well enough as typed ("to" is English, "spti" has a letter missing), and the sentence re-check asks for too much this early. `LayoutEngine.Opening` now judges the words so far together while a sentence is `OpeningWords` (4) old or less, and retypes them all (or puts them back) when that reads better by `OpeningPerWord` (1) nat for each word it changes, plus however much `Margin` is above 3.
 

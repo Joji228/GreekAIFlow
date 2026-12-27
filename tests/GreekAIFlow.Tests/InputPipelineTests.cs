@@ -125,6 +125,23 @@ public class InputPipelineTests
         Assert.Contains("παιδιά της οικογένειας και", screen.Text);
     }
 
+    /// <summary>
+    /// The first words of a sentence are also judged together: "to" reads as English and "spti" has a letter missing,
+    /// yet both belong to a Greek sentence. An English start stays English.
+    /// </summary>
+    [Fact]
+    public void FirstWordsOfASentenceAreJudgedTogether()
+    {
+        if (RepoFile("epsilon-1.1.gafm") is not string kb) return;
+        CharModel model = CharModel.Load(kb);
+        var greek = new Screen(new InputPipeline(new LayoutEngine(model)), Layout.English);
+        greek.Type("to spti einai ");
+        Assert.Equal("το σπτι ειναι ", greek.Text);
+        var english = new Screen(new InputPipeline(new LayoutEngine(model)), Layout.English);
+        english.Type("me too ");
+        Assert.Equal("me too ", english.Text);
+    }
+
     /// <summary>With spelling on, a Greek word typed with σ at the end (the S key) gets its ς; "δισ." keeps its σ.</summary>
     [Fact]
     public void FinalSigmaWithSpellingOn()

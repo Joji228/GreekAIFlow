@@ -36,6 +36,10 @@ for (int i = 1; i < args.Length; i++)
     switch (args[i])
     {
         case "--spelling": settings = settings with { Spelling = true }; break;
+        case "--opening_words": settings = settings with { OpeningWords = int.Parse(args[++i]) }; break;
+        case "--opening_gate": settings = settings with { OpeningGate = double.Parse(args[++i]) }; break;
+        case "--opening_english_extra": settings = settings with { OpeningEnglishExtra = double.Parse(args[++i]) }; break;
+        case "--opening_per_word": settings = settings with { OpeningPerWord = double.Parse(args[++i]) }; break;
         case "--margin": settings = settings with { Margin = double.Parse(args[++i]) }; break;
         case "--span_margin": settings = settings with { SpanMargin = double.Parse(args[++i]) }; break;
         case "--spell_context": settings = settings with { SpellContextMargin = double.Parse(args[++i]) }; break;

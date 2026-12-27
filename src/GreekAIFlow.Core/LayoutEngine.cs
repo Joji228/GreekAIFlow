@@ -47,6 +47,19 @@ public sealed record LayoutSettings
     /// </summary>
     public double SentenceMargin { get; init; } = 4.0;
     public double SentencePerWord { get; init; } = 1.0;
+    /// <summary>
+    /// The first words of a sentence can each read well enough as typed ("to spti": "to" is English, "spti" has a letter
+    /// missing) while together they read far better in the other layout. While a sentence is this many words old or
+    /// less, they are also judged together, and all retyped (or put back) when that wins by OpeningPerWord nats a word,
+    /// plus however much Margin is above its usual 3. 0 words: off.
+    /// </summary>
+    public int OpeningWords { get; init; } = 4;
+    public double OpeningPerWord { get; init; } = 1.0;
+    /// <summary>Asked for on top when words typed on the Greek keyboard would turn English: Greek with a typo can read
+    /// a little better that way, and must not flip over and back.</summary>
+    public double OpeningEnglishExtra { get; init; } = 3.0;
+    /// <summary>Speed: not tried when the words, each on its own, read this many nats better as they are.</summary>
+    public double OpeningGate { get; init; } = 8.0;
     /// <summary>Speed: the whole sentence is not tried when its words, each on its own, read this many nats better as typed.</summary>
     public double SentenceGate { get; init; } = 20.0;
     /// <summary>Also fix Greek spelling and accents.</summary>
@@ -396,14 +409,22 @@ public sealed class LayoutEngine
             && _model.LogProb(context, respelled + tail) - b > Settings.RespelledMargin)
             a = b;   // the respelled Greek reads clearly better than the English: keep it Greek
         word.Lead = b - a;
+        int span = 0;
         if (b - a < Settings.Margin)
         {
-            word.Settled = a - b > Settings.Margin;
-            return Keep(word, context, sep, portable, lineEnds, tail, typedIn);
+            span = Opening(typedIn, target, 0, screen + tail, alt + tail, word.Lead);
+            if (span == 0)
+            {
+                word.Settled = a - b > Settings.Margin;
+                return Keep(word, context, sep, portable, lineEnds, tail, typedIn);
+            }
         }
-
         // Retype it; and the unsettled words just before it, typed in the same layout, if the stretch reads better.
-        int span = ChooseSpan(typedIn, target, alt + tail);
+        else
+        {
+            span = ChooseSpan(typedIn, target, alt + tail);
+            span = Math.Max(span, Opening(typedIn, target, span, alt + tail, alt + tail, word.Lead));
+        }
         StringBuilder original = new(), converted = new();
         int first = _history.Count - span;
         CharModel.State state = StateBefore(first);
@@ -533,6 +554,48 @@ public sealed class LayoutEngine
             if (all - keep > Settings.SentenceMargin + Settings.SentencePerWord * far) span = far;
         }
         return span;
+    }
+
+    /// <summary>
+    /// Early in a sentence, the words so far judged together: how many words before this one to retype with it, because
+    /// the sentence so far reads far better that way. That is all of them, or 0. <paramref name="already"/> of them are
+    /// going to be retyped anyway; <paramref name="kept"/> is this word as it would be left, <paramref name="other"/>
+    /// as it would be retyped.
+    /// </summary>
+    private int Opening(Layout typedIn, Layout target, int already, string kept, string other, double lead)
+    {
+        if (!Plausible("", other)) return 0;
+        int n = 0;
+        double extra = 0;
+        while (n < _history.Count)
+        {
+            Word w = _history[^(n + 1)];
+            if (EndsSentence(w)) break;
+            if (++n >= Settings.OpeningWords || w.Locked || w.Layout != typedIn || w.Sep.Length == 0 || !w.SepPortable
+                || Retype(w.Keys, target, w.Sep) is not string changed || !Plausible(w.Screen, changed))
+                return 0;   // no longer the opening, or not all of it can change
+            lead += w.TypedIn == typedIn ? w.Lead : -w.Lead;   // Lead is measured away from how the word was typed
+            if (target == Layout.English && w.TypedIn == Layout.Greek) extra = Settings.OpeningEnglishExtra;
+        }
+        if (n <= already || lead < -Settings.OpeningGate) return 0;
+        int start = _history.Count - n;
+        CharModel.State ctx = StateBefore(start);
+        double keep = _model.LogProb(ctx, Stretch(start, n, already, target) + kept);
+        double all = _model.LogProb(ctx, Stretch(start, n, n, target) + other);
+        double careful = Math.Max(0, Settings.Margin - 3.0);
+        int changing = n - already + (kept == other ? 0 : 1);   // words that change only if this says so
+        return all - keep > careful + extra + Settings.OpeningPerWord * changing ? n : 0;
+    }
+
+    /// <summary>
+    /// Whether a word may change only because of the words around it: not a lone "I", not an acronym, and not into
+    /// stray accent marks ("TYWMC" is not "ΤΥ΅ΜΨ").
+    /// </summary>
+    private static bool Plausible(string typed, string other)
+    {
+        if (other.AsSpan().IndexOfAny('΅', '¨', '΄') >= 0) return false;
+        string core = typed.Trim(Punctuation);
+        return core != "I" && !(core.Length > 1 && core.All(char.IsUpper));
     }
 
     /// <summary>History words [start, start+count) with their separators, the last k of them retyped in the target layout.</summary>

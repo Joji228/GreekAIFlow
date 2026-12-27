@@ -31,7 +31,9 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**State (2026-12-27):** v0.7.0 is released: drop-down lists for both models and a stricter typo search (section 5d). Checked after release: an update from 0.6.14 with GitHub's real release listing (settings kept); old and new exe under Wine the same in model load (64 ms), engine time (24 ms), memory (96 MB) and idle CPU (none); on the build's real Windows a frame takes 4.4 ms, 9.3 ms with a list open. Next: the Epsilon 2 keyboard model.
+**State (2026-12-27):** v0.7.1 is released: the first words of a sentence are judged together ("The first words of a sentence" in section 6). Checked after release: the exe's self-test under Wine, the update from the published 0.7.0 through GitHub's real release listing (settings kept), and "to spti einai" typed into the app's box.
+
+**Before that (2026-12-27):** v0.7.0 is released: drop-down lists for both models and a stricter typo search (section 5d). Checked after release: an update from 0.6.14 with GitHub's real release listing (settings kept); old and new exe under Wine the same in model load (64 ms), engine time (24 ms), memory (96 MB) and idle CPU (none); on the build's real Windows a frame takes 4.4 ms, 9.3 ms with a list open. Next: the Epsilon 2 keyboard model.
 
 **State (2026-12-27):** v0.6.14 is released: Epsilon 2 Spellcheck and the Fix typos switch on the Models page (section 5d). Checked after release: an update from 0.6.13 with GitHub's real release listing, and the app's download of the new model.
 

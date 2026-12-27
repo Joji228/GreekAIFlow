@@ -931,12 +931,34 @@ Speed in this run (one core, all sets running at once): 8–9 ms per word end wi
 
 **Hero GIF.** `tests/GreekAIFlowBench --frames FILE` writes the text box and the active keyboard after every key; the GIF is drawn from those frames (three sentences, each right in the engine with the spellcheck model: `Χρειαζομε βοιθεια με το Excel, ...` from the English keyboard, `Ειδα το νεο episode του Breaking Bad χθες, ηταν τελιο!` from the Greek one, `Θα σε παρω τηλεφωνο μετα το meeting, okay;` from the English one). Sentences the engine got wrong were not used, for example `report` and `restart` written in Greek letters (ρεπόρτ, ρεσταρτ), `link` → λινκ, `Kolonaki` → Κολονάκι, and `ξεκινα` left without its accent.
 
+### The first words of a sentence (after 0.7.0, not released)
+
+"to spti einai" typed on the English keyboard stayed "to spti ειναι": each of the first two words read well enough as typed ("to" is English, "spti" has a letter missing), and the sentence re-check asks for too much this early. `LayoutEngine.Opening` now judges the words so far together while a sentence is `OpeningWords` (4) old or less, and retypes them all (or puts them back) when that reads better by `OpeningPerWord` (1) nat for each word it changes, plus however much `Margin` is above 3.
+
+- Words typed on the Greek keyboard must win by `OpeningEnglishExtra` (3) more to turn English: without it, Greek with a typo flipped to English and back (about 10 more sentences in 1,600).
+- A lone "I", an acronym and keys that would give stray accent marks do not change just because of their neighbours.
+- `OpeningGate` (8): not tried when the words' own leads say they read clearly better as they are. A lead is measured away from how the word was typed, so it counts in reverse once the word has been converted.
+- Bench flags: `--opening_words` (0 turns it off), `--opening_per_word`, `--opening_english_extra`, `--opening_gate`.
+
+Held-out test sentences with one letter removed from the first or second word (built from the test sets, not kept in the repository); how many end with the first words in the wrong alphabet, spelling off:
+
+| Typed as | Before | After |
+|---|---|---|
+| Greek on the English keyboard, no accents (1,565) | 128 | 63 |
+| Greek on the English keyboard (1,565) | 36 | 21 |
+| English on the Greek keyboard (1,529) | 78 | 58 |
+| Greek on the Greek keyboard, no accents (1,565) | 97 | 46 |
+
+- Ordinary sets, Epsilon 1.1, dev and test: every set is equal or better. One sentence that was right is now wrong (`Ems` read as `Εμς`), 18 that were wrong are now right.
+- Speed, one core, AOT, 2,000 sentences: about 4 ms per word end as before; 99% under 14 ms before and 14 to 16 ms after. The single slowest word went from 36 to 56 ms.
+- The careful and eager settings, `gru384` and both spellcheck models were checked with `OpeningGate` 20, before the last speed change; the defaults were checked again after it.
+
 ## 7. Known problems
 
 - **Mixed text** (about 79% of sentences): most misses are names, single letters and acronyms that could be either language.
 - **Typos:** Epsilon 2 Spellcheck fixes under half of real ones. The Fix typos switch reaches about 6 in 10, for about 2 ms more per word.
-- **The first words of a sentence** typed on the English keyboard can stay as typed when one of them has a missing letter (`to spti`).
-- **Passwords** are recognised by their shape only (one word then Enter or Tab in a new box, or symbols after the first word), not by asking Windows whether the box is a password box.
+- **The first words of a sentence** can still stay as typed when one of them has a missing letter: about 1 in 25 such sentences without accents.
+- **Passwords** are recognised by their shape only (one word then Enter or Tab in a new box, or symbols after the first word), not by asking Windows whether the box is a password box. Still changed: a `!` after the word (`kalhmera!23`), a passphrase with spaces, a terminal's password prompt after a command.
 - **Window:** no screen-reader support, and a model download cannot be cancelled.
 - **Benchmarks** must run in Release and with nothing else using the CPU.
 

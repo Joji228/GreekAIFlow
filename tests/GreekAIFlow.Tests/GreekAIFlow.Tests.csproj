@@ -13,5 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/GreekAIFlow.Core/GreekAIFlow.Core.csproj" />
     <None Include="data/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../models/greek-words.gafw" Link="data/greek-words.gafw" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

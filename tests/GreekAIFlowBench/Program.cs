@@ -30,7 +30,8 @@ string? searchDump = null;
 double searchMargin = 1.0, searchGate = 0, searchBudget = 0, searchKeyBudget = 0, nameMargin = 2.0;
 int searchWidth = 64, searchLetters = 14, searchKeep = 24;
 bool picker = true;
-double pickerMargin = 1.0;
+double pickerMargin = 1.0, unknownMargin = 1.5;
+WordList? knownWords = null;      // --words: the word list the typo search consults (--unknown_margin for unlisted words)
 for (int i = 1; i < args.Length; i++)
 {
     switch (args[i])
@@ -85,6 +86,8 @@ for (int i = 1; i < args.Length; i++)
         case "--search_budget": searchBudget = double.Parse(args[++i]); break;
         case "--search_key_budget": searchKeyBudget = double.Parse(args[++i]); break;
         case "--name_margin": nameMargin = double.Parse(args[++i]); break;
+        case "--words": knownWords = WordList.Load(args[++i]); break;
+        case "--unknown_margin": unknownMargin = double.Parse(args[++i]); break;
         case "--search_width": searchWidth = int.Parse(args[++i]); break;
         case "--search_letters": searchLetters = int.Parse(args[++i]); break;
         case "--search_keep": searchKeep = int.Parse(args[++i]); break;
@@ -100,7 +103,7 @@ for (int i = 1; i < args.Length; i++)
         default: files.Add(args[i]); break;
     }
 }
-TypoSearch? typos = search ? new TypoSearch(model) { Margin = searchMargin, Gate = searchGate, BudgetMs = searchBudget, Width = searchWidth, Letters = searchLetters, Keep = searchKeep, UsePicker = picker, PickerMargin = pickerMargin, NameMargin = nameMargin, KeyBudgetMs = searchKeyBudget } : null;
+TypoSearch? typos = search ? new TypoSearch(model) { Margin = searchMargin, Gate = searchGate, BudgetMs = searchBudget, Width = searchWidth, Letters = searchLetters, Keep = searchKeep, UsePicker = picker, PickerMargin = pickerMargin, NameMargin = nameMargin, Known = knownWords, UnknownMargin = unknownMargin, KeyBudgetMs = searchKeyBudget } : null;
 // --search_dump: every searched word and its candidates, with the case it came from (what the picker learns from).
 StreamWriter? dump = searchDump == null ? null : new StreamWriter(searchDump, false, new UTF8Encoding(false));
 string caseId = "";

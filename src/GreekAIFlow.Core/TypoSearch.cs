@@ -32,6 +32,11 @@ public sealed class TypoSearch
     public double PickerMargin { get; set; } = 1.0;
     /// <summary>Added to the margin for a capitalised word in mid-sentence: probably a name.</summary>
     public double NameMargin { get; set; } = 2.0;
+    /// <summary>Words that exist. A typed word that is not among them is probably a mistake, so with the picker
+    /// <see cref="UnknownMargin"/> is enough to change it. Null: <see cref="PickerMargin"/> for every word.</summary>
+    public WordList? Known { get; set; }
+    /// <summary>With <see cref="Known"/>: the margin for a typed word that is not in it.</summary>
+    public double UnknownMargin { get; set; } = 1.5;
 
     /// <summary>Words searched, words let through by <see cref="Gate"/> without one, and letters of GRU steps.</summary>
     public long Searched { get; private set; }
@@ -134,7 +139,7 @@ public sealed class TypoSearch
         Steps += top.Count * tail.Length;
         var candidates = top.Select((c, i) => new Candidate(c, done[c].Lm, after[i], done[c].Slips)).ToList();
         Seen?.Invoke(core, tail, candidates);
-        if (UsePicker) return Pick(core, tail, candidates, PickerMargin + extraMargin);
+        if (UsePicker) return Pick(core, tail, candidates, MarginFor(core) + extraMargin);
         string best = core;
         double bestScore = double.NegativeInfinity, typedScore = 0;
         foreach (Candidate c in candidates)
@@ -145,6 +150,9 @@ public sealed class TypoSearch
         }
         return bestScore - typedScore > Margin + extraMargin ? best : core;
     }
+
+    /// <summary>How much surer of another word than of <paramref name="core"/>, as typed, the picker must be.</summary>
+    public double MarginFor(string core) => Known?.Contains(core) == false ? UnknownMargin : PickerMargin;
 
     /// <summary>The picker's choice: a tiny network over a few numbers per candidate (the same numbers, in the same
     /// order, as gaf/picker.py's features).</summary>

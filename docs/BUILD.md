@@ -90,7 +90,7 @@ dotnet publish src/GreekAIFlow.App -c Release -r win-x64 -o publish
 | `src/GreekAIFlow.Core/` | The C# engine: model inference, keyboard layouts, keyboard fix, spelling, guardrails, and the key handling the app uses |
 | `src/GreekAIFlow.App/` | The Windows tray app, in plain Win32 compiled to native code: keyboard hook, sending fixes, switching the keyboard, tray menu |
 | `native/` | The model's math for AVX2 processors, in C, linked into the app |
-| `models/` | The app's models as `.gafm` files for C#: `epsilon-1.1.gafm` (built into the app), `epsilon-1.1-spellcheck.gafm`, `epsilon-2-spellcheck.gafm` (`gaf/spellnet2.py` runs it in PyTorch), and Epsilon 1 as `gru384.gafm` / `gru384.pt` (`gru384` is its training-run name). Also the models' licence |
+| `models/` | The app's models as `.gafm` files for C#: `epsilon-1.1.gafm` (built into the app), `epsilon-1.1-spellcheck.gafm`, `epsilon-2-spellcheck.gafm` (`gaf/spellnet2.py` runs it in PyTorch), and Epsilon 1 as `gru384.gafm` / `gru384.pt` (`gru384` is its training-run name). `greek-words.gafw`, the typo search's word list (built into the app). Also the models' licence |
 | `.github/workflows/` | Builds and tests the Windows app on every push |
 | `gaf/` | Python: data, training, the reference engine, evaluation, charts |
 | `tools/` | Text extraction from Wikipedia and OpenSubtitles, the icon, and `kaggle/` for GPU training |

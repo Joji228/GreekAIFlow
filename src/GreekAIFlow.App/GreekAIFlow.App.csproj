@@ -10,7 +10,7 @@
     <AssemblyName>GreekAIFlow</AssemblyName>
     <Product>Greek AI Flow</Product>
     <Description>Fixes text typed in the wrong keyboard language, with a small model that runs on your computer</Description>
-    <Version>0.7.2</Version>
+    <Version>0.7.3</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- One small native exe, no .NET needed on the PC -->
@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="../GreekAIFlow.Core/GreekAIFlow.Core.csproj" />
     <EmbeddedResource Include="../../models/epsilon-1.1.gafm" LogicalName="epsilon-1.1.gafm" />
+    <EmbeddedResource Include="../../models/greek-words.gafw" LogicalName="greek-words.gafw" />
   </ItemGroup>
   <!-- The model's math for AVX2 processors, in C, linked into the exe. Build it first with native\build.cmd (the GitHub
        build does); without it the app still works, about 1.7 times slower. -->

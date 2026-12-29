@@ -16,4 +16,7 @@ https://huggingface.co/datasets/HuggingFaceFW), Greek news, tweets and reviews (
 [data credits](../docs/BUILD.md#data-credits)) and typing mistakes people fixed on Greek Wikipedia.
 The models contain no copy of that text; the text is not redistributed.
 
+`greek-words.gafw`, the list of words the typo search consults, was made from the text of the Greek Wikipedia
+(https://el.wikipedia.org, CC BY-SA 4.0) by `tools/make_word_list.py` and is shared under the same licence.
+
 The code of Greek AI Flow is under the GNU General Public License v3.0; see `LICENSE` in the repository root.

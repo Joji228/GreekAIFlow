@@ -554,7 +554,8 @@ internal static unsafe class App
         bool search = _settings.TypoFix && _settings.Spelling;
         if (search != (_engine.Search != null))
             _engine.Search = !search ? null
-                : new TypoSearch(Model) { Gate = 11, PickerMargin = 2.0, Width = 24, Letters = 12, Keep = 10, BudgetMs = 80, KeyBudgetMs = 100 };
+                : new TypoSearch(Model) { Gate = 11, PickerMargin = 2.0, Known = Models.Words, UnknownMargin = 1.5,
+                                          Width = 24, Letters = 12, Keep = 10, BudgetMs = 80, KeyBudgetMs = 100 };
         if (Speller != null && SpellerInfo != Models.ActiveSpeller) DropSpeller();   // the other spellcheck model was picked
         if (!_settings.Spellcheck && Speller != null) DropSpeller();
         else if (_settings.Spellcheck && Speller == null) LoadSpeller();

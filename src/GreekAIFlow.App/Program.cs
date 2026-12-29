@@ -68,6 +68,8 @@ internal static class Program
             Stopwatch sw = Stopwatch.StartNew();
             CharModel model = Models.LoadBuiltIn();
             Check("model", true, $"{model.Hidden} hidden, {model.Layers} layers, {sw.ElapsedMilliseconds} ms");
+            WordList words = Models.Words;
+            Check("word list", words.Contains("καλημέρα") && !words.Contains("αστθνομικούς"), $"{words.Count} words");
 
             var pipeline = new InputPipeline(new LayoutEngine(model));
             var send = new List<Output>();

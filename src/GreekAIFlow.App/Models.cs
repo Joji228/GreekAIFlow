@@ -168,6 +168,18 @@ internal static class Models
 
     private static CharModel Open(ModelInfo m) => m.BuiltIn ? LoadBuiltIn() : CharModel.Load(PathOf(m), int8: true);
 
+    private static WordList? _words;
+
+    /// <summary>The word list built into the exe: the typo search is bolder with a word that is not in it.</summary>
+    public static WordList Words => _words ??= LoadWords();
+
+    private static WordList LoadWords()
+    {
+        using Stream stream = typeof(Models).Assembly.GetManifestResourceStream("greek-words.gafw")
+                              ?? throw new FileNotFoundException("The word list is missing from the exe.");
+        return WordList.Load(stream);
+    }
+
     public static CharModel LoadBuiltIn()
     {
         using Stream stream = typeof(Models).Assembly.GetManifestResourceStream(BuiltInResource)

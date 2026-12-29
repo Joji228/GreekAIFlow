@@ -671,6 +671,21 @@ app's engine, no time limits, before -> with the list:
 | Epsilon 2 Spellcheck | 379 -> 407 | 2,203 -> 2,217 | 9 more |
 | Epsilon 1.1 Spellcheck | 305 -> 341 | 2,211 -> 2,222 | 9 more |
 
+**The word list in the picker's score, and Epsilon 2 Spellcheck offered first (owner, 29 Dec).** The picker's score now adds
+three weighted numbers from the word list: is the candidate in it, and two for other words when the typed word is not
+(`PickerWeights.Words`). They were learned on the picker's training words with the picker held still
+(`gaf/picker.py`, `learn_words`); retraining the whole picker with them as inputs fixed fewer typos on the dev sets. The
+margins with them are 3.0 for a listed word and 2.75 for an unlisted one (before: 2.0 and 1.5), chosen on the dev sets.
+Test sets in the app's engine, no time limits, before -> after:
+
+| Fix typos on | Typo words fixed (643) | Spelling slips fixed (2,568) | Right words changed, all 11 sets (178,092) |
+|---|---|---|---|
+| Epsilon 2 Spellcheck | 407 -> 432 | 2,217 -> 2,252 | 6 more |
+| Epsilon 1.1 Spellcheck | 341 -> 371 | 2,222 -> 2,246 | 2 fewer |
+
+New installs, and anyone with no spellcheck model yet, are offered Epsilon 2 Spellcheck; nothing downloads until they press
+Download. Whoever has Epsilon 1.1 Spellcheck keeps it.
+
 With Epsilon 2: 44 mistakes newly fixed, 2 fixes lost, and 7 mistakes that were left as typed now become another wrong word.
 Of the 7 different correct words newly changed, 5 were mistakes in the test text itself; 2 are old forms (Εκαμες, εδούλευα).
 No change to the clean set (23 of 26,241), everyday sentences, the English sets or the keyboard choice.

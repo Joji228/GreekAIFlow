@@ -61,7 +61,7 @@ Spelling fixes are off until you turn them on. Updates install from inside the a
 | Epsilon 1 | the previous keyboard model | 8 MB download |
 | [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) *(new, not ours)* | speech, on the VoiceType tab | 75 MB download |
 
-In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos, or **63** with **Fix typos** on (1.1 Spellcheck: 14 and 53). Accents and spelling are about the same.
+In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos, or **67** with **Fix typos** on (1.1 Spellcheck: 14 and 58). Accents and spelling are about the same.
 
 ## Compared with GreekReFlow
 

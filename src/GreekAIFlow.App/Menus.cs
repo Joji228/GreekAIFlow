@@ -66,7 +66,7 @@ internal static partial class Ui
             if (!S.Spellcheck) return null;
             ModelInfo? m = Models.ActiveSpeller;
             if (m == Models.OldSpeller) return Models.Speller;   // the first model stands in the newer one's place
-            return m ?? (S.Spellcheck2 ? Models.Speller2 : Models.Speller);
+            return m ?? Models.Speller2;   // with neither here yet, Epsilon 2 is the one offered
         }
     }
 

@@ -33,7 +33,8 @@ public sealed class TypoSearch
     /// <summary>Added to the margin for a capitalised word in mid-sentence: probably a name.</summary>
     public double NameMargin { get; set; } = 2.0;
     /// <summary>Words that exist. A typed word that is not among them is probably a mistake, so with the picker
-    /// <see cref="UnknownMargin"/> is enough to change it. Null: <see cref="PickerMargin"/> for every word.</summary>
+    /// <see cref="UnknownMargin"/> is enough to change it, and the picker counts which words are in the list
+    /// (<see cref="PickerWeights.Words"/>). Null: <see cref="PickerMargin"/> for every word, and nothing counted.</summary>
     public WordList? Known { get; set; }
     /// <summary>With <see cref="Known"/>: the margin for a typed word that is not in it.</summary>
     public double UnknownMargin { get; set; } = 1.5;
@@ -165,6 +166,7 @@ public sealed class TypoSearch
         double surprise = -typed.Lm / core.Length / 3, nextWord = tail.Any(char.IsLetter) ? 1 : 0;
         static float Clip(double v) => (float)(Math.Clamp(v, -40, 40) / 5);
         Span<float> x = stackalloc float[PickerWeights.Inputs];
+        float typedListed = Known?.Contains(core) == true ? 1 : 0;
         string best = core;
         float bestScore = float.NegativeInfinity, typedScore = 0;
         for (int i = 0; i < cands.Count; i++)
@@ -185,6 +187,12 @@ public sealed class TypoSearch
             x[k++] = (float)(c.Cost / 5);
             float score = 0;
             for (int n = 0; n < k; n++) score += PickerWeights.Line[n] * x[n];
+            if (Known != null)   // the word list's numbers, in the order of gaf/picker.py's word_numbers
+            {
+                float listed = Known.Contains(c.Word) ? 1 : 0, unlisted = (float)other * (1 - typedListed);
+                ReadOnlySpan<float> words = [listed, unlisted, unlisted * listed];
+                for (int n = 0; n < words.Length; n++) score += PickerWeights.Words[n] * words[n];
+            }
             for (int h = 0; h < PickerWeights.Hidden; h++)
             {
                 float a = PickerWeights.ABias[h];

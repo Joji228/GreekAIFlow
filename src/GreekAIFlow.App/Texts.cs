@@ -278,8 +278,10 @@ internal static class Texts
         Voice.State.Failed => T($"It could not start: {Voice.Error}", $"Δεν ξεκίνησε: {Voice.Error}"),
         _ => T("Off. Nothing of it runs or uses memory.", "Κλειστό. Δεν τρέχει τίποτα και δεν πιάνει μνήμη."),
     };
+    public static string VoiceDouble => T("Double-tap to talk without holding", "Διπλό πάτημα, για να μην το κρατάω");
+    public static string VoiceDoubleDesc => T("Tap the key twice to start and once to stop. Good for longer texts.", "Πατήστε το δύο φορές για αρχή και μία για τέλος. Βολεύει στα μεγάλα κείμενα.");
     public static string VoiceLive => T("Show the words as I speak", "Να φαίνονται οι λέξεις όσο μιλάω");
-    public static string VoiceLiveDesc => T("They appear a moment after you say them. The text is corrected when you let go. Off: it is written all at once.", "Διορθώνονται μόλις αφήσετε το πλήκτρο. Αν το κλείσετε, το κείμενο γράφεται όλο μαζί στο τέλος.");
+    public static string VoiceLiveDesc => T("Off: the text is written all at once, at the end.", "Αν το κλείσετε, το κείμενο γράφεται όλο μαζί στο τέλος.");
     public static string VoiceLanguage => T("I speak", "Μιλάω στα");
     public static string[] VoiceLanguages => Greek ? ["Ελληνικά και αγγλικά", "Ελληνικά", "Αγγλικά"] : ["Greek and English", "Greek", "English"];
     public static string VoiceTry => T("Try it here", "Δοκιμάστε το εδώ");
@@ -343,8 +345,6 @@ internal static class Texts
     public static string UpdateBadge => T("update ready", "νέα έκδοση");
     public static string Report => T("Report a problem", "Αναφορά προβλήματος");
     public static string MadeBy => T("Made by", "Δημιουργός");
-    public static string InspiredBy => T("Inspired by", "Έμπνευση");
-    public static string InspiredValue => T("GreekReFlow, and GreekFlow by @Tsasa2002", "GreekReFlow, και GreekFlow του @Tsasa2002");
     public static string TheMark => T("The ρ", "Το ρ");
     public static string TheMarkValue => T("stands for ροή, flow. Colours of red-figure pottery.", "από τη λέξη ροή. Χρώματα ερυθρόμορφων αγγείων.");
     public static string YourSettings => T("Your settings", "Οι ρυθμίσεις σας");

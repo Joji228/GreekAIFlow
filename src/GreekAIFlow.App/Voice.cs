@@ -131,7 +131,7 @@ internal static partial class Voice
     /// <summary>A dictation was typed since the start, so there is one to copy.</summary>
     public static bool HasLast { get; private set; }
     private static int _speaking;
-    /// <summary>From the press of the key until the text stands there.</summary>
+    /// <summary>From the press of the key (or a double tap) until the text stands there.</summary>
     public static bool Busy => _speaking > 0;
 
     /// <summary>With GREEKAIFLOW_HOME set (a test copy), made-up key presses count as real ones.</summary>
@@ -144,7 +144,7 @@ internal static partial class Voice
         if (!want) { Stop(); return; }
         try
         {
-            vt_settings(s.VoiceLanguage, s.VoiceLive ? 1 : 0, s.VoiceKey);
+            vt_settings(s.VoiceLanguage, s.VoiceLive ? 1 : 0, s.VoiceKey, s.VoiceDouble ? 1 : 0);
             if (Now != State.Off) return;
             Now = State.Loading;
             string folder = Folder;
@@ -217,7 +217,7 @@ internal static partial class Voice
     // A DLL beside the exe in local builds; linked into the exe in the released one (see the project file).
     [LibraryImport("voicetype")] private static unsafe partial void vt_start(ushort* folder, nuint length, delegate* unmanaged<int, int, void> events);
     [LibraryImport("voicetype")] private static unsafe partial void vt_stop();
-    [LibraryImport("voicetype")] private static unsafe partial void vt_settings(int language, int live, uint key);
+    [LibraryImport("voicetype")] private static unsafe partial void vt_settings(int language, int live, uint key, int twice);
     [LibraryImport("voicetype")] private static unsafe partial int vt_key(uint vk, uint scan, uint flags, uint time, int down);
     [LibraryImport("voicetype")] private static unsafe partial int vt_copy_last();
     [LibraryImport("voicetype")] private static unsafe partial nuint vt_error(ushort* to, nuint room);

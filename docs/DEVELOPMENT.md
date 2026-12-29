@@ -193,7 +193,7 @@ Earlier the same day:
 
 ## 1. Goal
 
-Greek AI Flow is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow). GreekReFlow is a Windows tray app built on dictionaries and rules, a GPLv3 fork of GreekFlow by Efstathios Tsasakos.
+Greek AI Flow is a rival to [GreekReFlow](https://github.com/Joji228/GreekReFlow). GreekReFlow is a Windows tray app built on dictionaries and rules, a GPLv3 fork of GreekFlow by @Tsasa2002.
 
 Greek AI Flow does the same jobs with a tiny language model that runs locally on the CPU:
 

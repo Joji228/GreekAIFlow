@@ -482,7 +482,7 @@ internal static partial class Ui
         string key = Ui.VoiceRecording ? Texts.HotkeyPress : char.ToUpper(Texts.VoiceKey[0]) + Texts.VoiceKey[1..];
         float keyW = Math.Max(c.Measure(Texts.HotkeyPress, Font.SmallBold).W, c.Measure(key, Font.SmallBold).W) + 28, room = keyW - 32;
         float onH = RowHeight(c, CW, Texts.VoiceSwitch, state), keyH = RowHeight(c, CW, Texts.VoiceKeyTitle, keyDesc, room);
-        Card(c, new RectF(X0, y, CW, onH + keyH + RowHeight(c, CW, Texts.VoiceLive, Texts.VoiceLiveDesc)));
+        Card(c, new RectF(X0, y, CW, onH + keyH + RowHeight(c, CW, Texts.VoiceDouble, Texts.VoiceDoubleDesc) + RowHeight(c, CW, Texts.VoiceLive, Texts.VoiceLiveDesc)));
         y += ToggleRow(c, "v:on", X0, y, CW, Texts.VoiceSwitch, state, S.VoiceType, () => App.Change(s => s.VoiceType = !s.VoiceType), true);
         c.Line(X0 + 18, y, X0 + CW - 18, y, Pal.Line);
         float tw = CW - 96 - room, th = c.Measure(Texts.VoiceKeyTitle, Font.BodyBold, tw).H, dh = c.Measure(keyDesc, Font.Small, tw).H + 3;
@@ -492,15 +492,16 @@ internal static partial class Ui
         Keycap(c, Ui.VoiceKeyId, new RectF(X0 + CW - 18 - keyW, y + keyH / 2 - 15, keyW, 30), key, Ui.VoiceRecording, true,
             () => { if (Ui.VoiceRecording) Ui.StopRecording(); else Ui.StartVoiceRecording(); });
         y += keyH;
-        y += ToggleRow(c, "v:live", X0, y, CW, Texts.VoiceLive, Texts.VoiceLiveDesc, S.VoiceLive, () => App.Change(s => s.VoiceLive = !s.VoiceLive), false) + 14;
+        y += ToggleRow(c, "v:double", X0, y, CW, Texts.VoiceDouble, Texts.VoiceDoubleDesc, S.VoiceDouble, () => App.Change(s => s.VoiceDouble = !s.VoiceDouble), false);
+        y += ToggleRow(c, "v:live", X0, y, CW, Texts.VoiceLive, Texts.VoiceLiveDesc, S.VoiceLive, () => App.Change(s => s.VoiceLive = !s.VoiceLive), false) + 10;
 
         y = Label(c, Texts.VoiceLanguage, X0, y);
         Segmented(c, "v:lang", X0, y, CW, Texts.VoiceLanguages, S.VoiceLanguage, k => App.Change(s => s.VoiceLanguage = k));
-        y += 38 + 14;
+        y += 38 + 10;
 
         y = Label(c, Texts.VoiceTry, X0, y);
-        TryBox(c, new RectF(X0, y, CW, 40));
-        y += 40 + 14;
+        TryBox(c, new RectF(X0, y, CW, 38));
+        y += 38 + 10;
 
         // The models: how large, whose they are, where they lie, and a way to remove them.
         var files = new RectF(X0, y, CW, 56);
@@ -704,7 +705,6 @@ internal static partial class Ui
         (string Label, string Value, string? Link)[] rows =
         [
             (Texts.MadeBy, "Joji228", "https://github.com/Joji228"),
-            (Texts.InspiredBy, Texts.InspiredValue, "https://github.com/Joji228/GreekReFlow"),
             (Texts.TheMark, Texts.TheMarkValue, null),
             (Texts.YourSettings, @"%AppData%\GreekAIFlow", Settings.Folder),
         ];

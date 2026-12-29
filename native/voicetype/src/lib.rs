@@ -71,8 +71,8 @@ pub extern "C" fn vt_stop() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn vt_settings(language: i32, live: i32, key: u32) {
-    keys::hold_with(key);
+pub extern "C" fn vt_settings(language: i32, live: i32, key: u32, double: i32) {
+    keys::hold_with(key, double != 0);
     LANGUAGE.store(language as u8, SeqCst);
     LIVE.store(live != 0, SeqCst);
 }
@@ -170,6 +170,8 @@ impl Source<'_> {
 /// Presses shorter than this are not dictation.
 const MIN_SECONDS: f32 = 0.3;
 const MAX_SECONDS: f32 = 600.0;
+/// Hands-free, it ends by itself after this long without a voice (samples): it may have been forgotten.
+const FORGOTTEN: usize = 60 * 16000;
 /// Listens on after the key is released, at most this long, until it has been quiet for `TAIL_QUIET` samples (0.12 s).
 const TAIL: Duration = Duration::from_millis(350);
 const TAIL_QUIET: usize = 1920;
@@ -212,6 +214,9 @@ fn worker(dir: &std::path::Path, rx: Receiver<Cmd>, events: Events) {
             Cmd::Start => {
                 let (event, ms) = record(&e, &rx, &mut mic);
                 pill::show(Show::Hidden);
+                if event == NO_MICROPHONE {
+                    keys::ended();
+                }
                 events(event, ms);
             }
             // a device came or went: open again now, not at the next press
@@ -290,7 +295,8 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
                 typist.set(&t);
             }
         }
-        if d.seconds() > MAX_SECONDS {
+        if d.seconds() > MAX_SECONDS || (voice.quiet > FORGOTTEN && keys::free()) {
+            keys::ended();
             break;
         }
     }

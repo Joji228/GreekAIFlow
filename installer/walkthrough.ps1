@@ -65,6 +65,7 @@ function SetupWindows {
 function Find([string[]]$captions) {
   foreach ($w in SetupWindows) {
     foreach ($c in [Win]::Children($w)) {
+      if ([Win]::Class($c) -notlike '*Button*') { continue }   # the page's text says these words too
       $t = [Win]::Text($c) -replace '&', ''
       foreach ($want in $captions) { if ($t -like $want -and [Win]::IsWindowEnabled($c)) { return $c } }
     }

@@ -36,6 +36,7 @@ SolidCompression=yes
 WizardStyle=modern dark hidebevels
 WizardBackColor=#211c18
 WizardImageBackColor=#211c18
+WizardSmallImageBackColor=#211c18
 WizardImageFile=wizard-side.png
 WizardSmallImageFile=wizard-mark.png
 ; the running app is closed by the code below, by asking it
@@ -50,6 +51,15 @@ Name: "el"; MessagesFile: "Greek.isl"
 en.ConfirmUninstall=Remove %1?%n%nThis also deletes your settings, word lists and downloaded models.
 el.ConfirmUninstall=Να αφαιρεθεί το %1;%n%nΔιαγράφονται και οι ρυθμίσεις, οι λίστες λέξεων και τα μοντέλα που κατεβάσατε.
 
+; the last page before the copying has an Install button, not a Next
+en.SelectTasksLabel2=Choose any extras, then click Install.
+el.SelectTasksLabel2=Διαλέξτε ό,τι επιπλέον θέλετε και πατήστε Εγκατάσταση.
+; it lives by the clock, with no window of its own to find
+en.FinishedLabel=Greek AI Flow is installed. You will find it by the clock: the ρ icon.
+el.FinishedLabel=Το Greek AI Flow εγκαταστάθηκε. Θα το βρείτε δίπλα στο ρολόι: το εικονίδιο ρ.
+en.FinishedLabelNoIcons=Greek AI Flow is installed. You will find it by the clock: the ρ icon.
+el.FinishedLabelNoIcons=Το Greek AI Flow εγκαταστάθηκε. Θα το βρείτε δίπλα στο ρολόι: το εικονίδιο ρ.
+
 [CustomMessages]
 en.OpenApp=Open Greek AI Flow
 el.OpenApp=Άνοιγμα του Greek AI Flow
@@ -57,8 +67,10 @@ en.DesktopShortcut=Put a shortcut on the desktop
 el.DesktopShortcut=Συντόμευση στην επιφάνεια εργασίας
 en.StillRunning=Greek AI Flow is still running. Close it (right-click the ρ by the clock, Exit) and try again.
 el.StillRunning=Το Greek AI Flow τρέχει ακόμα. Κλείστε το (δεξί κλικ στο ρ δίπλα στο ρολόι, Έξοδος) και δοκιμάστε ξανά.
-en.NoProgramFiles=Choose a folder of your own. In Program Files or Windows, every update would need an administrator.
-el.NoProgramFiles=Διαλέξτε δικό σας φάκελο. Μέσα στο Program Files ή στα Windows, κάθε ενημέρωση θα ζητούσε διαχειριστή.
+en.NoProgramFilesTitle=Choose another folder
+el.NoProgramFilesTitle=Διαλέξτε άλλον φάκελο
+en.NoProgramFiles=Program Files and Windows are not possible: every update there would need an administrator.
+el.NoProgramFiles=Όχι μέσα στο Program Files ή στα Windows: εκεί κάθε ενημέρωση θα ζητούσε διαχειριστή.
 
 [Tasks]
 Name: "desktop"; Description: "{cm:DesktopShortcut}"; Flags: unchecked
@@ -120,7 +132,8 @@ begin
   if (CurPageID = wpSelectDir) and (Under(WizardDirValue, ExpandConstant('{commonpf64}')) or
      Under(WizardDirValue, ExpandConstant('{commonpf32}')) or Under(WizardDirValue, ExpandConstant('{win}'))) then
   begin
-    MsgBox(CustomMessage('NoProgramFiles'), mbInformation, MB_OK);
+    SuppressibleTaskDialogMsgBox(CustomMessage('NoProgramFilesTitle'), CustomMessage('NoProgramFiles'),
+      mbInformation, MB_OK, [], 0, IDOK);
     Result := False;
   end;
 end;

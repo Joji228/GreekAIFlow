@@ -716,7 +716,7 @@ internal static partial class Ui
             by += 44;
         }
         by -= 2;
-        by += c.Text(Updater.FetchingSetup ? Texts.SetupOpens : Texts.UpdateStatus(state, Updater.Latest), X0, by, CW, Font.Small,
+        by += c.Text(Updater.FetchingSetup ? Texts.SetupOpens : Updater.SetupMissing ? Texts.NoSetupYet : Texts.UpdateStatus(state, Updater.Latest), X0, by, CW, Font.Small,
             state is Updater.State.Available ? Pal.ClayHi : state is Updater.State.Failed ? Pal.Ochre : Pal.Stone, Align.Center);
 
         float y = by + 10;

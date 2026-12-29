@@ -17,6 +17,11 @@ PrivilegesRequired=lowest
 ; In this mode {autopf} is %LocalAppData%\Programs. A folder picked elsewhere gets "Greek AI Flow" added to it.
 DefaultDirName={autopf}\Greek AI Flow
 DisableProgramGroupPage=yes
+; nothing left to confirm after the folder and the shortcut: that page's button says Install
+DisableReadyPage=yes
+; no language question when Windows is Greek or English: the app follows Windows' language too
+ShowLanguageDialog=auto
+SetupMutex=GreekAIFlowSetup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -27,7 +32,10 @@ UninstallDisplayIcon={app}\GreekAIFlow.exe
 UninstallDisplayName=Greek AI Flow
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern dynamic
+; dark like the app, in the app's own background colour (Canvas: Bg)
+WizardStyle=modern dark hidebevels
+WizardBackColor=#211c18
+WizardImageBackColor=#211c18
 WizardImageFile=wizard-side.png
 WizardSmallImageFile=wizard-mark.png
 ; the running app is closed by the code below, by asking it
@@ -36,6 +44,11 @@ CloseApplications=no
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "el"; MessagesFile: "Greek.isl"
+
+[Messages]
+; the one question of the uninstall: it takes everything with it
+en.ConfirmUninstall=Remove %1?%n%nThis also deletes your settings, word lists and downloaded models.
+el.ConfirmUninstall=Να αφαιρεθεί το %1;%n%nΔιαγράφονται και οι ρυθμίσεις, οι λίστες λέξεων και τα μοντέλα που κατεβάσατε.
 
 [CustomMessages]
 en.OpenApp=Open Greek AI Flow
@@ -46,8 +59,6 @@ en.StillRunning=Greek AI Flow is still running. Close it (right-click the ρ by 
 el.StillRunning=Το Greek AI Flow τρέχει ακόμα. Κλείστε το (δεξί κλικ στο ρ δίπλα στο ρολόι, Έξοδος) και δοκιμάστε ξανά.
 en.NoProgramFiles=Choose a folder of your own. In Program Files or Windows, every update would need an administrator.
 el.NoProgramFiles=Διαλέξτε δικό σας φάκελο. Μέσα στο Program Files ή στα Windows, κάθε ενημέρωση θα ζητούσε διαχειριστή.
-en.RemoveData=Also remove your settings, word lists and downloaded models?
-el.RemoveData=Να αφαιρεθούν και οι ρυθμίσεις, οι λίστες λέξεων και τα μοντέλα που κατεβάσατε;
 
 [Tasks]
 Name: "desktop"; Description: "{cm:DesktopShortcut}"; Flags: unchecked
@@ -114,22 +125,30 @@ begin
   end;
 end;
 
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var
-  Start: String;
+procedure CurPageChanged(CurPageID: Integer);
 begin
-  if CurUninstallStep <> usUninstall then
-    Exit;
-  CloseApp;
-  // "start with Windows", if it starts this copy
-  if RegQueryStringValue(HKCU, RunKey, 'GreekAIFlow', Start) and
-     (Pos(Lowercase(AddBackslash(ExpandConstant('{app}'))), Lowercase(Start)) > 0) then
-    RegDeleteValue(HKCU, RunKey, 'GreekAIFlow');
-  DelTree(ExpandConstant('{localappdata}\GreekAIFlow\update'), True, True, True);
-  // the app's own two folders; a silent uninstall keeps them
-  if not UninstallSilent and (MsgBox(CustomMessage('RemoveData'), mbConfirmation, MB_YESNO) = IDYES) then
+  if CurPageID = wpSelectTasks then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+end;
+
+// Everything the app made: settings, word lists, logs, downloaded and added models, downloaded updates.
+procedure DeleteData;
+begin
+  DelTree(ExpandConstant('{userappdata}\GreekAIFlow'), True, True, True);
+  DelTree(ExpandConstant('{localappdata}\GreekAIFlow'), True, True, True);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
   begin
-    DelTree(ExpandConstant('{userappdata}\GreekAIFlow'), True, True, True);
-    DelTree(ExpandConstant('{localappdata}\GreekAIFlow'), True, True, True);
-  end;
+    // one run as administrator cannot be asked to close from here: then the person closes it
+    while not CloseApp do
+      if SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
+        Break;
+    RegDeleteValue(HKCU, RunKey, 'GreekAIFlow');   // "start with Windows"
+    DeleteData;
+  end
+  else if CurUninstallStep = usPostUninstall then
+    DeleteData;   // whatever was still held a moment ago
 end;

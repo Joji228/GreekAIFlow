@@ -107,26 +107,44 @@ internal static class Updater
         return path;
     }
 
+    /// <summary>For uninstalling: the downloaded updates, and the app's folder for them if nothing else is in it.</summary>
+    public static void RemoveDownloads()
+    {
+        if (Settings.TestHome != null) return;
+        if (Directory.Exists(WorkFolder)) Directory.Delete(WorkFolder, true);
+        string? local = Path.GetDirectoryName(WorkFolder);
+        if (Directory.Exists(local) && !Directory.EnumerateFileSystemEntries(local).Any()) Directory.Delete(local);
+    }
+
+    /// <summary>Whether Install found no setup in the latest release (a release from before there was one).</summary>
+    public static bool SetupMissing { get; private set; }
+    private static System.Diagnostics.Process? _setup;
+
     /// <summary>For a portable copy: downloads the latest release's setup and opens it. The setup asks where to put the
     /// app, closes this copy itself, and can be cancelled.</summary>
     public static void InstallOnThisPc()
     {
         if (Now is State.Checking or State.Downloading or State.Restarting) return;
+        if (_setup is { HasExited: false }) return;   // it is open already, and its file cannot be replaced
         State before = Now;
-        (Now, Percent, FetchingSetup) = (State.Downloading, 0, true);
+        (Now, Percent, FetchingSetup, SetupMissing) = (State.Downloading, 0, true, false);
         Ui.Refresh();
         Task.Run(async () =>
         {
             try
             {
                 var (_, url, sha) = await Release(SetupName);
-                if (url.Length == 0) throw new FileNotFoundException("The latest release has no setup.");
+                if (url.Length == 0)
+                {
+                    App.OnMain(() => { (Now, FetchingSetup, SetupMissing) = (before, false, true); Ui.Refresh(); });
+                    return;
+                }
                 string setup = await Download(url, sha, SetupName);
                 App.OnMain(() =>
                 {
                     (Now, FetchingSetup) = (before, false);
                     Ui.Refresh();
-                    try { System.Diagnostics.Process.Start(setup)?.Dispose(); }
+                    try { _setup = System.Diagnostics.Process.Start(setup); }
                     catch (Exception e) { App.Log(e); Now = State.Failed; Ui.Refresh(); }
                 });
             }
@@ -142,7 +160,7 @@ internal static class Updater
     public static void Check(bool manual)
     {
         if (Now is State.Checking or State.Downloading or State.Restarting) return;
-        if (manual) { Now = State.Checking; Ui.Refresh(); }
+        if (manual) { (Now, SetupMissing) = (State.Checking, false); Ui.Refresh(); }
         Task.Run(async () =>
         {
             try

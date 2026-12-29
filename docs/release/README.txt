@@ -53,7 +53,8 @@ UPDATES
 
 UNINSTALL
   Installed: Windows Settings, Apps, Greek AI Flow, Uninstall (or About,
-  Uninstall). It asks whether your settings and models go too.
+  Uninstall). Everything goes: the app, your settings, word lists and
+  downloaded models.
   From this folder: double-click the ρ, open About, press Uninstall. It
   deletes your settings (%AppData%\GreekAIFlow), the downloaded models and
   closes the app. Then delete this folder.
@@ -127,8 +128,8 @@ VOICETYPE (προαιρετικό)
 
 ΑΠΕΓΚΑΤΑΣΤΑΣΗ
   Εγκατεστημένο: Ρυθμίσεις των Windows, Εφαρμογές, Greek AI Flow,
-  Απεγκατάσταση (ή Σχετικά, Απεγκατάσταση). Ρωτάει αν θα φύγουν και οι
-  ρυθμίσεις και τα μοντέλα.
+  Απεγκατάσταση (ή Σχετικά, Απεγκατάσταση). Φεύγουν όλα: η εφαρμογή, οι
+  ρυθμίσεις, οι λίστες λέξεων και τα μοντέλα που κατεβάσατε.
   Από αυτόν τον φάκελο: διπλό κλικ στο ρ, Σχετικά, Απεγκατάσταση.
   Διαγράφονται οι ρυθμίσεις (%AppData%\GreekAIFlow) και τα μοντέλα που
   κατεβάσατε, και η εφαρμογή κλείνει. Μετά διαγράψτε αυτόν τον φάκελο.

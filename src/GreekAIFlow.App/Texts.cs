@@ -366,16 +366,18 @@ internal static class Texts
     public static string TheMarkValue => T("stands for ροή, flow. Colours of red-figure pottery.", "από τη λέξη ροή. Χρώματα ερυθρόμορφων αγγείων.");
     public static string YourSettings => T("Your settings", "Οι ρυθμίσεις σας");
     public static string Uninstall => T("Uninstall…", "Απεγκατάσταση…");
-    public static string UninstallInstalledHint => T("Removes the app. It asks about your settings and models.",
-        "Αφαιρεί την εφαρμογή. Ρωτάει για τις ρυθμίσεις και τα μοντέλα σας.");
+    public static string UninstallInstalledHint => T("Removes the app, your settings and the models.",
+        "Αφαιρεί την εφαρμογή, τις ρυθμίσεις και τα μοντέλα.");
     public static string InstallHere => T("Install…", "Εγκατάσταση…");
     public static string PortableHint => T("Portable copy. Install puts it in the Start menu.",
         "Φορητό αντίγραφο. Η εγκατάσταση το βάζει στο μενού Έναρξη.");
+    public static string NoSetupYet => T("The latest release has no setup yet. It comes with the next version.",
+        "Η τελευταία έκδοση δεν έχει ακόμα εγκατάσταση. Έρχεται με την επόμενη.");
     public static string SetupOpens => T("The setup opens when it has downloaded.", "Η εγκατάσταση ανοίγει μόλις κατέβει.");
     public static string UninstallTitle => T("Uninstall Greek AI Flow?", "Απεγκατάσταση του Greek AI Flow;");
     public static string UninstallBody(string exe) => T(
-        $"This deletes your settings, the words left alone and the error log, stops it starting with Windows, and closes the app. Nothing else on your PC is touched.\n\n{exe} itself stays where it is: delete it, or run it again to start fresh from the welcome.",
-        $"Διαγράφονται οι ρυθμίσεις, οι λέξεις που δεν αλλάζουν και το αρχείο σφαλμάτων, σταματά η εκκίνηση με τα Windows και η εφαρμογή κλείνει. Τίποτα άλλο στον υπολογιστή δεν αλλάζει.\n\nΤο {exe} μένει εκεί που είναι: διαγράψτε το, ή ανοίξτε το ξανά για να ξεκινήσετε από την αρχή.");
+        $"This deletes your settings, word lists, downloaded models and the error log, stops it starting with Windows, and closes the app. Nothing else on your PC is touched.\n\n{exe} itself stays where it is: delete it, or run it again to start fresh from the welcome.",
+        $"Διαγράφονται οι ρυθμίσεις, οι λίστες λέξεων, τα μοντέλα που κατεβάσατε και το αρχείο σφαλμάτων, σταματά η εκκίνηση με τα Windows και η εφαρμογή κλείνει. Τίποτα άλλο στον υπολογιστή δεν αλλάζει.\n\nΤο {exe} μένει εκεί που είναι: διαγράψτε το, ή ανοίξτε το ξανά για να ξεκινήσετε από την αρχή.");
     public static string UninstallConfirm => T("Uninstall", "Απεγκατάσταση");
     public static string Cancel => T("Cancel", "Άκυρο");
     public static string RemovedTitle => T("Greek AI Flow is removed", "Το Greek AI Flow αφαιρέθηκε");

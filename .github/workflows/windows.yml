@@ -11,6 +11,10 @@ on:
         description: "Publish a release with this tag, e.g. v0.3.0 (empty: just build)"
         required: false
         default: ""
+      pictures:
+        description: "Also print the setup's pictures into the log (any text)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -128,8 +132,10 @@ jobs:
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B6629F79-BA3A-4746-8E2F-6C2731C60AA7}_is1'
           $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Greek AI Flow.lnk"
 
-          # install into a chosen folder, as the current user
-          Run $setup @('/VERYSILENT', '/SP-', '/NORESTART', "/DIR=`"$dir`"")
+          # install into a chosen folder, as the current user, with the desktop shortcut
+          $desk = "$([Environment]::GetFolderPath('Desktop'))\Greek AI Flow.lnk"
+          Run $setup @('/VERYSILENT', '/SP-', '/NORESTART', '/TASKS=desktop', "/DIR=`"$dir`"")
+          if (-not (Test-Path $desk)) { throw "no desktop shortcut" }
           $entry = Get-ItemProperty -LiteralPath $key
           $entry | Select-Object DisplayName, DisplayVersion, Publisher, InstallLocation, EstimatedSize | Format-List
           if ($entry.InstallLocation.TrimEnd('\') -ne $dir) { throw "installed somewhere else" }
@@ -145,15 +151,32 @@ jobs:
           Until "the app coming back after the update" { $now = Running; $now.Count -eq 1 -and $now[0].Id -ne $before }
           Start-Sleep 3
 
-          # uninstall while it runs
-          New-Item -ItemType Directory -Force "$env:APPDATA\GreekAIFlow" | Out-Null
-          Set-Content "$env:APPDATA\GreekAIFlow\keep.txt" "settings stand-in"
+          if (-not (Test-Path $desk)) { throw "the update lost the desktop shortcut" }
+
+          # uninstall while it runs: everything goes, silent or not
+          New-Item -ItemType Directory -Force "$env:APPDATA\GreekAIFlow", "$env:LOCALAPPDATA\GreekAIFlow\models" | Out-Null
+          Set-Content "$env:LOCALAPPDATA\GreekAIFlow\models\added.gafm" "model stand-in"
           Run "$dir\unins000.exe" @('/VERYSILENT', '/NORESTART')
           Until "the files going" { -not (Test-Path $dir) }
           if ((Running).Count) { throw "the app is still running" }
           if (Test-Path -LiteralPath $key) { throw "still listed in Installed apps" }
           if (Test-Path $link) { throw "the Start menu entry stayed" }
-          if (-not (Test-Path "$env:APPDATA\GreekAIFlow\keep.txt")) { throw "a silent uninstall must keep the settings" }
+          if (Test-Path $desk) { throw "the desktop shortcut stayed" }
+          if (Test-Path "$env:APPDATA\GreekAIFlow") { throw "settings stayed" }
+          if (Test-Path "$env:LOCALAPPDATA\GreekAIFlow") { throw "models stayed" }
+
+      - name: Walk through the setup as a person would, with pictures
+        shell: powershell
+        timeout-minutes: 8
+        env:
+          PRINT_PICTURES: ${{ inputs.pictures }}
+        run: installer\walkthrough.ps1 -Setup GreekAIFlow-Setup.exe -Portable publish\GreekAIFlow.exe -Out setup-pages
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: setup-pages
+          path: setup-pages
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''

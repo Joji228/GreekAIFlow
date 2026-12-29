@@ -112,6 +112,7 @@ internal static unsafe class App
         try { Settings.StartsWithWindows = false; } catch { ok = false; }
         try { if (Directory.Exists(Settings.Folder)) Directory.Delete(Settings.Folder, true); } catch { ok = false; }
         Models.RemoveAll();
+        try { Updater.RemoveDownloads(); } catch { ok = false; }
         StartsWithWindows = false;
         return ok;
     }

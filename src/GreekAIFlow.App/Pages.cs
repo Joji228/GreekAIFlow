@@ -682,6 +682,7 @@ internal static partial class Ui
             Updater.State.Available => Texts.UpdateTo(Updater.Latest),
             Updater.State.Downloading => Texts.Downloading(Updater.Percent),
             Updater.State.Restarting => Texts.Restarting,
+            Updater.State.UpToDate => Texts.UpToDate,   // the answer to a check, in the button itself for a moment
             _ => Texts.Updates,
         };
         bool busy = state is Updater.State.Checking or Updater.State.Downloading or Updater.State.Restarting;
@@ -697,7 +698,7 @@ internal static partial class Ui
             () => App.Open(App.RepoUrl + "/issues/new"),
         ];
         // The update button keeps one width while its text changes, so the row does not jump.
-        float updW = new[] { Texts.Updates, Texts.UpdateTo("0.00.0"), Texts.Downloading(100), Texts.Checking }.Max(l => ButtonWidth(c, l));
+        float updW = new[] { Texts.Updates, Texts.UpdateTo("0.00.0"), Texts.Downloading(100), Texts.Checking, Texts.UpToDate }.Max(l => ButtonWidth(c, l));
         float[] widths = [ButtonWidth(c, labels[0]), updW, ButtonWidth(c, labels[2])];
         // One row if the three fit; if not (long translations, large fonts), the update button gets its own row.
         int[][] lines = widths.Sum() + 20 <= CW ? [[0, 1, 2]] : [[1], [0, 2]];
@@ -707,7 +708,7 @@ internal static partial class Ui
             float bx = cx - (line.Sum(i => widths[i]) + 10 * (line.Length - 1)) / 2;
             foreach (int i in line)
             {
-                Button(c, "about:" + i, new RectF(bx, by, widths[i], 36), labels[i], i == 1 && !busy, actions[i]);
+                Button(c, "about:" + i, new RectF(bx, by, widths[i], 36), labels[i], i == 1 && !busy && state != Updater.State.UpToDate, actions[i]);
                 if (i == 1 && state == Updater.State.Downloading)   // progress along the button's bottom edge
                     c.Fill(new RectF(bx + 6, by + 31, (widths[i] - 12) * Updater.Percent / 100f, 2.5f), Pal.Clay, 1.25f);
                 bx += widths[i] + 10;

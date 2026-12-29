@@ -31,6 +31,7 @@ internal static class Updater
     public static string? FeedOverride;
 
     private static string _zipUrl = "", _sha256 = "";
+    private static int _answers;
     /// <summary>Also used for model downloads.</summary>
     public static readonly HttpClient Http = MakeClient();
 
@@ -77,6 +78,7 @@ internal static class Updater
                     }
                     else Now = manual ? State.UpToDate : Now == State.Available ? State.Available : State.Idle;
                     Ui.Refresh();
+                    if (Now == State.UpToDate) OfferCheckAgain(++_answers);
                 });
             }
             catch (Exception e)
@@ -88,6 +90,18 @@ internal static class Updater
                     Ui.Refresh();
                 });
             }
+        });
+    }
+
+    /// <summary>"Up to date" stays on the button for a few seconds; then it offers a check again.</summary>
+    private static async void OfferCheckAgain(int answer)
+    {
+        await Task.Delay(5000);
+        App.OnMain(() =>
+        {
+            if (answer != _answers || Now != State.UpToDate) return;   // checked again meanwhile
+            Now = State.Idle;
+            Ui.Refresh();
         });
     }
 

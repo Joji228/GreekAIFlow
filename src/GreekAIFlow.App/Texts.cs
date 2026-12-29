@@ -346,9 +346,9 @@ internal static class Texts
     public static string UpdateTo(string v) => T($"Update to {v}", $"Ενημέρωση σε {v}");
     public static string Downloading(int p) => T($"Downloading… {p}%", $"Λήψη… {p}%");
     public static string Restarting => T("Restarting…", "Επανεκκίνηση…");
+    public static string UpToDate => T("You're up to date", "Είστε ενημερωμένοι");
     public static string UpdateStatus(Updater.State s, string latest) => s switch
     {
-        Updater.State.UpToDate => T("You have the latest version.", "Έχετε την τελευταία έκδοση."),
         Updater.State.Available => T($"Version {latest} is ready. Your settings stay as they are.", $"Η έκδοση {latest} είναι έτοιμη. Οι ρυθμίσεις σας μένουν ίδιες."),
         Updater.State.Failed => T("Could not reach GitHub. Check the connection and try again.", "Δεν ήταν δυνατή η σύνδεση με το GitHub. Ελέγξτε τη σύνδεση και ξαναδοκιμάστε."),
         Updater.State.Downloading or Updater.State.Restarting => T("It restarts by itself when ready.", "Θα κάνει επανεκκίνηση μόλις είναι έτοιμο."),

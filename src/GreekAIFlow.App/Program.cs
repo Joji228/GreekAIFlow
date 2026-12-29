@@ -14,6 +14,7 @@ internal static class Program
         if (feed >= 0 && feed + 1 < args.Length) Updater.FeedOverride = args[feed + 1];
         int from = Array.IndexOf(args, "--updated-from");
         if (from >= 0 && from + 1 < args.Length) App.UpdatedFrom = args[from + 1];
+        if (args.Contains("--updated")) App.UpdatedFrom = "";   // by the setup, over this copy: no old exe to remove
         using var single = new Mutex(true, Settings.TestHome == null ? @"Local\GreekAIFlow" : @"Local\GreekAIFlow.Test", out bool first);
         if (!first && App.UpdatedFrom != null)
         {

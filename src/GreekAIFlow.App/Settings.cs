@@ -184,13 +184,15 @@ internal sealed class Settings
 
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-    /// <summary>After an update (a new exe with the version in its name), "start with Windows" moves to this exe.</summary>
+    /// <summary>After an update (a new exe with the version in its name), "start with Windows" moves to this exe. A
+    /// portable copy does not take it from the installed one.</summary>
     public static void MoveStartupHere()
     {
         try
         {
             using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-            if (TestHome == null && key?.GetValue("GreekAIFlow") is string path && !path.Trim('"').Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+            if (TestHome == null && key?.GetValue("GreekAIFlow") is string path && !path.Trim('"').Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)
+                && !(path.Trim('"').Equals(Setup.Exe, StringComparison.OrdinalIgnoreCase) && !Setup.IsThis))
                 key.SetValue("GreekAIFlow", $"\"{Environment.ProcessPath}\"");
         }
         catch (Exception e) { App.Log(e); }

@@ -8,6 +8,9 @@ this PC: nothing you type is sent anywhere. Windows 10 and 11, 64-bit.
 START
   1. Run GreekAIFlow-{VERSION}.exe. There is nothing to install.
      If Windows says the publisher is unknown: More info, then Run anyway.
+     Prefer it installed, in the Start menu and in Windows' list of apps?
+     About, then Install: you choose the folder. (The same setup is on the
+     download page: GreekAIFlow-Setup.exe.)
   2. A short welcome checks that the Greek and English keyboards are there.
   3. The ρ waits in the tray, by the clock. Just type.
 
@@ -49,9 +52,11 @@ UPDATES
   GitHub; nothing you type is sent.
 
 UNINSTALL
-  Double-click the ρ, open About, press Uninstall. It deletes your settings
-  (%AppData%\GreekAIFlow), the downloaded models and closes the app.
-  Then delete this folder.
+  Installed: Windows Settings, Apps, Greek AI Flow, Uninstall (or About,
+  Uninstall). It asks whether your settings and models go too.
+  From this folder: double-click the ρ, open About, press Uninstall. It
+  deletes your settings (%AppData%\GreekAIFlow), the downloaded models and
+  closes the app. Then delete this folder.
 
 More: https://github.com/Joji228/GreekAIFlow
 
@@ -71,6 +76,9 @@ Windows 10 και 11, 64-bit.
   1. Ανοίξτε το GreekAIFlow-{VERSION}.exe. Δεν χρειάζεται εγκατάσταση.
      Αν τα Windows πουν ότι ο εκδότης είναι άγνωστος: Περισσότερες
      πληροφορίες, μετά Εκτέλεση οπωσδήποτε.
+     Το θέλετε εγκατεστημένο, στο μενού Έναρξη και στις εφαρμογές των
+     Windows; Σχετικά, μετά Εγκατάσταση: διαλέγετε τον φάκελο. (Η ίδια
+     εγκατάσταση είναι και στη σελίδα λήψης: GreekAIFlow-Setup.exe.)
   2. Ένα σύντομο καλωσόρισμα ελέγχει ότι υπάρχουν το ελληνικό και το
      αγγλικό πληκτρολόγιο.
   3. Το ρ περιμένει στη γραμμή εργασιών, δίπλα στο ρολόι. Απλώς γράψτε.
@@ -118,8 +126,11 @@ VOICETYPE (προαιρετικό)
   γράφετε δεν στέλνεται.
 
 ΑΠΕΓΚΑΤΑΣΤΑΣΗ
-  Διπλό κλικ στο ρ, Σχετικά, Απεγκατάσταση. Διαγράφονται οι ρυθμίσεις
-  (%AppData%\GreekAIFlow) και τα μοντέλα που κατεβάσατε, και η εφαρμογή
-  κλείνει. Μετά διαγράψτε αυτόν τον φάκελο.
+  Εγκατεστημένο: Ρυθμίσεις των Windows, Εφαρμογές, Greek AI Flow,
+  Απεγκατάσταση (ή Σχετικά, Απεγκατάσταση). Ρωτάει αν θα φύγουν και οι
+  ρυθμίσεις και τα μοντέλα.
+  Από αυτόν τον φάκελο: διπλό κλικ στο ρ, Σχετικά, Απεγκατάσταση.
+  Διαγράφονται οι ρυθμίσεις (%AppData%\GreekAIFlow) και τα μοντέλα που
+  κατεβάσατε, και η εφαρμογή κλείνει. Μετά διαγράψτε αυτόν τον φάκελο.
 
 Περισσότερα: https://github.com/Joji228/GreekAIFlow

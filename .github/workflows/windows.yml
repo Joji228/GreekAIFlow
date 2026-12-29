@@ -95,6 +95,66 @@ jobs:
           name: GreekAIFlow-${{ steps.pack.outputs.version }}
           path: GreekAIFlow-${{ steps.pack.outputs.version }}
 
+      - name: Build the setup (Inno Setup is on the runner)
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=${{ steps.pack.outputs.version }}" "/DPackage=$PWD\GreekAIFlow-${{ steps.pack.outputs.version }}" installer\GreekAIFlow.iss
+          if ($LASTEXITCODE -ne 0) { throw "the setup did not build" }
+          "setup size: {0:N1} MB" -f ((Get-Item GreekAIFlow-Setup.exe).Length / 1MB)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GreekAIFlow-Setup
+          path: GreekAIFlow-Setup.exe
+
+      - name: Install, update and uninstall it on Windows
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          # Not Start-Process -Wait: that also waits for the app the setup starts.
+          function Run($exe, $arguments) {
+            $p = Start-Process $exe -ArgumentList $arguments -PassThru
+            $null = $p.Handle   # or ExitCode stays empty
+            if (-not $p.WaitForExit(120000)) { throw "$exe did not finish" }
+            if ($p.ExitCode -ne 0) { throw "$exe failed ($($p.ExitCode))" }
+          }
+          function Until($what, $test) {
+            for ($i = 0; $i -lt 60; $i++) { if (& $test) { return }; Start-Sleep -Milliseconds 500 }
+            throw "timed out: $what"
+          }
+          function Running { @(Get-Process GreekAIFlow -ErrorAction SilentlyContinue) }
+          $setup = "$PWD\GreekAIFlow-Setup.exe"
+          $dir = "$env:RUNNER_TEMP\My Apps\Greek AI Flow"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B6629F79-BA3A-4746-8E2F-6C2731C60AA7}_is1'
+          $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Greek AI Flow.lnk"
+
+          # install into a chosen folder, as the current user
+          Run $setup @('/VERYSILENT', '/SP-', '/NORESTART', "/DIR=`"$dir`"")
+          $entry = Get-ItemProperty -LiteralPath $key
+          $entry | Select-Object DisplayName, DisplayVersion, Publisher, InstallLocation, EstimatedSize | Format-List
+          if ($entry.InstallLocation.TrimEnd('\') -ne $dir) { throw "installed somewhere else" }
+          if (-not (Test-Path $link)) { throw "no Start menu entry" }
+          Run "$dir\GreekAIFlow.exe" @('--selftest', "`"$PWD\selftest-installed.txt`"")
+
+          # the update the app runs: over the running copy, no questions, and the app comes back
+          Start-Process "$dir\GreekAIFlow.exe"
+          Until "the app starting" { (Running).Count -eq 1 }
+          Start-Sleep 3
+          $before = (Running)[0].Id
+          Run $setup @('/SILENT', '/SP-', '/NORESTART', '/update=1')
+          Until "the app coming back after the update" { $now = Running; $now.Count -eq 1 -and $now[0].Id -ne $before }
+          Start-Sleep 3
+
+          # uninstall while it runs
+          New-Item -ItemType Directory -Force "$env:APPDATA\GreekAIFlow" | Out-Null
+          Set-Content "$env:APPDATA\GreekAIFlow\keep.txt" "settings stand-in"
+          Run "$dir\unins000.exe" @('/VERYSILENT', '/NORESTART')
+          Until "the files going" { -not (Test-Path $dir) }
+          if ((Running).Count) { throw "the app is still running" }
+          if (Test-Path -LiteralPath $key) { throw "still listed in Installed apps" }
+          if (Test-Path $link) { throw "the Start menu entry stayed" }
+          if (-not (Test-Path "$env:APPDATA\GreekAIFlow\keep.txt")) { throw "a silent uninstall must keep the settings" }
+
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         uses: softprops/action-gh-release@v2
@@ -104,6 +164,7 @@ jobs:
           name: Greek AI Flow ${{ steps.pack.outputs.version }}
           files: |
             GreekAIFlow-win-x64.zip
+            GreekAIFlow-Setup.exe
             models/epsilon-1.1.gafm
             models/gru384.gafm
             models/epsilon-1.1-spellcheck.gafm

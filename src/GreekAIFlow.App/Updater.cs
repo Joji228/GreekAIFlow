@@ -7,10 +7,12 @@ namespace GreekAIFlow.App;
 /// <summary>
 /// Finds and installs new versions from the project's GitHub releases.
 ///
-/// A check reads the latest release (tag, zip, and the zip's SHA-256 that GitHub records). An install downloads
-/// the zip, checks its hash, puts the new versioned exe next to the running one, starts it with --updated-from,
-/// and quits. The new copy waits for the old one to exit, deletes the old exe and moves "start with Windows" to
-/// itself, so settings and exceptions carry over. Only the release info is fetched: nothing about the user is sent.
+/// A check reads the latest release (tag, file, and the file's SHA-256 that GitHub records). An install downloads
+/// the file and checks its hash. For the installed copy (Setup.cs) that file is the new setup, which replaces it
+/// and starts it again. A portable copy takes the zip: it puts the new versioned exe next to the running one, starts
+/// it with --updated-from and quits; the new copy waits for the old one to exit, deletes the old exe and moves "start
+/// with Windows" to itself. Settings and exceptions carry over. Only the release info is fetched: nothing about the
+/// user is sent.
 ///
 /// Checks run when the app starts, when the PC wakes from sleep, and every day at 10:00 (see App).
 /// </summary>
@@ -22,8 +24,13 @@ internal static class Updater
     /// <summary>The newer version found, such as "0.6.0".</summary>
     public static string Latest { get; private set; } = "";
     public static int Percent { get; private set; }
+    /// <summary>The download under way is the setup, for installing (not an update).</summary>
+    public static bool FetchingSetup { get; private set; }
 
     public const string AssetName = "GreekAIFlow-win-x64.zip";
+    public const string SetupName = "GreekAIFlow-Setup.exe";
+    /// <summary>The release file this copy updates from.</summary>
+    private static string Wanted => Setup.IsThis ? SetupName : AssetName;
     private const string ReleasesApi = "https://api.github.com/repos/Joji228/GreekAIFlow/releases/latest";
     private const string DownloadPrefix = "https://github.com/Joji228/GreekAIFlow/releases/download/";
 
@@ -44,6 +51,92 @@ internal static class Updater
         return http;
     }
 
+    /// <summary>The latest release: its version, and where its file of this name is, with the file's SHA-256. The URL is
+    /// empty if the release has no such file from the project's own downloads.</summary>
+    private static async Task<(string Tag, string Url, string Sha)> Release(string name)
+    {
+        string json = await Http.GetStringAsync(FeedOverride ?? ReleasesApi);
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        string tag = (root.GetProperty("tag_name").GetString() ?? "").TrimStart('v', 'V');
+        string url = "", sha = "";
+        foreach (var asset in root.GetProperty("assets").EnumerateArray())
+        {
+            if (asset.GetProperty("name").GetString() != name) continue;
+            url = asset.GetProperty("browser_download_url").GetString() ?? "";
+            if (asset.TryGetProperty("digest", out var digest) && digest.GetString() is string d && d.StartsWith("sha256:"))
+                sha = d["sha256:".Length..].ToLowerInvariant();
+        }
+        if (FeedOverride == null && !url.StartsWith(DownloadPrefix, StringComparison.Ordinal)) url = "";
+        return (tag, url, sha);
+    }
+
+    private static string WorkFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GreekAIFlow", "update");
+
+    /// <summary>Downloads a release file into the emptied work folder, showing the progress, and checks its hash.</summary>
+    private static async Task<string> Download(string url, string sha, string name)
+    {
+        if (Directory.Exists(WorkFolder)) Directory.Delete(WorkFolder, true);
+        Directory.CreateDirectory(WorkFolder);
+        string path = Path.Combine(WorkFolder, name);
+
+        using (var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+        {
+            response.EnsureSuccessStatusCode();
+            long total = response.Content.Headers.ContentLength ?? 0;
+            await using var from = await response.Content.ReadAsStreamAsync();
+            await using var to = File.Create(path);
+            var buffer = new byte[81920];
+            long got = 0;
+            int read, shown = -1;
+            while ((read = await from.ReadAsync(buffer)) > 0)
+            {
+                await to.WriteAsync(buffer.AsMemory(0, read));
+                got += read;
+                int percent = total > 0 ? (int)(got * 100 / total) : 0;
+                if (percent != shown) { shown = percent; App.OnMain(() => { Percent = percent; Ui.Refresh(); }); }
+            }
+        }
+
+        if (sha.Length > 0)
+        {
+            await using var file = File.OpenRead(path);
+            string actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
+            if (actual != sha) throw new InvalidDataException("The download does not match the release (SHA-256).");
+        }
+        return path;
+    }
+
+    /// <summary>For a portable copy: downloads the latest release's setup and opens it. The setup asks where to put the
+    /// app, closes this copy itself, and can be cancelled.</summary>
+    public static void InstallOnThisPc()
+    {
+        if (Now is State.Checking or State.Downloading or State.Restarting) return;
+        State before = Now;
+        (Now, Percent, FetchingSetup) = (State.Downloading, 0, true);
+        Ui.Refresh();
+        Task.Run(async () =>
+        {
+            try
+            {
+                var (_, url, sha) = await Release(SetupName);
+                if (url.Length == 0) throw new FileNotFoundException("The latest release has no setup.");
+                string setup = await Download(url, sha, SetupName);
+                App.OnMain(() =>
+                {
+                    (Now, FetchingSetup) = (before, false);
+                    Ui.Refresh();
+                    try { System.Diagnostics.Process.Start(setup)?.Dispose(); }
+                    catch (Exception e) { App.Log(e); Now = State.Failed; Ui.Refresh(); }
+                });
+            }
+            catch (Exception e)
+            {
+                App.OnMain(() => { App.Log(e); (Now, FetchingSetup) = (State.Failed, false); Ui.Refresh(); });
+            }
+        });
+    }
+
     /// <summary>Looks for a newer release. A manual check reports "up to date" or a failure; an automatic one stays quiet
     /// unless it finds something, and then shows a notification by the clock.</summary>
     public static void Check(bool manual)
@@ -54,20 +147,8 @@ internal static class Updater
         {
             try
             {
-                string json = await Http.GetStringAsync(FeedOverride ?? ReleasesApi);
-                using var doc = JsonDocument.Parse(json);
-                var root = doc.RootElement;
-                string tag = (root.GetProperty("tag_name").GetString() ?? "").TrimStart('v', 'V');
-                string url = "", sha = "";
-                foreach (var asset in root.GetProperty("assets").EnumerateArray())
-                {
-                    if (asset.GetProperty("name").GetString() != AssetName) continue;
-                    url = asset.GetProperty("browser_download_url").GetString() ?? "";
-                    if (asset.TryGetProperty("digest", out var digest) && digest.GetString() is string d && d.StartsWith("sha256:"))
-                        sha = d["sha256:".Length..].ToLowerInvariant();
-                }
-                bool newer = Version.TryParse(tag, out var found) && found > Version.Parse(App.Version)
-                             && url.Length > 0 && (FeedOverride != null || url.StartsWith(DownloadPrefix, StringComparison.Ordinal));
+                var (tag, url, sha) = await Release(Wanted);
+                bool newer = Version.TryParse(tag, out var found) && found > Version.Parse(App.Version) && url.Length > 0;
                 App.OnMain(() =>
                 {
                     if (newer)
@@ -105,7 +186,7 @@ internal static class Updater
         });
     }
 
-    /// <summary>Downloads the found version, checks it, puts it beside this exe and restarts into it.</summary>
+    /// <summary>Downloads the found version, checks it, and puts it in place of this one.</summary>
     public static void Install()
     {
         if (Now != State.Available) return;
@@ -117,34 +198,19 @@ internal static class Updater
         {
             try
             {
-                string work = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GreekAIFlow", "update");
-                if (Directory.Exists(work)) Directory.Delete(work, true);
-                Directory.CreateDirectory(work);
-                string zip = Path.Combine(work, AssetName);
+                string work = WorkFolder;
+                string zip = await Download(url, sha, Wanted);
 
-                using (var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+                if (Setup.IsThis)
                 {
-                    response.EnsureSuccessStatusCode();
-                    long total = response.Content.Headers.ContentLength ?? 0;
-                    await using var from = await response.Content.ReadAsStreamAsync();
-                    await using var to = File.Create(zip);
-                    var buffer = new byte[81920];
-                    long got = 0;
-                    int read, shown = -1;
-                    while ((read = await from.ReadAsync(buffer)) > 0)
+                    App.OnMain(() =>
                     {
-                        await to.WriteAsync(buffer.AsMemory(0, read));
-                        got += read;
-                        int percent = total > 0 ? (int)(got * 100 / total) : 0;
-                        if (percent != shown) { shown = percent; App.OnMain(() => { Percent = percent; Ui.Refresh(); }); }
-                    }
-                }
-
-                if (sha.Length > 0)
-                {
-                    await using var file = File.OpenRead(zip);
-                    string actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
-                    if (actual != sha) throw new InvalidDataException("The download does not match the release (SHA-256).");
+                        Now = State.Restarting;
+                        Ui.Refresh();
+                        try { App.RunSetup(zip); }
+                        catch (Exception e) { App.Log(e); Now = State.Failed; Ui.Refresh(); }
+                    });
+                    return;
                 }
 
                 string unpacked = Path.Combine(work, "files");

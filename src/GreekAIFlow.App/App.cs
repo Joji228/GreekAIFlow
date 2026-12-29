@@ -136,6 +136,17 @@ internal static unsafe class App
     /// <summary>A notification by the clock that a click only closes.</summary>
     public static void Say(string title, string text) => Balloon(title, text, Win32.NIIF_INFO);
 
+    /// <summary>Runs a new version's setup over the installed copy and quits; it brings the app back (see Updater).</summary>
+    public static void RunSetup(string setup)
+    {
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(setup)
+        {
+            UseShellExecute = false,
+            ArgumentList = { "/SILENT", "/SP-", "/NORESTART", "/update=1" },   // only a progress bar, no questions
+        });
+        Quit();
+    }
+
     /// <summary>Starts the new version and quits; the new copy waits for this one to exit, then removes this exe.</summary>
     public static void RestartInto(string exe)
     {

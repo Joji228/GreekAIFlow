@@ -716,7 +716,7 @@ internal static partial class Ui
             by += 44;
         }
         by -= 2;
-        by += c.Text(Texts.UpdateStatus(state, Updater.Latest), X0, by, CW, Font.Small,
+        by += c.Text(Updater.FetchingSetup ? Texts.SetupOpens : Texts.UpdateStatus(state, Updater.Latest), X0, by, CW, Font.Small,
             state is Updater.State.Available ? Pal.ClayHi : state is Updater.State.Failed ? Pal.Ochre : Pal.Stone, Align.Center);
 
         float y = by + 10;
@@ -756,9 +756,18 @@ internal static partial class Ui
         // uninstall, last and quiet
         float uy = card.Bottom + 12;
         float uw = ButtonWidth(c, Texts.Uninstall);
-        float hh = c.Measure(Texts.UninstallHint, Font.Small, CW - uw - 24).H;
-        c.Text(Texts.UninstallHint, X0, uy + (36 - hh) / 2, CW - uw - 24, Font.Small, Pal.Stone);
-        Button(c, "uninstall", new RectF(X0 + CW - uw, uy, uw, 36), Texts.Uninstall, false, () => { _dialog = Dialog.ConfirmUninstall; _focus = "dlg:cancel"; Refresh(); });
+        // a portable copy is also offered the setup
+        float iw = Setup.IsThis ? 0 : ButtonWidth(c, Texts.InstallHere) + 10;
+        string hint = Setup.IsThis ? Texts.UninstallInstalledHint : Texts.PortableHint;
+        float hh = c.Measure(hint, Font.Small, CW - uw - iw - 24).H;
+        c.Text(hint, X0, uy + (36 - hh) / 2, CW - uw - iw - 24, Font.Small, Pal.Stone);
+        if (!Setup.IsThis)
+            Button(c, "install", new RectF(X0 + CW - uw - iw, uy, iw - 10, 36), Texts.InstallHere, false, Updater.InstallOnThisPc);
+        Button(c, "uninstall", new RectF(X0 + CW - uw, uy, uw, 36), Texts.Uninstall, false, () =>
+        {
+            if (Setup.IsThis) Setup.Uninstall();   // Windows' own, as from Installed apps
+            else { _dialog = Dialog.ConfirmUninstall; _focus = "dlg:cancel"; Refresh(); }
+        });
     }
 
     /// <summary>Asks before uninstalling, then says it is done. Drawn over the page, which is dimmed.</summary>

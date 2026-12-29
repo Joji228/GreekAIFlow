@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>New in 0.7.4:</b> write by speaking. Hold left Alt, talk in Greek, English or both, and let go.
+  <b>New in 0.7.5:</b> speaking instead of typing works better, and you choose the key to hold.
 </p>
 
 <p align="center">
@@ -46,7 +46,7 @@
 | **Ctrl+Alt+G** | Pause or resume |
 | **Backspace twice** | Undo a fix |
 | **Shift twice** | Swap the last word to the other language |
-| **Hold left Alt** | Speak (when VoiceType is on); **Esc** cancels |
+| **Hold left Alt**, or the key you choose | Speak (when VoiceType is on); **Esc** cancels |
 
 Spelling fixes are off until you turn them on. Updates install from inside the app; uninstall from **About**.
 

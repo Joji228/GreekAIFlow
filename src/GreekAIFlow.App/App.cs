@@ -706,7 +706,7 @@ internal static unsafe class App
             _capsLock = (Win32.GetKeyState(InputPipeline.VkCapital) & 1) != 0;
             ApplySettings();   // resets the engine and checks "keep off in this app"
         }
-        if (Ui.VoiceRecording) return Ui.RecordVoiceKey(info->vkCode, down);
+        if (Ui.VoiceRecording && window == Ui.Handle) return Ui.RecordVoiceKey(info->vkCode, down);
         if (down) _lastKeyAt = Environment.TickCount64;
         // VoiceType's key. Not in the programs where the app is kept off, nor while the window records a shortcut.
         if ((!_offHere && !Ui.Recording) || Voice.Busy)

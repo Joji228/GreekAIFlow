@@ -31,6 +31,14 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
+**State (2026-12-29):** v0.7.5: VoiceType after an audit of 412 recordings (tests in `native/voicetype/src/audit.rs`).
+- Live text (`steady.rs`): a word waits for a second guess that agrees, so 24 recordings erased 74 times rather than 325. Words come about two words later.
+- `mix.rs` `rescue`: speech without words for 1 s or more is read again on its own, from several starts, for at most 1.2 s. Recordings that lost four words or more in a row: 7 to 3 of 316. A voice much quieter than the speaker's is left out. English with another voice in the background got a little worse (word errors 12.8 to 16.1%).
+- After the key is let go it listens on for up to 0.35 s while there is still a voice: with the key let go 0.2 s early the last word was right 53 times of 60 rather than 39.
+- 2 threads while the key is held, 4 for the final text (`Models::set_calm_threads`, a second addition to `native/tinyasr`): 22% less CPU, the same text in 58 of 58 recordings.
+- The key to hold is a setting (`voicetype_key`; `Voice.KeyAllowed`). Not right Alt: it is AltGr. The window gets the new key from the keyboard hook (`Ui.RecordVoiceKey`), which tells left from right.
+- **Not checked:** another key than left Alt in a real dictation, typing into Word and browsers.
+
 **State (2026-12-29):** v0.7.4 is released (tag `v0.7.4`): the VoiceType tab, dictation with left Alt held.
 - `native/voicetype` (Rust): microphone, recognition, typing, the pill on the screen. `native/tinyasr`: the recognizer, with one addition (`Models::fit`). `Voice.cs`: download, on/off, the key. `App.OnKey` hands left Alt over and keeps the fixer out of a dictation; the dictation's own keys carry another mark than the app's, so the pipeline never counts them.
 - How Greek and English mix: a tinyasr model knows one language per run, and the Greek one skips English. Greek runs first (English only if the language detector is sure), then stretches of speech that gave no words are read again by the other model (`mix.rs`). "English" with a low score is checked by the English model.

@@ -33,7 +33,7 @@ internal sealed class Settings
     public bool TypoFix;
     /// <summary>Use Epsilon 2 Spellcheck rather than Epsilon 1.1 Spellcheck.</summary>
     public bool Spellcheck2;
-    /// <summary>VoiceType, dictation while a key is held (off until its models are downloaded).</summary>
+    /// <summary>VoiceType, dictation while a key is held (off until the user switches it on).</summary>
     public bool VoiceType;
     /// <summary>What is spoken: 0 Greek and English, also mixed; 1 Greek; 2 English.</summary>
     public int VoiceLanguage;
@@ -43,6 +43,8 @@ internal sealed class Settings
     public uint VoiceKey = Voice.DefaultKey;
     /// <summary>A double tap of that key records hands-free, until it is pressed again.</summary>
     public bool VoiceDouble = true;
+    /// <summary>A soft thump as it starts and stops listening.</summary>
+    public bool VoiceSound = true;
 
     /// <summary>A test copy keeps its settings and models in this folder, and runs beside the normal one.</summary>
     public static readonly string? TestHome = Environment.GetEnvironmentVariable("GREEKAIFLOW_HOME") is { Length: > 0 } home ? home : null;
@@ -102,6 +104,7 @@ internal sealed class Settings
                     case "voicetype_live": s.VoiceLive = flag; break;
                     case "voicetype_key": if (uint.TryParse(value, out uint hold) && Voice.KeyAllowed(hold)) s.VoiceKey = hold; break;
                     case "voicetype_double": s.VoiceDouble = flag; break;
+                    case "voicetype_sound": s.VoiceSound = flag; break;
                     case "off_in":
                         foreach (string app in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) s.OffIn.Add(app);
                         break;
@@ -128,7 +131,7 @@ internal sealed class Settings
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
                 $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\nspellcheck_model={B(Spellcheck)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\nmodel={Model}\ndeveloper={B(Developer)}\ndeveloper_features={B(DevFeatures)}\ntypo_fix={B(TypoFix)}\nspellcheck_2={B(Spellcheck2)}\n" +
-                $"voicetype={B(VoiceType)}\nvoicetype_language={VoiceLanguage}\nvoicetype_live={B(VoiceLive)}\nvoicetype_key={VoiceKey}\nvoicetype_double={B(VoiceDouble)}\n" +
+                $"voicetype={B(VoiceType)}\nvoicetype_language={VoiceLanguage}\nvoicetype_live={B(VoiceLive)}\nvoicetype_key={VoiceKey}\nvoicetype_double={B(VoiceDouble)}\nvoicetype_sound={B(VoiceSound)}\n" +
                 $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }

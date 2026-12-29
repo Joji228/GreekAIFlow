@@ -41,7 +41,7 @@ internal static partial class Voice
     public static int? Progress { get; private set; }
     public static bool DownloadFailed { get; private set; }
 
-    /// <summary>Downloads what is missing, then switches dictation on: whoever asks for the models wants to speak.</summary>
+    /// <summary>Downloads what is missing. Dictation stays off until the user switches it on.</summary>
     public static void Download()
     {
         if (Progress != null || Installed) return;
@@ -91,7 +91,7 @@ internal static partial class Voice
                     Progress = null;
                     if (App.Uninstalled) { Models.RemoveAll(); return; }
                     Look();
-                    App.Change(s => s.VoiceType = true);
+                    App.Change(_ => { });   // starts it if it was on already, and shows the page anew
                 });
             }
             catch (Exception e)
@@ -141,10 +141,15 @@ internal static partial class Voice
     public static unsafe void Apply(Settings s)
     {
         bool want = s.VoiceType && _installed && !App.Uninstalled;
-        if (!want) { Stop(); return; }
+        if (!want)
+        {
+            if (Ui.VoiceRecording) Ui.StopRecording();   // its key cannot be changed while it is off
+            Stop();
+            return;
+        }
         try
         {
-            vt_settings(s.VoiceLanguage, s.VoiceLive ? 1 : 0, s.VoiceKey, s.VoiceDouble ? 1 : 0);
+            vt_settings(s.VoiceLanguage, s.VoiceLive ? 1 : 0, s.VoiceKey, s.VoiceDouble ? 1 : 0, s.VoiceSound ? 1 : 0);
             if (Now != State.Off) return;
             Now = State.Loading;
             string folder = Folder;
@@ -217,7 +222,7 @@ internal static partial class Voice
     // A DLL beside the exe in local builds; linked into the exe in the released one (see the project file).
     [LibraryImport("voicetype")] private static unsafe partial void vt_start(ushort* folder, nuint length, delegate* unmanaged<int, int, void> events);
     [LibraryImport("voicetype")] private static unsafe partial void vt_stop();
-    [LibraryImport("voicetype")] private static unsafe partial void vt_settings(int language, int live, uint key, int twice);
+    [LibraryImport("voicetype")] private static unsafe partial void vt_settings(int language, int live, uint key, int twice, int sound);
     [LibraryImport("voicetype")] private static unsafe partial int vt_key(uint vk, uint scan, uint flags, uint time, int down);
     [LibraryImport("voicetype")] private static unsafe partial int vt_copy_last();
     [LibraryImport("voicetype")] private static unsafe partial nuint vt_error(ushort* to, nuint room);

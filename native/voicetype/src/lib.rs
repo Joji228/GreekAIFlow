@@ -5,6 +5,7 @@ mod keys;
 mod mic;
 mod mix;
 mod pill;
+mod sound;
 mod steady;
 #[cfg(test)]
 mod audit;
@@ -37,6 +38,8 @@ const NOTHING: i32 = 7;
 /// 0: Greek and English, also mixed; 1: Greek; 2: English.
 static LANGUAGE: AtomicU8 = AtomicU8::new(0);
 static LIVE: AtomicBool = AtomicBool::new(true);
+/// The thumps as it starts and stops listening.
+static SOUND: AtomicBool = AtomicBool::new(true);
 static LAST: Mutex<String> = Mutex::new(String::new());
 static ERROR: Mutex<String> = Mutex::new(String::new());
 
@@ -71,10 +74,11 @@ pub extern "C" fn vt_stop() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn vt_settings(language: i32, live: i32, key: u32, double: i32) {
+pub extern "C" fn vt_settings(language: i32, live: i32, key: u32, double: i32, sound: i32) {
     keys::hold_with(key, double != 0);
     LANGUAGE.store(language as u8, SeqCst);
     LIVE.store(live != 0, SeqCst);
+    SOUND.store(sound != 0, SeqCst);
 }
 
 /// A key as the app's keyboard hook got it. 1: ours, goes no further. 3: that, and a dictation starts. 0: not ours.
@@ -242,7 +246,7 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
     let forced = match LANGUAGE.load(SeqCst) { 1 => Some("el"), 2 => Some("en"), _ => None };
     let live = LIVE.load(SeqCst);
     let Ok(mut src) = listen(mic) else { return (NO_MICROPHONE, 0) };
-    let (mut first, mut retried, mut heard) = (false, false, 0f32);
+    let (mut first, mut retried, mut heard, mut thumped) = (false, false, 0f32, false);
     let mut d = Dictation::new(e, forced, live);
     let mut buf = Vec::new();
     let mut typist = keys::Typist::new();
@@ -286,6 +290,9 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
         // not at once: Alt may be the start of a shortcut such as Alt+Tab
         if t0.elapsed() > Duration::from_millis(180) {
             pill::show(Show::Listening);
+            if !std::mem::replace(&mut thumped, true) && SOUND.load(SeqCst) {
+                sound::down();
+            }
         }
         d.push(&buf);
         d.step();
@@ -312,6 +319,10 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
     buf.clear();
     src.stop(&mut buf);
     d.push(&buf);
+    // only now: the microphone does not hear it any more
+    if thumped && SOUND.load(SeqCst) {
+        sound::up();
+    }
     if d.seconds() < MIN_SECONDS {
         return (NOTHING, 0);
     }

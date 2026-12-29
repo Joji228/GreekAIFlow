@@ -184,14 +184,16 @@ internal static class Program
                     report?.AppendLine($"{language} {page,-10} {scale:0.00}x {height,6:0} of {Ui.H:0}");
                     if (height > Ui.H) tall.Add($"{language} {page} {scale}x: {height:0}");
                 }
-            // The VoiceType page with its models on this PC (above, as it is without them).
+            // The VoiceType page with its models on this PC, on and off (above, as it is without them).
             Voice.Pretend = true;
+            foreach (bool on in new[] { false, true })
             foreach (float scale in new[] { 1f, 1.25f, 1.5f, 2f })
             {
-                string? picture = folder != null && scale == 2 ? Path.Combine(folder, $"{language}-VoiceType-ready.bmp") : null;
+                settings.VoiceType = on;
+                string? picture = folder != null && scale == 2 ? Path.Combine(folder, $"{language}-VoiceType-{(on ? "ready" : "off")}.bmp") : null;
                 float height = Ui.PageHeight(Page.VoiceType, scale, picture);
-                report?.AppendLine($"{language} voice on  {scale:0.00}x {height,6:0} of {Ui.H:0}");
-                if (height > Ui.H) tall.Add($"{language} VoiceType on {scale}x: {height:0}");
+                report?.AppendLine($"{language} voice {(on ? "on " : "off")} {scale:0.00}x {height,6:0} of {Ui.H:0}");
+                if (height > Ui.H) tall.Add($"{language} VoiceType {(on ? "on" : "off")} {scale}x: {height:0}");
             }
             Voice.Pretend = false;
             // The two drop-down lists of the Models page, open: each must fit the window.

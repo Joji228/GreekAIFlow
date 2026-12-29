@@ -11,7 +11,7 @@ internal static class Pal
 {
     public const uint Side = 0xFF181411, Bg = 0xFF211C18, Card = 0xFF2A231F, CardHover = 0xFF322A25, Field = 0xFF181411,
         Line = 0xFF3A312B, Cream = 0xFFF4E9DA, Text2 = 0xFFC4B8AD, Stone = 0xFF8A817C, Clay = 0xFFE2703A, ClayHi = 0xFFEE8653,
-        ClayLow = 0xFFC75E2C, Ink = 0xFF1F1A17, Ochre = 0xFFD9A441, OffTrack = 0xFF4A403A, KnobOff = 0xFFB5AAA0, Close = 0xFFC4452B;
+        ClayLow = 0xFFC75E2C, Ink = 0xFF1F1A17, Ochre = 0xFFD9A441, OffTrack = 0xFF4A403A, KnobOff = 0xFFB5AAA0, Dim = 0xFF625851, Close = 0xFFC4452B;
 
     public static uint Mix(uint a, uint b, float t)
     {
@@ -737,35 +737,38 @@ internal static unsafe partial class Ui
         c.Image(mark.Image, new RectF(x, y, size, size));
     }
 
-    private static void Toggle(Canvas c, string id, float x, float y, bool on, float hover)
+    private static void Toggle(Canvas c, string id, float x, float y, bool on, float hover, bool gray = false)
     {
-        float t = Anim("toggle:" + id, on ? 1 : 0);
+        float t = Anim("toggle:" + id, on && !gray ? 1 : 0);
         var track = new RectF(x, y, 42, 24);
         uint fill = Pal.Mix(Pal.OffTrack, Pal.Clay, t);
         fill = Pal.Mix(fill, on ? Pal.ClayHi : 0xFF5A4F48, hover * 0.6f);
-        c.Fill(track, fill, 12);
-        c.Circle(x + 12 + t * 18, y + 12, 8, Pal.Mix(Pal.KnobOff, Pal.Cream, t));
+        c.Fill(track, gray ? Pal.Line : fill, 12);
+        c.Circle(x + 12 + t * 18, y + 12, 8, gray ? Pal.Dim : Pal.Mix(Pal.KnobOff, Pal.Cream, t));
     }
 
-    /// <summary>A row's height; <paramref name="reserve"/> is room kept free on the right, left of the switch.</summary>
-    private static float RowHeight(Canvas c, float w, string title, string desc, float reserve = 0) =>
-        Math.Max(54, 11 + c.Measure(title, Font.BodyBold, w - 96 - reserve).H + (desc.Length > 0 ? 3 + c.Measure(desc, Font.Small, w - 96 - reserve).H : 0) + 11);
+    /// <summary>A row's height; <paramref name="reserve"/> is room kept free on the right, left of the switch;
+    /// <paramref name="pad"/> the space above and below the text.</summary>
+    private static float RowHeight(Canvas c, float w, string title, string desc, float reserve = 0, float pad = 11) =>
+        Math.Max(32 + 2 * pad, pad + c.Measure(title, Font.BodyBold, w - 96 - reserve).H + (desc.Length > 0 ? 3 + c.Measure(desc, Font.Small, w - 96 - reserve).H : 0) + pad);
 
-    /// <summary>A setting with a switch on the right; the whole row is clickable.</summary>
+    /// <summary>A setting with a switch on the right; the whole row is clickable. <paramref name="gray"/>: what it belongs
+    /// to is off, so it shows as off and does nothing (the choice itself is kept).</summary>
     private static float ToggleRow(Canvas c, string id, float x, float y, float w, string title, string desc, bool on, Action flip, bool first, bool enabled = true,
-        float reserve = 0, uint descColor = Pal.Stone)
+        float reserve = 0, uint descColor = Pal.Stone, bool gray = false, float pad = 11)
     {
-        float h = RowHeight(c, w, title, desc, reserve);
+        float h = RowHeight(c, w, title, desc, reserve, pad);
         var row = new RectF(x, y, w, h);
-        float hover = enabled ? HoverOf(id) : 0;
+        float hover = enabled && !gray ? HoverOf(id) : 0;
         if (hover > 0) c.Fill(row.Inflate(-1), Pal.Mix(0x00322A25, Pal.CardHover, hover), 9);
         if (!first) c.Line(x + 18, y, x + w - 18, y, Pal.Line);
         float tw = w - 96 - reserve;
         float th = c.Measure(title, Font.BodyBold, tw).H, dh = desc.Length > 0 ? c.Measure(desc, Font.Small, tw).H + 3 : 0;
         float ty = y + (h - th - dh) / 2;
-        c.Text(title, x + 18, ty, tw, Font.BodyBold, enabled ? Pal.Cream : Pal.Stone);
-        if (desc.Length > 0) c.Text(desc, x + 18, ty + th + 3, tw, Font.Small, descColor);
-        if (enabled)
+        c.Text(title, x + 18, ty, tw, Font.BodyBold, gray ? Pal.Dim : enabled ? Pal.Cream : Pal.Stone);
+        if (desc.Length > 0) c.Text(desc, x + 18, ty + th + 3, tw, Font.Small, gray ? Pal.Dim : descColor);
+        if (gray) Toggle(c, id, x + w - 60, y + h / 2 - 12, on, 0, true);
+        else if (enabled)
         {
             Toggle(c, id, x + w - 60, y + h / 2 - 12, on, hover);
             Hotspot(id, row, flip);
@@ -776,19 +779,20 @@ internal static unsafe partial class Ui
     }
 
     /// <summary>A row of choices, one picked (a sliding clay pill marks it).</summary>
-    private static void Segmented(Canvas c, string id, float x, float y, float w, string[] options, int selected, Action<int> pick)
+    private static void Segmented(Canvas c, string id, float x, float y, float w, string[] options, int selected, Action<int> pick, bool gray = false)
     {
         var box = new RectF(x, y, w, 38);
         c.Fill(box, Pal.Field, 10);
         c.Stroke(box, Pal.Line, 10);
         float sw = (w - 8) / options.Length;
         float at = Anim("seg:" + id, selected);
-        c.Fill(new RectF(x + 4 + at * sw, y + 4, sw, 30), Pal.Clay, 7);
+        c.Fill(new RectF(x + 4 + at * sw, y + 4, sw, 30), gray ? Pal.Line : Pal.Clay, 7);
         for (int i = 0; i < options.Length; i++)
         {
             int k = i;
             string sid = $"{id}:{i}";
             var r = new RectF(x + 4 + i * sw, y + 4, sw, 30);
+            if (gray) { c.Centered(options[i], r, Font.BodyBold, Pal.Dim); continue; }
             float hover = HoverOf(sid);
             float near = 1 - Math.Clamp(MathF.Abs(at - i), 0, 1);
             uint color = Pal.Mix(Pal.Mix(Pal.Text2, Pal.Cream, hover), Pal.Ink, near);

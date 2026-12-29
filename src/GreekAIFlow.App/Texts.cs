@@ -282,9 +282,11 @@ internal static class Texts
     public static string VoiceDoubleDesc => T("Tap the key twice to start and once to stop. Good for longer texts.", "Πατήστε το δύο φορές για αρχή και μία για τέλος. Βολεύει στα μεγάλα κείμενα.");
     public static string VoiceLive => T("Show the words as I speak", "Να φαίνονται οι λέξεις όσο μιλάω");
     public static string VoiceLiveDesc => T("Off: the text is written all at once, at the end.", "Αν το κλείσετε, το κείμενο γράφεται όλο μαζί στο τέλος.");
+    public static string VoiceSound => T("Play a sound when I press and let go", "Ήχος όταν πατάω και αφήνω το πλήκτρο");
     public static string VoiceLanguage => T("I speak", "Μιλάω στα");
     public static string[] VoiceLanguages => Greek ? ["Ελληνικά και αγγλικά", "Ελληνικά", "Αγγλικά"] : ["Greek and English", "Greek", "English"];
     public static string VoiceTry => T("Try it here", "Δοκιμάστε το εδώ");
+    public static string VoiceTryOff => T("First switch on “Type with my voice”.", "Ανοίξτε πρώτα το «Γράφω με τη φωνή μου».");
     public static string VoiceModels(long bytes) => T($"TinyASR speech models (GPL-3.0) and Silero VAD (MIT) · {MB(bytes)} MB on disk", $"Μοντέλα ομιλίας TinyASR (GPL-3.0) και Silero VAD (MIT) · {MB(bytes)} MB στον δίσκο");
     public static string VoiceFiles(long bytes) => T($"Speech models · {MB(bytes)} MB", $"Μοντέλα ομιλίας · {MB(bytes)} MB");
     public static string VoiceFilesCredit => T("TinyASR (GPL-3.0) and Silero VAD (MIT)", "TinyASR (GPL-3.0) και Silero VAD (MIT)");

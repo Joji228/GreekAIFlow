@@ -12,6 +12,42 @@ fn latin(w: &Word) -> bool {
     l.peek().is_some() && l.all(|c| (c as u32) < 0x250)
 }
 
+/// Greek endings people put on English words ("laptopάκι"): such a word is one word.
+const ENDINGS: [&str; 6] = ["άκι", "ακι", "άρ", "αρ", "ιά", "ια"];
+
+fn greek(c: char) -> bool {
+    matches!(c as u32, 0x370..=0x3FF | 0x1F00..=0x1FFF)
+}
+
+/// The Greek model now and then forgets the space after an English word ("linkμε"): two words again.
+fn unglue(words: Vec<Word>) -> Vec<Word> {
+    let mut out = Vec::with_capacity(words.len());
+    for w in words {
+        let c: Vec<char> = w.text.chars().collect();
+        let cut = (2..c.len()).find(|&i| c[i - 1].is_ascii_alphabetic() && c[i - 2].is_ascii_alphabetic() && greek(c[i]));
+        match cut {
+            Some(i) if !ENDINGS.iter().any(|e| c[i..].iter().collect::<String>().starts_with(e)) => {
+                let at = w.start + (w.end - w.start) * i as f32 / c.len() as f32;
+                out.push(Word { text: c[..i].iter().collect(), end: at, ..w.clone() });
+                out.push(Word { text: c[i..].iter().collect(), start: at, join: false, ..w });
+            }
+            _ => out.push(w),
+        }
+    }
+    out
+}
+
+/// A stretch given to the other model ends where the next word begins, and from the first sound of that word the model
+/// may guess one of its own ("my yellow γιαγιά"). Such a guess has far too little time (s) for its letters.
+const LETTER: f32 = 0.036;
+
+/// Drops those guesses from the end of `new`; `to`: where the next word begins.
+fn unguess(new: &mut Vec<Word>, to: f32) {
+    while new.last().is_some_and(|w| to - w.start < LETTER * w.text.chars().filter(|c| c.is_alphabetic()).count() as f32) {
+        new.pop();
+    }
+}
+
 impl Engine {
     pub fn words(&self, pcm: &[f32], lang: &str, beam: usize) -> Vec<Word> {
         let Ok(mut t) = Transcription::new(self.models(lang), lang, beam) else { return vec![] };
@@ -28,6 +64,7 @@ impl Engine {
 
     /// `words`: what the `base` model wrote for `pcm` (times from its start). The rest comes from the other model.
     pub fn fill(&self, pcm: &[f32], words: Vec<Word>, base: &str) -> Vec<Word> {
+        let words = unglue(words);
         let other = if base == "el" { "en" } else { "el" };
         let total = pcm.len() as f32 / 16e3;
         let redo = |w: &Word| base == "el" && latin(w);
@@ -42,6 +79,9 @@ impl Engine {
                 let mut new = if self.lid.speech(cut).is_some_and(|s| s.len() >= 4000) { self.words(cut, other, self.beam) } else { vec![] };
                 if other == "el" {
                     new.retain(|w| !latin(w));
+                }
+                if i < kept.len() {
+                    unguess(&mut new, to - (from - PAD).max(0.0));
                 }
                 if new.is_empty() {
                     out.extend(own.cloned());
@@ -151,6 +191,8 @@ fn join(out: &mut Vec<Word>, mut new: Vec<Word>, more: bool) {
 /// The same for the live text, where both models already listen: `other`'s words where `words` has none.
 /// `now`: seconds heard so far.
 pub fn weave(words: Vec<Word>, mut other: Vec<Word>, base: &str, now: f32) -> Vec<Word> {
+    let words = unglue(words);
+    other = unglue(other);
     let redo = |w: &Word| base == "el" && latin(w);
     if base == "en" {
         other.retain(|w| !latin(w));
@@ -175,4 +217,34 @@ pub fn weave(words: Vec<Word>, mut other: Vec<Word>, base: &str, now: f32) -> Ve
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn word(text: &str, start: f32, end: f32) -> Word {
+        Word { text: text.into(), start, end, join: false }
+    }
+
+    fn texts(w: &[Word]) -> Vec<&str> {
+        w.iter().map(|w| w.text.as_str()).collect()
+    }
+
+    #[test]
+    fn a_forgotten_space_comes_back() {
+        let w = unglue(vec![word("το", 0.0, 0.2), word("linkμε", 0.2, 0.8), word("laptopάκι", 1.0, 1.6), word("γιαγιά.", 1.6, 2.0)]);
+        assert_eq!(texts(&w), ["το", "link", "με", "laptopάκι", "γιαγιά."]);
+        assert!(w[1].end == w[2].start && w[2].end == 0.8);
+    }
+
+    #[test]
+    fn a_guess_from_the_next_word_goes() {
+        let mut w = vec![word("to", 0.8, 1.0), word("my", 1.0, 1.2), word("yellow", 1.4, 1.44)];
+        unguess(&mut w, 1.5);
+        assert_eq!(texts(&w), ["to", "my"]);
+        let mut w = vec![word("safety", 1.72, 2.0)];
+        unguess(&mut w, 2.04);
+        assert_eq!(texts(&w), ["safety"]);
+    }
 }

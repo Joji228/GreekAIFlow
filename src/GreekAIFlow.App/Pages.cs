@@ -477,41 +477,58 @@ internal static partial class Ui
         if (!Voice.Installed) { DrawVoiceOffer(c, y); return; }
 
         // On and off, the key to hold, the text while speaking.
-        string state = Texts.VoiceState(Voice.Pretend == true ? Voice.State.Ready : Voice.Now);
+        // While it is off, all that belongs to it is gray.
+        bool gray = !S.VoiceType;
+        string state = Texts.VoiceState(gray ? Voice.State.Off : Voice.Pretend == true ? Voice.State.Ready : Voice.Now);
         string keyDesc = Ui.VoiceKeyError ?? (Ui.VoiceRecording ? Texts.VoiceKeyRecording : Texts.VoiceKeyDesc);
         string key = Ui.VoiceRecording ? Texts.HotkeyPress : char.ToUpper(Texts.VoiceKey[0]) + Texts.VoiceKey[1..];
         float keyW = Math.Max(c.Measure(Texts.HotkeyPress, Font.SmallBold).W, c.Measure(key, Font.SmallBold).W) + 28, room = keyW - 32;
-        float onH = RowHeight(c, CW, Texts.VoiceSwitch, state), keyH = RowHeight(c, CW, Texts.VoiceKeyTitle, keyDesc, room);
-        Card(c, new RectF(X0, y, CW, onH + keyH + RowHeight(c, CW, Texts.VoiceDouble, Texts.VoiceDoubleDesc) + RowHeight(c, CW, Texts.VoiceLive, Texts.VoiceLiveDesc)));
-        y += ToggleRow(c, "v:on", X0, y, CW, Texts.VoiceSwitch, state, S.VoiceType, () => App.Change(s => s.VoiceType = !s.VoiceType), true);
+        const float pad = 7, gap = 8;   // tight: the whole page fits the window without scrolling
+        float onH = RowHeight(c, CW, Texts.VoiceSwitch, state, pad: pad), keyH = RowHeight(c, CW, Texts.VoiceKeyTitle, keyDesc, room, pad);
+        Card(c, new RectF(X0, y, CW, onH + keyH + RowHeight(c, CW, Texts.VoiceDouble, Texts.VoiceDoubleDesc, pad: pad)
+            + RowHeight(c, CW, Texts.VoiceLive, Texts.VoiceLiveDesc, pad: pad) + RowHeight(c, CW, Texts.VoiceSound, "", pad: pad)));
+        y += ToggleRow(c, "v:on", X0, y, CW, Texts.VoiceSwitch, state, S.VoiceType, () => App.Change(s => s.VoiceType = !s.VoiceType), true, pad: pad);
         c.Line(X0 + 18, y, X0 + CW - 18, y, Pal.Line);
         float tw = CW - 96 - room, th = c.Measure(Texts.VoiceKeyTitle, Font.BodyBold, tw).H, dh = c.Measure(keyDesc, Font.Small, tw).H + 3;
-        c.Text(Texts.VoiceKeyTitle, X0 + 18, y + (keyH - th - dh) / 2, tw, Font.BodyBold, Pal.Cream);
+        c.Text(Texts.VoiceKeyTitle, X0 + 18, y + (keyH - th - dh) / 2, tw, Font.BodyBold, gray ? Pal.Dim : Pal.Cream);
         c.Text(keyDesc, X0 + 18, y + (keyH - th - dh) / 2 + th + 3, tw, Font.Small,
-            Ui.VoiceKeyError != null ? Pal.Ochre : Ui.VoiceRecording ? Pal.ClayHi : Pal.Stone);
-        Keycap(c, Ui.VoiceKeyId, new RectF(X0 + CW - 18 - keyW, y + keyH / 2 - 15, keyW, 30), key, Ui.VoiceRecording, true,
+            gray ? Pal.Dim : Ui.VoiceKeyError != null ? Pal.Ochre : Ui.VoiceRecording ? Pal.ClayHi : Pal.Stone);
+        var cap = new RectF(X0 + CW - 18 - keyW, y + keyH / 2 - 15, keyW, 30);
+        if (gray)
+        {
+            c.Stroke(cap, Pal.Line, 8);
+            c.Centered(key, cap, Font.SmallBold, Pal.Dim);
+        }
+        else Keycap(c, Ui.VoiceKeyId, cap, key, Ui.VoiceRecording, true,
             () => { if (Ui.VoiceRecording) Ui.StopRecording(); else Ui.StartVoiceRecording(); });
         y += keyH;
-        y += ToggleRow(c, "v:double", X0, y, CW, Texts.VoiceDouble, Texts.VoiceDoubleDesc, S.VoiceDouble, () => App.Change(s => s.VoiceDouble = !s.VoiceDouble), false);
-        y += ToggleRow(c, "v:live", X0, y, CW, Texts.VoiceLive, Texts.VoiceLiveDesc, S.VoiceLive, () => App.Change(s => s.VoiceLive = !s.VoiceLive), false) + 10;
+        y += ToggleRow(c, "v:double", X0, y, CW, Texts.VoiceDouble, Texts.VoiceDoubleDesc, S.VoiceDouble, () => App.Change(s => s.VoiceDouble = !s.VoiceDouble), false, gray: gray, pad: pad);
+        y += ToggleRow(c, "v:live", X0, y, CW, Texts.VoiceLive, Texts.VoiceLiveDesc, S.VoiceLive, () => App.Change(s => s.VoiceLive = !s.VoiceLive), false, gray: gray, pad: pad);
+        y += ToggleRow(c, "v:sound", X0, y, CW, Texts.VoiceSound, "", S.VoiceSound, () => App.Change(s => s.VoiceSound = !s.VoiceSound), false, gray: gray, pad: pad) + gap;
 
         y = Label(c, Texts.VoiceLanguage, X0, y);
-        Segmented(c, "v:lang", X0, y, CW, Texts.VoiceLanguages, S.VoiceLanguage, k => App.Change(s => s.VoiceLanguage = k));
-        y += 38 + 10;
+        Segmented(c, "v:lang", X0, y, CW, Texts.VoiceLanguages, S.VoiceLanguage, k => App.Change(s => s.VoiceLanguage = k), gray);
+        y += 38 + gap;
 
         y = Label(c, Texts.VoiceTry, X0, y);
-        TryBox(c, new RectF(X0, y, CW, 38));
-        y += 38 + 10;
+        var box = new RectF(X0, y, CW, 38);
+        if (gray)
+        {
+            c.Stroke(box, Pal.Line, 9);
+            c.Line(Texts.VoiceTryOff, new RectF(box.X + 14, box.Y, box.W - 28, box.H), Font.Small, Pal.Stone);
+        }
+        else TryBox(c, box);
+        y += 38 + gap;
 
         // The models: how large, whose they are, where they lie, and a way to remove them.
-        var files = new RectF(X0, y, CW, 56);
+        var files = new RectF(X0, y, CW, 48);
         Card(c, files);
         float dw = c.Measure(Texts.VoiceDelete, Font.SmallBold).W + 30, fw = c.Measure(Texts.OpenFolder, Font.SmallBold).W + 52;
-        var delete = new RectF(files.Right - 12 - dw, y + 12, dw, 32);
-        var folder = new RectF(delete.X - 8 - fw, y + 12, fw, 32);
+        var delete = new RectF(files.Right - 12 - dw, y + 8, dw, 32);
+        var folder = new RectF(delete.X - 8 - fw, y + 8, fw, 32);
         float left = folder.X - X0 - 26, hover = HoverOf("v:about");
-        c.Line(Texts.VoiceFiles(Voice.DiskBytes), new RectF(X0 + 18, y + 9, left, 20), Font.BodyBold, Pal.Cream);
-        var about = new RectF(X0 + 18, y + 30, left, 18);
+        c.Line(Texts.VoiceFiles(Voice.DiskBytes), new RectF(X0 + 18, y + 5, left, 20), Font.BodyBold, Pal.Cream);
+        var about = new RectF(X0 + 18, y + 25, left, 18);
         c.Line(Texts.VoiceFilesCredit, about, Font.Small, Pal.Mix(Pal.Stone, Pal.ClayHi, hover));
         Hotspot("v:about", about, () => App.Open(Voice.AboutUrl));
         FocusRing(c, "v:about", about, 6);

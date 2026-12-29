@@ -3,10 +3,10 @@ using System.Diagnostics;
 namespace GreekAIFlow;
 
 /// <summary>
-/// Typo and spelling fixes by search, with no dictionary (the C# side of gaf/search.py). The keyboard model spells
-/// out the words that may have been meant, at most one slip from what was typed (missing, extra, swapped or
-/// wrong-key letter, sound-alike letters such as ο/ω and ι/η/ει, accents), and keeps the one that reads best with
-/// what follows it. It needs no training of its own: a better keyboard model gives better fixes.
+/// Typo and spelling fixes by search (the C# side of gaf/search.py). The keyboard model spells out the words that may
+/// have been meant, at most one slip from what was typed (missing, extra, swapped or wrong-key letter, sound-alike
+/// letters such as ο/ω and ι/η/ει, accents), and keeps the one that reads best with what follows it. No dictionary
+/// proposes words: a word list (<see cref="Known"/>) only decides how sure the picker must be.
 /// </summary>
 public sealed class TypoSearch
 {

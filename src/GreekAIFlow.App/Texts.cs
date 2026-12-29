@@ -142,8 +142,8 @@ internal static class Texts
         "The newer spelling model. About as good on accents and spelling, and it also fixes typos: 43 of 100 in tests (Epsilon 1.1: 14). About 1 ms slower per word.",
         "Το νεότερο μοντέλο ορθογραφίας. Περίπου το ίδιο καλό σε τόνους και ορθογραφία, και διορθώνει και τυπογραφικά: 43 στα 100 στις δοκιμές (Epsilon 1.1: 14). Περίπου 1 ms πιο αργό ανά λέξη.");
     public static string InfoTypoFix => T(
-        "Looks for one slipped letter before the spelling model checks the word. Typos fixed in tests: 47 of 100 with Epsilon 1.1, 59 with Epsilon 2 (without it: 14 and 43). Takes about 2 ms longer a word, and changes a correct word slightly more often.",
-        "Ψάχνει ένα λάθος γράμμα πριν ελέγξει τη λέξη το μοντέλο ορθογραφίας. Τυπογραφικά που διορθώθηκαν στις δοκιμές: 47 στα 100 με το Epsilon 1.1, 59 με το Epsilon 2 (χωρίς αυτό: 14 και 43). Θέλει περίπου 2 ms ακόμα ανά λέξη και αλλάζει λίγο συχνότερα σωστή λέξη.");
+        "Looks for one slipped letter, and changes a word more readily when it is not in a list of Greek words. Typos fixed in tests: 53 of 100 with Epsilon 1.1, 63 with Epsilon 2 (without it: 14 and 43). Takes about 2 ms longer a word, and changes a correct word slightly more often.",
+        "Ψάχνει ένα λάθος γράμμα, και αλλάζει πιο εύκολα μια λέξη που δεν υπάρχει σε μια λίστα με ελληνικές λέξεις. Τυπογραφικά που διορθώθηκαν στις δοκιμές: 53 στα 100 με το Epsilon 1.1, 63 με το Epsilon 2 (χωρίς αυτό: 14 και 43). Θέλει περίπου 2 ms ακόμα ανά λέξη και αλλάζει λίγο συχνότερα σωστή λέξη.");
     public static string SpellerUpdateReady(string name) => T(
         $"{name} is ready: it fixes more, with fewer mistakes.",
         $"Το {name} είναι έτοιμο: διορθώνει περισσότερα, με λιγότερα λάθη.");

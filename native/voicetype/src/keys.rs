@@ -91,9 +91,17 @@ pub fn handle(vk: u32, scan: u32, flags: u32, time: u32, down: bool) -> i32 {
                 return 1;
             }
         }
-        TOUCHED.store(true, SeqCst);
+        if !harmless(vk as u16) {
+            TOUCHED.store(true, SeqCst);
+        }
     }
     0
+}
+
+/// Keys that by themselves neither write nor move the cursor: Shift, Ctrl, Caps Lock, volume, brightness and the like.
+fn harmless(vk: u16) -> bool {
+    matches!(vk, VK_SHIFT | VK_CONTROL | VK_LSHIFT | VK_RSHIFT | VK_LCONTROL | VK_RCONTROL | VK_CAPITAL | VK_NUMLOCK | VK_SCROLL)
+        || (VK_VOLUME_MUTE..=VK_MEDIA_PLAY_PAUSE).contains(&vk) || vk == 0xFF
 }
 
 /// The window and the field in it that have the keyboard.
@@ -124,8 +132,12 @@ impl Typist {
     /// Whether the cursor is still at the end of our text. Correcting anywhere else would delete the user's own.
     pub fn in_place(&mut self) -> bool {
         let click = unsafe { GetAsyncKeyState(VK_LBUTTON as i32) } != 0;
-        self.lost |= !self.typed.is_empty() && (click || TOUCHED.load(SeqCst) || focus() != self.field);
-        !self.lost
+        if self.typed.is_empty() {
+            return !self.lost;
+        }
+        self.lost |= click || TOUCHED.load(SeqCst);
+        // the focus may be gone for a moment only, for example to a notification: that alone does not move the cursor
+        !self.lost && focus() == self.field
     }
 
     /// Makes the typed text `s`. False: not possible any more.

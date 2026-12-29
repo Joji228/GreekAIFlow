@@ -105,6 +105,8 @@ pub struct Dictation<'e> {
     exact_fed: usize,
     text: String,
     filled_to: f32,
+    /// The sound under the words so far: sum of squares, samples.
+    level: (f32, f32),
     live: Vec<(&'static str, Live<'e>)>,
     live_fed: usize,
 }
@@ -115,7 +117,7 @@ impl<'e> Dictation<'e> {
         let live = live.filter_map(|l| Some((l, Live { s: e.live(l).ok()?, done: vec![], open: vec![] }))).collect();
         Dictation {
             e, audio: Vec::new(), forced: forced.is_some(), score: 0.0, base: forced, checks: 0, checked_at: 0,
-            exact: None, exact_fed: 0, text: String::new(), filled_to: 0.0, live, live_fed: 0,
+            exact: None, exact_fed: 0, text: String::new(), filled_to: 0.0, level: (0.0, 0.0), live, live_fed: 0,
         }
     }
 
@@ -137,6 +139,7 @@ impl<'e> Dictation<'e> {
             self.exact_fed = 0;
             self.text.clear();
             self.filled_to = 0.0;
+            self.level = (0.0, 0.0);
         }
     }
 
@@ -178,7 +181,7 @@ impl<'e> Dictation<'e> {
             t.finish();
         }
         let mut words: Vec<Word> = t.flatten().collect();
-        if !self.forced && (last || !words.is_empty()) {
+        if last || !words.is_empty() {
             // what the other model hears between these words
             let from = self.filled_to;
             let to = if last { self.seconds() } else { words.last().map_or(from, |w| w.end) };
@@ -188,7 +191,19 @@ impl<'e> Dictation<'e> {
             }
             let a = (from * 16e3) as usize;
             let b = ((to * 16e3) as usize).clamp(a, self.audio.len());
-            words = self.e.fill(&self.audio[a..b], words, base);
+            if !self.forced {
+                words = self.e.fill(&self.audio[a..b], words, base);
+            }
+            let pcm = &self.audio[a..b];
+            for w in &words {
+                let (s, e) = ((w.start.max(0.0) * 16e3) as usize, (w.end.min(w.start + 0.5) * 16e3) as usize);
+                if s < e && e <= pcm.len() {
+                    self.level.0 += pcm[s..e].iter().map(|v| v * v).sum::<f32>();
+                    self.level.1 += (e - s) as f32;
+                }
+            }
+            let level = (self.level.0 / self.level.1.max(1.0)).sqrt();
+            words = self.e.rescue(pcm, words, base, self.forced, level);
             self.filled_to = to;
         }
         append(&mut self.text, &words);

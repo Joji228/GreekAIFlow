@@ -64,6 +64,72 @@ impl Engine {
     }
 }
 
+/// Speech without any words for this long (s) is tried once more.
+const LOST: f32 = 1.0;
+
+impl Engine {
+    /// Now and then a model writes nothing for a stretch of plain speech. Heard again on its own and in one piece, it
+    /// mostly does. `words`: all that both models wrote for `pcm`. `level`: how loud the words so far were (0: none
+    /// yet); a much quieter voice is somebody else's and was left out rightly.
+    pub fn rescue(&self, pcm: &[f32], words: Vec<Word>, base: &str, forced: bool, level: f32) -> Vec<Word> {
+        let total = pcm.len() as f32 / 16e3;
+        let mut out: Vec<Word> = Vec::with_capacity(words.len());
+        let mut from = 0f32;
+        let mut words = words.into_iter().peekable();
+        loop {
+            let to = words.peek().map_or(total, |w| w.start);
+            if to - from >= LOST {
+                let new = self.again(pcm, from, to, base, forced, level);
+                if !new.is_empty() {
+                    join(&mut out, new, words.peek().is_some());
+                }
+            }
+            let Some(w) = words.next() else { return out };
+            from = end(&w).max(from);
+            out.push(w);
+        }
+    }
+
+    fn again(&self, pcm: &[f32], from: f32, to: f32, base: &str, forced: bool, level: f32) -> Vec<Word> {
+        let at = |s: f32| ((s.max(0.0) * 16e3) as usize).min(pcm.len());
+        let Some(speech) = self.lid.speech(&pcm[at(from)..at(to)]).filter(|s| s.len() >= 9600 && crate::rms(s) >= level * 0.6) else { return vec![] };
+        let enough = (speech.len() as f32 / 16e3).max(1.0) as usize; // people say 2-3 words a second
+        let other = if base == "el" { "en" } else { "el" };
+        let (mut best, t0) = (vec![], std::time::Instant::now());
+        // whether a model stays silent depends on where the sound begins: as it is, with a little of what came before,
+        // and without its beginning
+        for lang in [base, other].into_iter().take(if forced { 1 } else { 2 }) {
+            for shift in [-PAD, -1.0, 0.2, 0.7, 1.5, 2.3] {
+                if t0.elapsed().as_secs_f32() > 1.2 {
+                    return best; // nobody waits longer for this
+                }
+                let start = (from + shift).max(0.0);
+                if to - start < 0.6 || shift == -1.0 && from < 0.1 {
+                    continue;
+                }
+                let mut new = self.words(&pcm[at(start)..at(to + PAD)], lang, self.beam);
+                for w in &mut new {
+                    w.start += start;
+                    w.end += start;
+                }
+                new.retain(|w| { let m = (w.start + end(w)) / 2.0; m > from && m < to && (lang == base || base == "el" || !latin(w)) });
+                if new.len() >= enough {
+                    return new;
+                }
+                if new.len() > best.len() {
+                    best = new;
+                }
+            }
+        }
+        best
+    }
+}
+
+/// Where a word ends at the latest: the last word before a stretch the model is silent about is given all of it.
+fn end(w: &Word) -> f32 {
+    w.end.min(w.start + 0.5 + 0.1 * w.text.chars().count() as f32)
+}
+
 /// Adds a piece the other model wrote as a sentence of its own to the middle of a sentence.
 fn join(out: &mut Vec<Word>, mut new: Vec<Word>, more: bool) {
     if let (true, Some(w)) = (more, new.last_mut()) {

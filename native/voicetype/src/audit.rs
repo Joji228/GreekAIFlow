@@ -37,7 +37,19 @@ fn texts() {
         let f: Vec<&str> = l.split('\t').collect();
         let forced = match f[1] { "el" => Some("el"), "en" => Some("en"), _ => None };
         let mut d = Dictation::new(&e, forced, false);
-        for c in read_wav(f[2].as_ref()).unwrap().chunks(1600) {
+        let x = read_wav(f[2].as_ref()).unwrap();
+        // "name@seconds": let go then; AUDIT_TAIL: with the listening on
+        let mut end = f[0].split_once('@').map_or(x.len(), |(_, s)| ((s.parse::<f32>().unwrap() * 16e3) as usize).min(x.len()));
+        if std::env::var_os("AUDIT_TAIL").is_some() {
+            let mut v = crate::Voice::default();
+            v.hear(&x[..end]);
+            let last = (end + crate::TAIL.as_millis() as usize * 16).min(x.len());
+            while v.quiet < crate::TAIL_QUIET && end + 480 <= last {
+                v.hear(&x[end..end + 480]);
+                end += 480;
+            }
+        }
+        for c in x[..end].chunks(1600) {
             d.push(c);
             d.step();
         }

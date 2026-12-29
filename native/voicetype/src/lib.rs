@@ -169,6 +169,30 @@ impl Source<'_> {
 /// Presses shorter than this are not dictation.
 const MIN_SECONDS: f32 = 0.3;
 const MAX_SECONDS: f32 = 600.0;
+/// Listens on after the key is released, at most this long, until it has been quiet for `TAIL_QUIET` samples (0.12 s).
+const TAIL: Duration = Duration::from_millis(350);
+const TAIL_QUIET: usize = 1920;
+
+fn rms(x: &[f32]) -> f32 {
+    (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt()
+}
+
+/// How long it has been quiet, against the loudest so far.
+#[derive(Default)]
+struct Voice {
+    top: f32,
+    quiet: usize,
+}
+
+impl Voice {
+    fn hear(&mut self, x: &[f32]) {
+        for c in x.chunks(480) {
+            let l = rms(c);
+            self.top = self.top.max(l);
+            self.quiet = if l > self.top * 0.08 && l > 0.0005 { 0 } else { self.quiet + c.len() };
+        }
+    }
+}
 
 fn worker(dir: &std::path::Path, rx: Receiver<Cmd>, events: Events) {
     let t = Instant::now();
@@ -217,6 +241,7 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
     let mut buf = Vec::new();
     let mut typist = keys::Typist::new();
     let mut steady = steady::Steady::default();
+    let mut voice = Voice::default();
     loop {
         match rx.try_recv() {
             Ok(Cmd::Stop) => break,
@@ -249,7 +274,8 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
         if !buf.is_empty() {
             // only the newest 30 ms: an average over more hides the syllables
             let now = &buf[buf.len().saturating_sub(480)..];
-            pill::LEVEL.store((now.iter().map(|v| v * v).sum::<f32>() / now.len() as f32).sqrt().to_bits(), Relaxed);
+            pill::LEVEL.store(rms(now).to_bits(), Relaxed);
+            voice.hear(&buf);
         }
         // not at once: Alt may be the start of a shortcut such as Alt+Tab
         if t0.elapsed() > Duration::from_millis(180) {
@@ -268,6 +294,14 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
         }
     }
     let released = Instant::now();
+    // the key is often let go within the last word: a little longer, but only while there is still a voice
+    while voice.quiet < TAIL_QUIET && released.elapsed() < TAIL {
+        src.wait(30);
+        buf.clear();
+        src.read(&mut buf);
+        voice.hear(&buf);
+        d.push(&buf);
+    }
     buf.clear();
     src.stop(&mut buf);
     d.push(&buf);

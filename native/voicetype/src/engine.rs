@@ -194,16 +194,13 @@ impl<'e> Dictation<'e> {
         append(&mut self.text, &words);
     }
 
-    /// The text so far, quick and not final.
-    pub fn live_text(&self) -> String {
+    /// The words so far, quick and not final.
+    pub fn live_words(&self) -> Vec<Word> {
         let of = |lang: &str| -> Vec<Word> {
             self.live.iter().filter(|l| l.0 == lang).flat_map(|l| l.1.done.iter().chain(&l.1.open).cloned()).collect()
         };
-        let Some(base) = self.base else { return String::new() };
-        let mut out = String::new();
-        let words = if self.forced { of(base) } else { crate::mix::weave(of(base), of(if base == "el" { "en" } else { "el" }), base, self.seconds()) };
-        append(&mut out, &words);
-        tidy(&out)
+        let Some(base) = self.base else { return vec![] };
+        if self.forced { of(base) } else { crate::mix::weave(of(base), of(if base == "el" { "en" } else { "el" }), base, self.seconds()) }
     }
 
     /// The key was released. None: nothing was said.
@@ -221,6 +218,6 @@ impl<'e> Dictation<'e> {
 }
 
 /// An unfinished sentence is written "word...": without the dots here.
-fn tidy(s: &str) -> String {
+pub fn tidy(s: &str) -> String {
     s.trim().trim_end_matches("...").trim_end_matches('…').trim_end().to_string()
 }

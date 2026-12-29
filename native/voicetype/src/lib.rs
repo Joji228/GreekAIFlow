@@ -5,6 +5,7 @@ mod keys;
 mod mic;
 mod mix;
 mod pill;
+mod steady;
 
 use engine::{Dictation, Engine};
 use keys::Cmd;
@@ -213,6 +214,7 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
     let mut d = Dictation::new(e, forced, live);
     let mut buf = Vec::new();
     let mut typist = keys::Typist::new();
+    let mut steady = steady::Steady::default();
     loop {
         match rx.try_recv() {
             Ok(Cmd::Stop) => break,
@@ -254,7 +256,7 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
         d.push(&buf);
         d.step();
         if live && typist.in_place() && t0.elapsed() > Duration::from_millis(700) {
-            let t = d.live_text();
+            let t = steady.next(d.live_words(), d.seconds());
             if !t.is_empty() {
                 typist.set(&t);
             }

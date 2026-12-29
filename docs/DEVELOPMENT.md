@@ -31,6 +31,22 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
+**Test branch `word-list-test` (2026-12-29, not released, waiting for the owner).** A typed word that is not in a word list
+needs the typo search's picker to be only 1.5 sure instead of 2.0 (`TypoSearch.Known`, `UnknownMargin`). The list is every
+word seen 3 times or more in the Greek Wikipedia, 619,877 words as a Bloom filter (`models/greek-words.gafw`, 930 KB, built
+into the app; `tools/make_word_list.py`; `--words` in the bench). It suggests nothing: it only decides how strict to be.
+Test sets in the app's engine, no time limits, today -> with the list:
+
+| Fix typos on | Typo words fixed (643) | Spelling slips fixed (2,568) | Right words changed, all 11 sets (178,092) |
+|---|---|---|---|
+| Epsilon 2 Spellcheck | 379 -> 407 | 2,203 -> 2,217 | 9 more |
+| Epsilon 1.1 Spellcheck | 305 -> 341 | 2,211 -> 2,222 | 9 more |
+
+With Epsilon 2: 44 mistakes newly fixed, 2 fixes lost, and 7 mistakes that were left as typed now become another wrong word.
+Of the 7 different correct words newly changed, 5 were mistakes in the test text itself; 2 are old forms (Εκαμες, εδούλευα).
+No change to the clean set (23 of 26,241), everyday sentences, the English sets, the speed or the keyboard choice.
+Windows build: workflow run 52478079604 (version 0.7.3, self-test passed, no release).
+
 **State (2026-12-27):** v0.7.2 is released: bug fixes from an audit ("Audit after 0.7.1" in section 6). Checked after release: the published exe's self-test under Wine, the update from the published 0.7.1 through GitHub's real release listing (settings kept), and a sentence typed into the updated app.
 
 **State (2026-12-27):** v0.7.1 is released: the first words of a sentence are judged together ("The first words of a sentence" in section 6). Checked after release: the exe's self-test under Wine, the update from the published 0.7.0 through GitHub's real release listing (settings kept), and "to spti einai" typed into the app's box.

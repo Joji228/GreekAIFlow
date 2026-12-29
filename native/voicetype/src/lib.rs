@@ -243,7 +243,9 @@ fn record(e: &Engine, rx: &Receiver<Cmd>, mic: &mut Option<mic::Mic>) -> (i32, i
         }
         heard = buf.iter().fold(heard, |m, v| m.max(v.abs()));
         if !buf.is_empty() {
-            pill::LEVEL.store((buf.iter().map(|v| v * v).sum::<f32>() / buf.len() as f32).sqrt().to_bits(), Relaxed);
+            // only the newest 30 ms: an average over more hides the syllables
+            let now = &buf[buf.len().saturating_sub(480)..];
+            pill::LEVEL.store((now.iter().map(|v| v * v).sum::<f32>() / now.len() as f32).sqrt().to_bits(), Relaxed);
         }
         // not at once: Alt may be the start of a shortcut such as Alt+Tab
         if t0.elapsed() > Duration::from_millis(180) {

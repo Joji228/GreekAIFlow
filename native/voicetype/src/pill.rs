@@ -25,15 +25,50 @@ const CHANGED: u32 = WM_APP + 1;
 const W: f32 = 136.0;
 const H: f32 = 36.0;
 const HALF: usize = 9; // bars on each side, the middle one shared
+const STEP: usize = 3; // frames a sound takes from one bar to the next
+/// Asked for a little under the system tick (15.6 ms), or Windows rounds it up to two.
+const FRAME_MS: u32 = 15;
 
 struct Anim {
-    /// Loudness over the last moments, newest first: from the middle bar outwards.
-    past: [f32; HALF],
+    /// Height over the last frames, newest first: from the middle bar outwards.
+    past: [f32; HALF * STEP],
     level: f32,
+    /// The loudest lately, in dB: full height. Kept from one dictation to the next.
+    peak: f32,
     frame: u32,
     at: POINT,
 }
-static ANIM: Mutex<Anim> = Mutex::new(Anim { past: [0.0; HALF], level: 0.0, frame: 0, at: POINT { x: 0, y: 0 } });
+const QUIET: f32 = -32.0;
+static ANIM: Mutex<Anim> = Mutex::new(Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, frame: 0, at: POINT { x: 0, y: 0 } });
+
+impl Anim {
+    /// The next frame: the height of each bar, 0 to 1. Measured against the speaker's own loudness, so the bars move
+    /// with the syllables both far from the microphone and right in front of it.
+    fn step(&mut self, rms: f32, working: bool) -> [f32; HALF] {
+        self.frame = self.frame.wrapping_add(1);
+        let db = 20.0 * rms.max(1e-6).log10();
+        let mut to = 0.0;
+        if !working {
+            self.peak = db.max(self.peak - 0.03).max(QUIET); // comes down 2 dB a second
+            let floor = (self.peak - 24.0).max(-52.0);
+            to = ((db - floor) / (self.peak - floor)).clamp(0.0, 1.0).powf(1.5);
+        }
+        self.level += (to - self.level) * if to > self.level { 0.5 } else { 0.18 };
+        self.past.copy_within(0..HALF * STEP - 1, 1);
+        self.past[0] = self.level;
+        let t = self.frame as f32;
+        std::array::from_fn(|i| {
+            let x = i as f32;
+            if working {
+                return (self.past[i * STEP] * (1.0 - x * 0.06)).max(0.32 * (0.5 + 0.5 * (t * 0.12 - x * 0.8).sin()));
+            }
+            // a ripple running outwards: a long loud vowel moves too
+            let ripple = 0.74 + 0.26 * (t * 0.2 - x * 1.3).sin();
+            let rest = 0.05 + 0.05 * (t * 0.07 - x * 0.7).sin();
+            (self.past[i * STEP] * (1.0 - x * 0.06) * ripple).max(rest)
+        })
+    }
+}
 static PILL: AtomicIsize = AtomicIsize::new(0);
 
 fn hwnd() -> HWND {
@@ -103,10 +138,13 @@ fn update() {
             SetWindowPos(hwnd(), HWND_TOPMOST, mi.rcWork.left, mi.rcWork.top, 10, 10, SWP_NOACTIVATE);
             let k = GetDpiForWindow(hwnd()) as f32 / 96.0;
             let at = POINT { x: (mi.rcWork.left + mi.rcWork.right - (W * k) as i32) / 2, y: mi.rcWork.top + (12.0 * k) as i32 };
-            *ANIM.lock().unwrap() = Anim { past: [0.0; HALF], level: 0.0, frame: 0, at };
+            {
+                let mut a = ANIM.lock().unwrap();
+                *a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: a.peak, frame: 0, at };
+            }
             draw();
             ShowWindow(hwnd(), SW_SHOWNOACTIVATE);
-            SetTimer(hwnd(), TIMER, 33, None);
+            SetTimer(hwnd(), TIMER, FRAME_MS, None);
         }
     }
 }
@@ -121,19 +159,7 @@ fn rounded(x: f32, y: f32, hw: f32, hh: f32) -> f32 {
 fn draw() {
     let working = *STATE.lock().unwrap() == Show::Working;
     let mut a = ANIM.lock().unwrap();
-    a.frame += 1;
-    let rms = f32::from_bits(LEVEL.load(Relaxed));
-    let to = if working { 0.0 } else { ((20.0 * rms.max(1e-6).log10() + 52.0) / 34.0).clamp(0.0, 1.0) };
-    a.level += (to - a.level) * if to > a.level { 0.65 } else { 0.25 };
-    let (level, frame) = (a.level, a.frame);
-    if frame % 2 == 0 {
-        a.past.copy_within(0..HALF - 1, 1);
-    }
-    a.past[0] = level;
-    let bars: Vec<f32> = (0..HALF).map(|i| {
-        let wave = if working { 0.28 * (0.5 + 0.5 * (frame as f32 * 0.35 - i as f32 * 0.8).sin()) } else { 0.0 };
-        (a.past[i] * (1.0 - i as f32 * 0.06)).max(wave)
-    }).collect();
+    let bars = a.step(f32::from_bits(LEVEL.load(Relaxed)), working);
     unsafe {
         let k = GetDpiForWindow(hwnd()) as f32 / 96.0;
         let (w, h) = ((W * k) as i32, (H * k) as i32);
@@ -167,5 +193,45 @@ fn draw() {
         SelectObject(dc, old);
         DeleteObject(bmp as HGDIOBJ);
         DeleteDC(dc);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How far the bars move in a second of syllables (4 a second, 14 dB deep) whose loudest is `top` dB.
+    fn movement(top: f32) -> (f32, f32) {
+        let mut a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, frame: 0, at: POINT { x: 0, y: 0 } };
+        let mut seen = Vec::new();
+        for f in 0..192 {
+            let db = top - 7.0 + 7.0 * (f as f32 / 64.0 * 4.0 * std::f32::consts::TAU).sin();
+            let bars = a.step(10f32.powf(db / 20.0), false);
+            if f >= 64 {
+                seen.push(bars);
+            }
+        }
+        let swing = (0..HALF).map(|i| {
+            let v = seen.iter().map(|b| b[i]);
+            v.clone().fold(0.0, f32::max) - v.fold(1.0, f32::min)
+        });
+        (swing.clone().fold(1.0, f32::min), swing.fold(0.0, f32::max))
+    }
+
+    #[test]
+    fn bars_move_near_and_far() {
+        for top in [-3.0, -10.0, -18.0, -28.0] {
+            let (least, most) = movement(top);
+            println!("loudest {top} dB: bars swing {least:.2} to {most:.2} of the full height");
+            assert!(least > 0.3, "{top} dB: {least}");
+        }
+    }
+
+    #[test]
+    fn silence_stays_low() {
+        let mut a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, frame: 0, at: POINT { x: 0, y: 0 } };
+        for _ in 0..200 {
+            assert!(a.step(0.0015, false).iter().all(|b| *b <= 0.11));
+        }
     }
 }

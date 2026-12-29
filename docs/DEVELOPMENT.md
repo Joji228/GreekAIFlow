@@ -31,12 +31,12 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**In progress (2026-12-29), branch `dictation`, not released:** the VoiceType tab, dictation with left Alt held.
+**State (2026-12-29):** main is 0.7.4, not released yet: the VoiceType tab, dictation with left Alt held.
 - `native/voicetype` (Rust): microphone, recognition, typing, the pill on the screen. `native/tinyasr`: the recognizer, with one addition (`Models::fit`). `Voice.cs`: download, on/off, the key. `App.OnKey` hands left Alt over and keeps the fixer out of a dictation; the dictation's own keys carry another mark than the app's, so the pipeline never counts them.
 - How Greek and English mix: a tinyasr model knows one language per run, and the Greek one skips English. Greek runs first (English only if the language detector is sure), then stretches of speech that gave no words are read again by the other model (`mix.rs`). "English" with a low score is checked by the English model.
 - The models come from a fixed revision of huggingface.co/TelegramMessenger/TinyASR, checked by SHA-256, into `models\voicetype`. They are not in this repository or its releases.
 - A test copy beside the installed app: set `GREEKAIFLOW_HOME` to a folder (settings and models go there; injected keys count as real). `VOICETYPE_TEST_WAV` plays a 16 kHz mono WAV in place of the microphone.
-- Checked on Windows 11 with a normal .NET build and the DLL: download, on/off, a mixed recording typed word for word (870 ms after release), Backspace twice after a dictation, Esc. **Not checked yet:** the native exe with `voicetype.lib` linked in (needs the MSVC linker: the GitHub build is the first to do it), and the self-test does not load the speech library.
+- Checked on Windows 11 with a normal .NET build and the DLL: download, on/off, a mixed recording typed word for word (870 ms after release), Backspace twice after a dictation, Esc. The native exe from the GitHub build (`voicetype.lib` linked in) passes the same dictation test (840 ms). The self-test does not load the speech library. **Not checked:** Alt+Tab and other Alt shortcuts, Word and browsers.
 
 **State (2026-12-29):** v0.7.3 is released: the typo search consults a word list ("0.7.3: a word list for the typo search" in section 5d). Checked after release, under Wine: the published exe's self-test, three runs each against 0.7.2 (model load 51-55 ms both, sentence 21-23 ms both); the update from the published 0.7.2 through GitHub's real release listing (settings kept, Fix typos included); and the same typing in both apps with Fix typos on (ραφιοφωνο stays in 0.7.2, becomes ραδιόφωνο in 0.7.3). Self-test times on GitHub's Windows runners differ by runner (model load 33 to 67 ms across builds, with and without the list).
 

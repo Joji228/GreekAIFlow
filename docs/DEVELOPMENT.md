@@ -31,21 +31,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**Test branch `word-list-test` (2026-12-29, not released, waiting for the owner).** A typed word that is not in a word list
-needs the typo search's picker to be only 1.5 sure instead of 2.0 (`TypoSearch.Known`, `UnknownMargin`). The list is every
-word seen 3 times or more in the Greek Wikipedia, 619,877 words as a Bloom filter (`models/greek-words.gafw`, 930 KB, built
-into the app; `tools/make_word_list.py`; `--words` in the bench). It suggests nothing: it only decides how strict to be.
-Test sets in the app's engine, no time limits, today -> with the list:
-
-| Fix typos on | Typo words fixed (643) | Spelling slips fixed (2,568) | Right words changed, all 11 sets (178,092) |
-|---|---|---|---|
-| Epsilon 2 Spellcheck | 379 -> 407 | 2,203 -> 2,217 | 9 more |
-| Epsilon 1.1 Spellcheck | 305 -> 341 | 2,211 -> 2,222 | 9 more |
-
-With Epsilon 2: 44 mistakes newly fixed, 2 fixes lost, and 7 mistakes that were left as typed now become another wrong word.
-Of the 7 different correct words newly changed, 5 were mistakes in the test text itself; 2 are old forms (Εκαμες, εδούλευα).
-No change to the clean set (23 of 26,241), everyday sentences, the English sets, the speed or the keyboard choice.
-Windows build: workflow run 52478079604 (version 0.7.3, self-test passed, no release).
+**State (2026-12-29):** v0.7.3: the typo search consults a word list ("0.7.3: a word list for the typo search" in section 5d).
 
 **State (2026-12-27):** v0.7.2 is released: bug fixes from an audit ("Audit after 0.7.1" in section 6). Checked after release: the published exe's self-test under Wine, the update from the published 0.7.1 through GitHub's real release listing (settings kept), and a sentence typed into the updated app.
 
@@ -644,6 +630,28 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 - **Speeds, one core, AOT build with the fast math, keyboard dev sentences (ms per word end):** Epsilon 1 1.8, 1.1 Small 1.9, 1.1 2.8, 1.1 Large 4.6, 1 Big 17; with Epsilon 1.1 Spellcheck 6.45, with Epsilon 2 Spellcheck 6.6. The Models page and the model page show these.
 - **Pages fit.** Every page fits the 580 px window without scrolling; the self-test checks it, and `--pages <folder>` draws each page to a picture (CI artifact `pages`).
 - **Testing a branch build.** Dispatch the Windows workflow on the branch with no release tag; the zip and the page pictures are its artifacts.
+
+**0.7.3: a word list for the typo search (owner, 29 Dec).** A typed word that is not in the list needs the picker to be only
+1.5 sure instead of 2.0 (`TypoSearch.Known`, `UnknownMargin`); listed words as before. The list is every word seen 3 times or
+more in the Greek Wikipedia, 619,877 words as a Bloom filter (`models/greek-words.gafw`, 930 KB, built into the app;
+`tools/make_word_list.py`; `--words` in the bench). It suggests nothing: it only decides how strict to be. It came from the
+analysis of the 264 test typos missed: most were seen by the search but held back by the strict margin. Test sets in the
+app's engine, no time limits, before -> with the list:
+
+| Fix typos on | Typo words fixed (643) | Spelling slips fixed (2,568) | Right words changed, all 11 sets (178,092) |
+|---|---|---|---|
+| Epsilon 2 Spellcheck | 379 -> 407 | 2,203 -> 2,217 | 9 more |
+| Epsilon 1.1 Spellcheck | 305 -> 341 | 2,211 -> 2,222 | 9 more |
+
+With Epsilon 2: 44 mistakes newly fixed, 2 fixes lost, and 7 mistakes that were left as typed now become another wrong word.
+Of the 7 different correct words newly changed, 5 were mistakes in the test text itself; 2 are old forms (Εκαμες, εδούλευα).
+No change to the clean set (23 of 26,241), everyday sentences, the English sets or the keyboard choice.
+
+**Cost** (AOT bench with the fast math, one core, the app's time limits, 800 sentences, three runs each), 0.7.2 -> 0.7.3:
+ms per word end with Fix typos on, Epsilon 2 14.95 -> 14.82, Epsilon 1.1 14.21 -> 14.28; 99% under 74 -> 73 and 72 -> 72 ms;
+no search gave up; Fix typos off 9.55 -> 9.60. Peak memory the same within 1 MB with the garbage collector's budget fixed
+(`DOTNET_GCgen0size`; without that, identical runs differ by 20 MB). Loading the list 0.4 ms, a lookup 0.2 µs. The exe is
+about 1 MB bigger.
 
 **0.7.0: model lists and a stricter typo search (owner, 27 Dec).** Defaults unchanged: Epsilon 1.1 for both, Fix typos off.
 - **Models page:** the keyboard model and the spelling model are each a drop-down list drawn by the app (`Menus.cs`, no Windows controls). A row switches to that model; one not on the PC is downloaded first and switched to when it arrives (`Models.Pick`). The lists also hold Delete, Download / Update, the ⓘ notes and "No spelling model". Esc or a click outside closes a list; Tab, Up, Down and Enter work; the wheel scrolls a long one. The self-test checks both lists fit the window and prints how long a frame takes; `--pages` pictures them open.

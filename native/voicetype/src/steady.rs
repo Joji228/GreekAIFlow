@@ -154,6 +154,35 @@ mod tests {
         }
     }
 
+    /// One recording at its real speed, as in the app but without typing, to measure what it costs.
+    /// The variables of `record`; VOICETYPE_STEADY=0: every guess as it comes.
+    #[test]
+    #[ignore]
+    fn play() {
+        let var = |v: &str| std::env::var(v).expect(v);
+        let e = Engine::load(var("VOICETYPE_MODELS").as_ref(), 4).unwrap();
+        let steady = var("VOICETYPE_STEADY") != "0";
+        let x = read_wav(format!("{}/{}.wav", var("VOICETYPE_CLIPS"), var("VOICETYPE_PLAY")).as_ref()).unwrap();
+        let (mut d, mut s, mut fed, mut spent, mut calls) = (Dictation::new(&e, None, true), Steady::default(), 0, 0f64, 0);
+        let t0 = std::time::Instant::now();
+        while fed < x.len() {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            let to = ((t0.elapsed().as_secs_f64() * 16e3) as usize).min(x.len());
+            d.push(&x[fed..to]);
+            fed = to;
+            d.step();
+            let w = d.live_words();
+            let t = std::time::Instant::now();
+            let text = if steady { s.next(w, d.seconds()) } else { let mut o = String::new(); append(&mut o, &w); tidy(&o) };
+            std::hint::black_box(text);
+            spent += t.elapsed().as_secs_f64();
+            calls += 1;
+        }
+        let t = std::time::Instant::now();
+        let text = d.finish().unwrap().0;
+        println!("RESULT text step {:.1} us each, {calls} times; finished {} ms after release; {text}", spent * 1e6 / calls as f64, t.elapsed().as_millis());
+    }
+
     /// Letters erased, times something was erased, letters erased by the final text, seconds the text is behind.
     fn cost(trace: &str, show: &mut dyn FnMut(Vec<Word>, f32) -> String) -> [f32; 4] {
         let mut lines = trace.lines();

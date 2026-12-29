@@ -29,7 +29,7 @@ internal static class Models
     private const string SpellRelease = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.5/";
     private const string Spell2Release = "https://github.com/Joji228/GreekAIFlow/releases/download/v0.6.14/";
 
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GreekAIFlow", "models");
+    public static string Folder => Settings.TestHome is { } home ? Path.Combine(home, "models") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GreekAIFlow", "models");
 
     // Test results: the same 500 sentences per test for every model, in the app's own engine; speed is the engine's
     // time per word on one core of a 2.1 GHz server CPU (a laptop core is usually about as fast or faster).

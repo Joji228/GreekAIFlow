@@ -4,7 +4,7 @@ using static GreekAIFlow.App.Gdip;
 namespace GreekAIFlow.App;
 
 /// <summary>The pages, in the side bar's order. Developer is listed only once it is unlocked.</summary>
-internal enum Page { Home, Typing, Models, Exceptions, About, Developer }
+internal enum Page { Home, Typing, Models, Exceptions, VoiceType, About, Developer }
 
 /// <summary>Colours of the window: red-figure pottery, clay on black glaze.</summary>
 internal static class Pal
@@ -41,7 +41,7 @@ internal static unsafe partial class Ui
     private static float _scale = 1;
     private static bool _registered;
 
-    private enum Dialog { None, ConfirmUninstall, Removed, ConfirmKeepOne, ConfirmDelete }
+    private enum Dialog { None, ConfirmUninstall, Removed, ConfirmKeepOne, ConfirmDelete, ConfirmDeleteVoice }
     private static Dialog _dialog;
     private static bool _removedOk;
     private static Page _page;

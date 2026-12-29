@@ -23,7 +23,8 @@
 - **Wrong keyboard.** `kalhm;era` → καλημέρα, `ηελλο` → hello.
 - **Mixed text.** The English in *πάμε για coffee* stays English.
 - **Accents, spelling and typos** *(optional)*. `βοιθεια` → βοήθεια, `σπτι` → σπίτι.
-- **Private.** Runs on your CPU. Nothing you type leaves your PC.
+- **Speak instead of typing** *(optional)*. Hold left Alt, speak Greek, English or both, let go.
+- **Private.** Runs on your CPU. Nothing you type or say leaves your PC.
 - **Careful.** Skips web and e-mail addresses, tries to spot passwords, and leaves alone the apps and words you exclude.
 
 ## Get started
@@ -52,6 +53,7 @@ Spelling fixes are off until you turn them on. Updates install from inside the a
 | **Epsilon 1.1 Spellcheck** | accents, spelling | 15 MB download |
 | **Epsilon 2 Spellcheck** *(new)* | accents, spelling, typos | 16 MB download |
 | Epsilon 1 | the previous keyboard model | 8 MB download |
+| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) *(new, not ours)* | speech, on the VoiceType tab | 75 MB download |
 
 In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos (1.1 Spellcheck: 14), with accents and spelling about the same.
 
@@ -65,7 +67,7 @@ In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos (1.1 Spellcheck: 14
 
 ## License
 
-Code [GPL-3.0](LICENSE) · models [CC BY-SA 4.0](models/LICENSE.md) · trained on Wikipedia, film subtitles and web text ([credits](docs/BUILD.md#data-credits)) · [build it yourself](docs/BUILD.md)
+Code [GPL-3.0](LICENSE) · models [CC BY-SA 4.0](models/LICENSE.md) · speech by [TinyASR](https://github.com/dkaraush/tinyasr) (GPL-3.0) and Silero VAD (MIT) · trained on Wikipedia, film subtitles and web text ([credits](docs/BUILD.md#data-credits)) · [build it yourself](docs/BUILD.md)
 
 ---
 

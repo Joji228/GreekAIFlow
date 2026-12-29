@@ -6,6 +6,8 @@ mod mic;
 mod mix;
 mod pill;
 mod steady;
+#[cfg(test)]
+mod audit;
 
 use engine::{Dictation, Engine};
 use keys::Cmd;

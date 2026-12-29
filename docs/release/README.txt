@@ -33,8 +33,9 @@ MODELS
 
 VOICETYPE (optional)
   Write by speaking: open VoiceType in the window and download its
-  speech models (75 MB). Then hold left Alt, speak Greek, English or
-  both, and let go. Another key can be chosen there. For longer texts,
+  speech models (75 MB). Switch on "Type with my voice". Then hold left
+  Alt, speak Greek, English or both, and let go. Another key can be
+  chosen there, and the sound can be switched off. For longer texts,
   tap the key twice, speak, and tap once to stop. Esc cancels. Your
   voice stays on this PC. Off or without the models, left Alt is a
   normal key and no memory is used.
@@ -98,12 +99,13 @@ Windows 10 και 11, 64-bit.
 
 VOICETYPE (προαιρετικό)
   Γράψτε μιλώντας: ανοίξτε το VoiceType στο παράθυρο και κατεβάστε τα
-  μοντέλα ομιλίας (75 MB). Μετά κρατήστε το αριστερό Alt, μιλήστε
-  ελληνικά, αγγλικά ή και τα δύο, και αφήστε το. Εκεί αλλάζετε και
-  πλήκτρο. Για μεγάλα κείμενα πατήστε το δύο φορές, μιλήστε, και πατήστε
-  το μία για τέλος. Το Esc ακυρώνει. Η φωνή σας μένει σε αυτόν τον
-  υπολογιστή. Κλειστό ή χωρίς τα μοντέλα, το αριστερό Alt είναι κανονικό
-  πλήκτρο και δεν πιάνει μνήμη.
+  μοντέλα ομιλίας (75 MB). Ανοίξτε το «Γράφω με τη φωνή μου». Μετά
+  κρατήστε το αριστερό Alt, μιλήστε ελληνικά, αγγλικά ή και τα δύο, και
+  αφήστε το. Εκεί αλλάζετε και πλήκτρο ή κλείνετε τον ήχο. Για μεγάλα
+  κείμενα πατήστε το δύο φορές, μιλήστε, και πατήστε το μία για τέλος.
+  Το Esc ακυρώνει. Η φωνή σας μένει σε αυτόν τον υπολογιστή. Κλειστό ή
+  χωρίς τα μοντέλα, το αριστερό Alt είναι κανονικό πλήκτρο και δεν
+  πιάνει μνήμη.
 
 ΕΝΗΜΕΡΩΣΕΙΣ
   Η εφαρμογή ψάχνει νέα έκδοση όταν ανοίγει, όταν ο υπολογιστής

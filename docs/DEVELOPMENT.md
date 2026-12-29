@@ -31,6 +31,13 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
+**State (2026-12-29):** v0.7.7: VoiceType with fewer extra words in mixed speech, a sound, and off until it is switched on.
+- `mix.rs` `unguess`: a stretch read by the other model ends where the next word begins, and from that word's first sound the model may guess one of its own. A last word that begins less than 0.036 s per letter before the next one is dropped. It dropped a wrong guess in 6 of 262 mixed recordings (made by joining FLEURS speakers) and no right word; a few others differ only by the time limit of `rescue`; 80 whole Greek and English recordings gave the same text as before. The live text does not have this yet.
+- `mix.rs` `unglue`: a word that goes from Latin to Greek letters is split ("linkμε"), except before endings such as -άκι. Heard once from a real speaker; none in 272 recordings, so only a unit test covers it.
+- `sound.rs`: a thump made in code, 0.18 s after the press (a quick Alt+Tab stays silent) and again once the microphone is closed (setting `voicetype_sound`). Mixed into 48 recordings at half the loudness of the voice: word errors 8.5 to 8.8% (Greek) and 9.4 to 9.9% (English) at most.
+- The download no longer switches VoiceType on. While it is off, its rows are gray and cannot be clicked. The page is 579 of 580 high: another row needs space from elsewhere.
+- **Known:** English words written in Greek letters ("μπράουζερ"). The word list cannot find them: it holds many of them, and 5% of correctly spelled or misheard Greek words are not in it.
+
 **State (2026-12-29):** v0.7.6: a double tap of VoiceType's key records hands-free (`keys.rs`: modes `FREE` and `OVER`; setting `voicetype_double`).
 - A press under 250 ms is a tap and is never dictation while the setting is on; the second must start within 400 ms. The recording ends at the next press, after a minute without a voice, or after 10 minutes.
 - 4 minutes at real speed: 1.3 s from the end to the text, 231 MB at most.

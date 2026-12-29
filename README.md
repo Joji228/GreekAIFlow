@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>New in 0.7.6:</b> double-tap left Alt and talk hands-free. Tap once to stop.
+  <b>New in 0.7.7:</b> cleaner text when you mix Greek and English, and a soft sound when you press and let go.
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 - **Wrong keyboard.** `kalhm;era` → καλημέρα, `ηελλο` → hello.
 - **Mixed text.** The English in *πάμε για coffee* stays English.
 - **Accents, spelling and typos** *(optional)*. `βοιθεια` → βοήθεια, `σπτι` → σπίτι.
-- **Speak instead of typing** *(optional)*. Your words are typed where the cursor is. Turn it on in the **VoiceType** tab (75 MB download).
+- **Speak instead of typing** *(optional)*. Your words are typed where the cursor is. Download it in the **VoiceType** tab (75 MB) and switch it on.
 - **Private.** Runs on your CPU. Nothing you type or say leaves your PC.
 - **Careful.** Skips web and e-mail addresses, tries to spot passwords, and leaves alone the apps and words you exclude.
 

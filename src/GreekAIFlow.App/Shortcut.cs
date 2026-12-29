@@ -12,7 +12,7 @@ internal static class Shortcut
         if ((mods & Win32.MOD_ALT) != 0) parts.Add("Alt");
         if ((mods & Win32.MOD_SHIFT) != 0) parts.Add("Shift");
         if ((mods & Win32.MOD_WIN) != 0) parts.Add("Win");
-        parts.Add(KeyName(vk));
+        if (vk != 0) parts.Add(KeyName(vk));   // 0: modifiers alone
         return string.Join("+", parts);
     }
 
@@ -21,7 +21,7 @@ internal static class Shortcut
         >= 'A' and <= 'Z' or >= '0' and <= '9' => ((char)vk).ToString(),
         >= 0x70 and <= 0x87 => "F" + (vk - 0x6F),
         >= 0x60 and <= 0x69 => "Num " + (vk - 0x60),
-        0x20 => "Space", 0x13 => "Pause", 0x91 => "Scroll Lock", 0x2D => "Insert", 0x2E => "Delete",
+        0x14 => "Caps Lock", 0x20 => "Space", 0x13 => "Pause", 0x91 => "Scroll Lock", 0x2D => "Insert", 0x2E => "Delete",
         0x24 => "Home", 0x23 => "End", 0x21 => "Page Up", 0x22 => "Page Down",
         0x25 => "Left", 0x26 => "Up", 0x27 => "Right", 0x28 => "Down", 0x08 => "Backspace", 0x0D => "Enter",
         0xC0 => "`", 0xBD => "-", 0xBB => "=", 0xDB => "[", 0xDD => "]", 0xDC => "\\", 0xBA => ";", 0xDE => "'",

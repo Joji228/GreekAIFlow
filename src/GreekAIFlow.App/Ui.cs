@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using static GreekAIFlow.App.Gdip;
 
@@ -41,9 +42,12 @@ internal static unsafe partial class Ui
     private static float _scale = 1;
     private static bool _registered;
 
-    private enum Dialog { None, ConfirmUninstall, Removed, ConfirmKeepOne, ConfirmDelete, ConfirmDeleteVoice }
+    private enum Dialog { None, ConfirmUninstall, Removed, ConfirmKeepOne, ConfirmDelete, ConfirmDeleteVoice, NewerModel }
     private static Dialog _dialog;
     private static bool _removedOk;
+    /// <summary>The newer model the dialog offers, and whether it was closed without an answer (not shown again until the next start).</summary>
+    private static Models.Newer? _offer;
+    private static bool _offerPutOff;
     private static Page _page;
     private static bool _onboarding;
     private static int _step;
@@ -70,6 +74,7 @@ internal static unsafe partial class Ui
         _page = page;
         _onboarding = onboarding;
         if (onboarding) _step = 0;
+        else if (_dialog == Dialog.None && !_offerPutOff && Models.Offer is { } offer) (_offer, _dialog, _focus) = (offer, Dialog.NewerModel, "dlg:get");
         if (Handle != 0)
         {
             if (Win32.IsIconic(Handle)) Win32.ShowWindow(Handle, Win32.SW_RESTORE);
@@ -423,7 +428,9 @@ internal static unsafe partial class Ui
             case Win32.VK_ESCAPE:
                 if (_menu != Menu.None) CloseMenu();
                 else if (_appPicker) { _appPicker = false; Refresh(); }
-                else if (_dialog is Dialog.ConfirmUninstall or Dialog.ConfirmKeepOne or Dialog.ConfirmDelete) { _dialog = Dialog.None; Refresh(); } else Close();
+                else if (_dialog is Dialog.ConfirmUninstall or Dialog.ConfirmKeepOne or Dialog.ConfirmDelete) { _dialog = Dialog.None; Refresh(); }
+                else if (_dialog == Dialog.NewerModel) { _offerPutOff = true; _dialog = Dialog.None; Refresh(); }
+                else Close();
                 return true;
             case Win32.VK_TAB:
             {
@@ -502,30 +509,67 @@ internal static unsafe partial class Ui
     internal static bool VoiceRecording { get; private set; }
     internal static string? VoiceKeyError { get; private set; }
     internal const string VoiceKeyId = "v:key";
-    private static uint _voiceKeyDown;
+    /// <summary>What has gone down while waiting: the modifiers, the last of them, the other key, and every key.</summary>
+    private static uint _voiceMods, _voiceModKey, _voiceKey;
+    private static readonly HashSet<uint> VoiceDown = [];
 
     internal static void StartVoiceRecording()
     {
         StopRecording();
         VoiceRecording = true;
         VoiceKeyError = null;
-        _voiceKeyDown = 0;
+        ForgetVoiceKeys();
         Win32.SetFocus(Handle);
         Refresh();
     }
 
-    /// <summary>A key while waiting; it counts when it is let go, so holding it does not start a dictation at once.</summary>
-    internal static bool RecordVoiceKey(uint vk, bool down)
+    private static void ForgetVoiceKeys()
     {
-        if (down) { _voiceKeyDown = vk; return true; }
-        if (vk != _voiceKeyDown) return false;   // it went down before
-        _voiceKeyDown = 0;
-        if (vk == Win32.VK_ESCAPE) StopRecording();
-        else if (!Voice.KeyAllowed(vk)) { VoiceKeyError = Texts.VoiceKeyRefused(vk == 0xA5); Refresh(); }
+        _voiceMods = _voiceModKey = _voiceKey = 0;
+        VoiceDown.Clear();
+    }
+
+    /// <summary>
+    /// A key while waiting. What is held together counts, once the first of those keys is let go (so holding does not
+    /// start a dictation at once): one key, two or more modifiers, or modifiers and a key.
+    /// </summary>
+    internal static bool RecordVoiceKey(uint vk, uint scan, bool down)
+    {
+        uint mod = vk switch
+        {
+            0x11 or 0xA2 or 0xA3 => Win32.MOD_CONTROL,
+            0x12 or 0xA4 => Win32.MOD_ALT,   // not right Alt: with Greek it is AltGr
+            0x10 or 0xA0 or 0xA1 => Win32.MOD_SHIFT,
+            0x5B or 0x5C => Win32.MOD_WIN,
+            _ => 0,
+        };
+        if (mod == Win32.MOD_CONTROL && scan == 0x21D) return true;   // the Ctrl that comes with AltGr
+        if (down)
+        {
+            VoiceDown.Add(vk);
+            if (mod != 0) { _voiceMods |= mod; _voiceModKey = vk; }
+            else _voiceKey = vk;
+            return true;
+        }
+        if (!VoiceDown.Contains(vk)) return false;   // it went down before
+        (uint mods, uint key) = (_voiceMods, _voiceKey);
+        if (key == 0 && BitOperations.PopCount(mods) == 1) (mods, key) = (0, _voiceModKey);   // one modifier: that very key
+        ForgetVoiceKeys();
+        if (mods == 0 && key == Win32.VK_ESCAPE) StopRecording();
+        else if (!Voice.Allowed(mods, key))
+        {
+            VoiceKeyError = Texts.VoiceKeyRefused(mods != 0 ? Shortcut.Name(mods, key) : null, key == 0xA5);
+            Refresh();
+        }
+        else if (mods != 0 && mods == S.HotkeyMods && key == S.HotkeyVk && S.Hotkey)
+        {
+            VoiceKeyError = Texts.VoiceKeyIsPause(Shortcut.Name(mods, key));
+            Refresh();
+        }
         else
         {
             StopRecording();
-            App.OnMain(() => App.Change(s => s.VoiceKey = vk));   // it writes a file: not inside the hook
+            App.OnMain(() => App.Change(s => (s.VoiceMods, s.VoiceKey) = (mods, key)));   // it writes a file: not inside the hook
         }
         return true;
     }
@@ -539,6 +583,8 @@ internal static unsafe partial class Ui
                   | (Held(0x10) ? Win32.MOD_SHIFT : 0) | (Held(0x5B) || Held(0x5C) ? Win32.MOD_WIN : 0);
         if (vk == Win32.VK_ESCAPE && mods == 0) { HotkeyError = null; StopRecording(); return; }
         if (!Shortcut.Allowed(mods, (uint)vk)) { HotkeyError = Texts.HotkeyNeedsModifier; Refresh(); return; }
+        // VoiceType would take the keys before the shortcut saw them.
+        if (S.VoiceType && mods == S.VoiceMods && (uint)vk == S.VoiceKey) { HotkeyError = Texts.HotkeyIsVoice(Shortcut.Name(mods, (uint)vk)); Refresh(); return; }
         Recording = false;
         HotkeyError = App.SetHotkey(mods, (uint)vk) ? null : Texts.HotkeyTaken(Shortcut.Name(mods, (uint)vk));
         Refresh();

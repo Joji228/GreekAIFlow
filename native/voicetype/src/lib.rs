@@ -74,8 +74,8 @@ pub extern "C" fn vt_stop() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn vt_settings(language: i32, live: i32, key: u32, double: i32, sound: i32) {
-    keys::hold_with(key, double != 0);
+pub extern "C" fn vt_settings(language: i32, live: i32, key: u32, mods: u32, double: i32, sound: i32) {
+    keys::hold_with(key, mods, double != 0);
     LANGUAGE.store(language as u8, SeqCst);
     LIVE.store(live != 0, SeqCst);
     SOUND.store(sound != 0, SeqCst);

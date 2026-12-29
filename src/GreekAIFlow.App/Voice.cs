@@ -1,11 +1,12 @@
 using System.IO.Compression;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 namespace GreekAIFlow.App;
 
 /// <summary>
-/// VoiceType: hold a key (left Alt at first), speak Greek or English (also mixed), let go. Optional: the speech models are downloaded only
+/// VoiceType: hold a key or a combination (left Alt at first), speak Greek or English (also mixed), let go. Optional: the speech models are downloaded only
 /// when the user asks for them, and nothing of it is loaded while it is off. The microphone, the recognition, the typing
 /// and the pill on the screen are in native/voicetype (Rust); here are its models, its state and its key.
 /// </summary>
@@ -124,6 +125,21 @@ internal static partial class Voice
     /// </summary>
     public static bool KeyAllowed(uint vk) => vk is 0xA4 or 0xA3 or 0x14 or (>= 0x70 and <= 0x87) or 0x2D or 0x13 or 0x91 or 0x5D;
 
+    /// <summary>
+    /// What can be held: one key from <see cref="KeyAllowed"/> (no modifiers), two or more modifiers (vk 0), or a key with
+    /// modifiers, under the pause shortcut's rule. Not Alt+Shift, which changes the keyboard language, nor the keys of
+    /// copy, paste, cut, undo, select all, lock, switching windows and closing one.
+    /// </summary>
+    public static bool Allowed(uint mods, uint vk)
+    {
+        if (mods == 0) return KeyAllowed(vk);
+        if (vk == 0) return BitOperations.PopCount(mods) >= 2 && mods != (Win32.MOD_ALT | Win32.MOD_SHIFT);
+        if (vk == Win32.VK_ESCAPE || vk != 0x14 && Shortcut.IsModifier((int)vk)) return false;
+        if (mods == Win32.MOD_CONTROL && vk is 'C' or 'V' or 'X' or 'Z' or 'A' || mods == Win32.MOD_WIN && vk == 'L') return false;
+        if (mods == Win32.MOD_ALT && vk is 0x09 or 0x73) return false;   // Alt+Tab, Alt+F4
+        return Shortcut.Allowed(mods, vk);
+    }
+
     // ------------------------------------------------------------------ on and off
 
     public static State Now { get; private set; }
@@ -149,7 +165,7 @@ internal static partial class Voice
         }
         try
         {
-            vt_settings(s.VoiceLanguage, s.VoiceLive ? 1 : 0, s.VoiceKey, s.VoiceDouble ? 1 : 0, s.VoiceSound ? 1 : 0);
+            vt_settings(s.VoiceLanguage, s.VoiceLive ? 1 : 0, s.VoiceKey, s.VoiceMods, s.VoiceDouble ? 1 : 0, s.VoiceSound ? 1 : 0);
             if (Now != State.Off) return;
             Now = State.Loading;
             string folder = Folder;
@@ -222,7 +238,7 @@ internal static partial class Voice
     // A DLL beside the exe in local builds; linked into the exe in the released one (see the project file).
     [LibraryImport("voicetype")] private static unsafe partial void vt_start(ushort* folder, nuint length, delegate* unmanaged<int, int, void> events);
     [LibraryImport("voicetype")] private static unsafe partial void vt_stop();
-    [LibraryImport("voicetype")] private static unsafe partial void vt_settings(int language, int live, uint key, int twice, int sound);
+    [LibraryImport("voicetype")] private static unsafe partial void vt_settings(int language, int live, uint key, uint mods, int twice, int sound);
     [LibraryImport("voicetype")] private static unsafe partial int vt_key(uint vk, uint scan, uint flags, uint time, int down);
     [LibraryImport("voicetype")] private static unsafe partial int vt_copy_last();
     [LibraryImport("voicetype")] private static unsafe partial nuint vt_error(ushort* to, nuint room);

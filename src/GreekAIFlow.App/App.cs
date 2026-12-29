@@ -354,6 +354,7 @@ internal static unsafe class App
         if (!_settings.Welcomed) Ui.Open(Page.Home, onboarding: true);   // first run: the welcome steps
         else if (open != null) Ui.Open(open.Value);
         else if (!_keyboards.HasGreek) Balloon(Texts.NoGreekTitle, Texts.NoGreek, Win32.NIIF_WARNING);
+        else AnnounceNewModel();
 
         Win32.MSG msg;
         while (Win32.GetMessage(&msg, 0, 0, 0) > 0)
@@ -362,6 +363,15 @@ internal static unsafe class App
             Win32.DispatchMessage(&msg);
         }
         return 0;
+    }
+
+    /// <summary>Tells once, by the clock, of a newer model to take the place of one in use; a click opens the offer.</summary>
+    private static void AnnounceNewModel()
+    {
+        if (Models.Offer is not { } n || !_settings.Announced.Add(n.New.Id)) return;
+        _settings.Save();
+        Balloon(Texts.NewerModelTitle, Texts.NewerModelToast(n.New.Name, n.Old.Name), Win32.NIIF_INFO);
+        _balloonFor = "model";
     }
 
     private static int Fail(string what)
@@ -403,6 +413,11 @@ internal static unsafe class App
                         _balloonFor = null;
                         Ui.Open(Page.About);
                         Updater.Install();
+                    }
+                    else if (ev == Win32.NIN_BALLOONUSERCLICK && _balloonFor == "model")
+                    {
+                        _balloonFor = null;
+                        Ui.Open(Page.Models);
                     }   // a single click does nothing, so it never pauses by accident
                     return 0;
                 case OpenMessage:
@@ -706,7 +721,7 @@ internal static unsafe class App
             _capsLock = (Win32.GetKeyState(InputPipeline.VkCapital) & 1) != 0;
             ApplySettings();   // resets the engine and checks "keep off in this app"
         }
-        if (Ui.VoiceRecording && window == Ui.Handle) return Ui.RecordVoiceKey(info->vkCode, down);
+        if (Ui.VoiceRecording && window == Ui.Handle) return Ui.RecordVoiceKey(info->vkCode, info->scanCode, down);
         if (down) _lastKeyAt = Environment.TickCount64;
         // VoiceType's key. Not in the programs where the app is kept off, nor while the window records a shortcut.
         if ((!_offHere && !Ui.Recording) || Voice.Busy)

@@ -68,6 +68,59 @@ internal static class Models
     /// <summary>How sure Epsilon 2 Spellcheck must be to change letters, and to only add an accent (as tested).</summary>
     public const double Speller2Sure = 0.85, Speller2AccentSure = 0.5;
 
+    /// <summary>A model that takes an older one's place, and why someone would want that.</summary>
+    public sealed record Newer(ModelInfo Old, ModelInfo New, Func<string> Why);
+
+    /// <summary>
+    /// Whoever has an old one of these in use is offered the new one with a pop-up: on Download it takes the old one's place
+    /// and the old one is deleted. A new model is offered by adding its line here.
+    /// </summary>
+    private static readonly Newer[] NewerModels = [new(Speller, Speller2, () => Texts.Speller2Why)];
+
+    /// <summary>The offer to make now, if any: not one already said no to, or accepted and on its way.</summary>
+    public static Newer? Offer
+    {
+        get
+        {
+            if (_settings is not { } s) return null;
+            foreach (Newer n in NewerModels)
+            {
+                // the old one in use; where the very first spellcheck model still stands in for Epsilon 1.1, that one
+                ModelInfo? used = !IsSpeller(n.Old) ? Current
+                    : !s.Spellcheck ? null
+                    : n.Old == Speller && ActiveSpeller == OldSpeller ? OldSpeller : ActiveSpeller;
+                if (used == null || used != n.Old && used != OldSpeller) continue;
+                if (!Installed(n.New) && Progress(n.New) == null && _replacing?.New != n.New && !s.Declined.Contains(n.New.Id))
+                    return n with { Old = used };
+            }
+            return null;
+        }
+    }
+
+    private static bool IsSpeller(ModelInfo m) => m == Speller || m == Speller2 || m == OldSpeller;
+
+    /// <summary>The offer accepted: once the new model is here and in use, the old one is deleted.</summary>
+    private static Newer? _replacing;
+
+    public static void Replace(Newer n)
+    {
+        _replacing = n;
+        if (IsSpeller(n.New)) ChosenSpeller = n.New;
+        else { Chosen = n.New; _wanted = n.New; }
+        Download(n.New);
+        Ui.Refresh();
+    }
+
+    /// <summary>The new model is in use: the one it replaces goes (a built-in one stays, it is part of the exe).</summary>
+    private static void Replaced(ModelInfo m)
+    {
+        if (_replacing is not { } n || n.New != m) return;
+        _replacing = null;
+        // only the model is changed: whether spelling is fixed at all stays as the user has it
+        if (IsSpeller(m)) App.Change(s => s.Spellcheck2 = m == Speller2);
+        Delete(n.Old);
+    }
+
     /// <summary>Files of models the app no longer offers: deleted from the models folder at start.</summary>
     private static readonly string[] Retired = ["epsilon-1.1-large.gafm", "epsilon-1.1-small.gafm", "cc1.gafm", "cc2-spellcheck.gafm"];
 
@@ -198,7 +251,8 @@ internal static class Models
     /// <summary>Chooses a keyboard or spellcheck model: switches to it, downloading it first if it is not here.</summary>
     public static void Pick(ModelInfo m)
     {
-        bool spell = m == Speller || m == Speller2 || m == OldSpeller;
+        bool spell = IsSpeller(m);
+        if (_replacing is { } r && IsSpeller(r.New) == spell && r.New != m) _replacing = null;   // another was picked meanwhile: keep the old one
         if (spell) ChosenSpeller = m;
         else Chosen = m;
         if (Installed(m))
@@ -223,6 +277,7 @@ internal static class Models
     public static void PickNoSpeller()
     {
         ChosenSpeller = _wantedSpeller = null;
+        _replacing = null;
         App.Change(s => s.Spellcheck = false);
     }
 
@@ -246,6 +301,7 @@ internal static class Models
                     Current = m;
                     App.UseModel(model, ms);
                     App.Change(s => s.Model = m.Id);
+                    Replaced(m);
                 });
             }
             catch (Exception e)
@@ -304,6 +360,7 @@ internal static class Models
                     Downloads.Remove(m.Id);
                     if (m == Speller || m == Speller2) App.SpellerDownloaded(m);
                     if (m == _wantedSpeller) PickSpeller(m);
+                    if (IsSpeller(m)) Replaced(m);
                     if (m == _wanted) { _wanted = null; Use(m); }
                     Ui.Refresh();
                 });

@@ -128,6 +128,16 @@ internal static class Texts
     public static string SpellerLine => T("Missing accents and spelling mistakes · 15 MB", "Τόνοι που λείπουν και ορθογραφικά λάθη · 15 MB");
     public static string Speller2Line => T("Accents, spelling and many typos · 16 MB", "Τόνοι, ορθογραφία και πολλά τυπογραφικά · 16 MB");
     public static string TypoFix => T("Fix typos", "Διόρθωση τυπογραφικών");
+
+    // The pop-up for a newer model (Models.Offer).
+    public static string NewerModelTitle => T("A newer model is ready", "Υπάρχει νεότερο μοντέλο");
+    public static string NewerModelToast(string better, string old) => T($"{better} can replace {old}. Click to see it.",
+        $"Το {better} μπορεί να αντικαταστήσει το {old}. Κάντε κλικ για να το δείτε.");
+    public static string NewerModelBody(string better, string old, string why) => T($"{better} replaces {old}. {why}\n\nOnce it has downloaded, {old} is deleted.",
+        $"Το {better} αντικαθιστά το {old}. {why}\n\nΜόλις κατέβει, το {old} διαγράφεται.");
+    public static string Speller2Why => T("It also fixes typos: a wrong, missing, extra or swapped letter.",
+        "Διορθώνει και τυπογραφικά: λάθος, ξεχασμένο, περιττό ή ανάποδο γράμμα.");
+    public static string KeepOld => T("Keep the old one", "Κρατάω το παλιό");
     public static string TypoFixDesc => T("A wrong, missing, extra or swapped letter.", "Λάθος, χαμένο, περιττό ή μετατοπισμένο γράμμα.");
     public static string InfoKeyboard => T(
         "Reads what you type and fixes words typed with the wrong keyboard language. Spelling has its own models, below.",
@@ -236,7 +246,8 @@ internal static class Texts
     public static string VoiceTitle => "VoiceType";
     public static string VoiceSub => T("Voice typing: you speak, it writes.", "Φωνητική πληκτρολόγηση: εσείς μιλάτε, η εφαρμογή γράφει.");
     /// <summary>The key to hold, as it stands in a sentence: "left Alt", "αριστερό Alt" (in Greek after "το").</summary>
-    public static string VoiceKey => App.Settings.VoiceKey switch
+    public static string VoiceKey => App.Settings.VoiceMods != 0 ? Shortcut.Name(App.Settings.VoiceMods, App.Settings.VoiceKey)
+        : App.Settings.VoiceKey switch
     {
         0xA4 => T("left Alt", "αριστερό Alt"),
         0xA3 => T("right Ctrl", "δεξί Ctrl"),
@@ -245,11 +256,15 @@ internal static class Texts
         uint vk => Shortcut.Name(0, vk),
     };
     public static string VoiceKeyTitle => T("Key to hold", "Πλήκτρο που κρατάω");
-    public static string VoiceKeyDesc => T("Click the key to choose another one.", "Κάντε κλικ στο πλήκτρο για να βάλετε άλλο.");
-    public static string VoiceKeyRecording => T("Press the new key once. Esc keeps the old one.", "Πατήστε μία φορά το νέο πλήκτρο. Με Esc μένει το παλιό.");
-    public static string VoiceKeyRefused(bool rightAlt) => rightAlt
-        ? T("Right Alt also writes characters such as €. Try right Ctrl, Caps Lock or F8.", "Το δεξί Alt γράφει και χαρακτήρες όπως το €. Δοκιμάστε δεξί Ctrl, Caps Lock ή F8.")
-        : T("You need that key for typing. Try left Alt, right Ctrl, Caps Lock or F8.", "Αυτό το χρειάζεστε για να γράφετε. Δοκιμάστε αριστερό Alt, δεξί Ctrl, Caps Lock ή F8.");
+    public static string VoiceKeyDesc => T("Click it to choose another key or combination.", "Κάντε κλικ για άλλο πλήκτρο ή συνδυασμό.");
+    public static string VoiceKeyRecording => T("Press the key or the combination once. Esc keeps the old one.", "Πατήστε μία φορά το πλήκτρο ή τον συνδυασμό. Με Esc μένει το παλιό.");
+    public static string VoiceKeyRefused(string? combination, bool rightAlt) => combination != null
+        ? T($"{combination} is needed for something else. Try Ctrl+Win, Ctrl+Space or F8.", $"Το {combination} χρειάζεται για άλλη δουλειά. Δοκιμάστε Ctrl+Win, Ctrl+Space ή F8.")
+        : rightAlt
+        ? T("Right Alt also writes characters such as €. Try right Ctrl, Ctrl+Win or F8.", "Το δεξί Alt γράφει και χαρακτήρες όπως το €. Δοκιμάστε δεξί Ctrl, Ctrl+Win ή F8.")
+        : T("You need that key for typing. Try left Alt, Ctrl+Win or F8.", "Αυτό το χρειάζεστε για να γράφετε. Δοκιμάστε αριστερό Alt, Ctrl+Win ή F8.");
+    public static string VoiceKeyIsPause(string name) => T($"{name} pauses the app. Try another one.", $"Το {name} κάνει παύση στην εφαρμογή. Δοκιμάστε άλλο.");
+    public static string HotkeyIsVoice(string name) => T($"{name} is VoiceType's key. Try another one.", $"Το {name} είναι το πλήκτρο του VoiceType. Δοκιμάστε άλλο.");
     public static string VoiceMenu => T("VoiceType: type with your voice", "VoiceType: γράψιμο με τη φωνή");
     public static string VoiceCopy => T("Copy the last thing I said", "Αντιγραφή όσων είπα τελευταία");
     public static string VoiceOfferTitle => T("Talk instead of typing", "Μιλήστε αντί να πληκτρολογείτε");

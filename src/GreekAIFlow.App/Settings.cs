@@ -39,8 +39,10 @@ internal sealed class Settings
     public int VoiceLanguage;
     /// <summary>The text appears while speaking, and is corrected on release.</summary>
     public bool VoiceLive = true;
-    /// <summary>The key to hold while speaking (left Alt at first).</summary>
+    /// <summary>The key to hold while speaking (left Alt at first). With <see cref="VoiceMods"/>: the combination's key, 0 if none.</summary>
     public uint VoiceKey = Voice.DefaultKey;
+    /// <summary>The modifiers (MOD_ flags) of a combination to hold instead of one key; 0: <see cref="VoiceKey"/> alone.</summary>
+    public uint VoiceMods;
     /// <summary>A double tap of that key records hands-free, until it is pressed again.</summary>
     public bool VoiceDouble = true;
     /// <summary>A soft thump as it starts and stops listening.</summary>
@@ -49,6 +51,8 @@ internal sealed class Settings
     /// <summary>A test copy keeps its settings and models in this folder, and runs beside the normal one.</summary>
     public static readonly string? TestHome = Environment.GetEnvironmentVariable("GREEKAIFLOW_HOME") is { Length: > 0 } home ? home : null;
     public SortedSet<string> OffIn = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Newer models (file names) the user said no to, and those a notification has already told of.</summary>
+    public SortedSet<string> Declined = new(StringComparer.OrdinalIgnoreCase), Announced = new(StringComparer.OrdinalIgnoreCase);
 
     public static string Folder => TestHome ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GreekAIFlow");
     private static string File => Path.Combine(Folder, "settings.ini");
@@ -63,6 +67,7 @@ internal sealed class Settings
         {
             if (!System.IO.File.Exists(File)) return s;
             bool? features = null, typoFix = null, spellcheck2 = null;
+            uint holdKey = Voice.DefaultKey, holdMods = 0;
             // Up to 0.6.13 these two were developer features: the typo search, and the second spellcheck model under test.
             bool devSearch = true, devSpell2 = false;
             foreach (string line in System.IO.File.ReadAllLines(File))
@@ -102,14 +107,22 @@ internal sealed class Settings
                     case "voicetype": s.VoiceType = flag; break;
                     case "voicetype_language": if (int.TryParse(value, out int spoken)) s.VoiceLanguage = Math.Clamp(spoken, 0, 2); break;
                     case "voicetype_live": s.VoiceLive = flag; break;
-                    case "voicetype_key": if (uint.TryParse(value, out uint hold) && Voice.KeyAllowed(hold)) s.VoiceKey = hold; break;
+                    case "voicetype_key": if (uint.TryParse(value, out uint hold) && hold < 256) holdKey = hold; break;
+                    case "voicetype_mods": if (uint.TryParse(value, out uint with)) holdMods = with & 0xF; break;
                     case "voicetype_double": s.VoiceDouble = flag; break;
                     case "voicetype_sound": s.VoiceSound = flag; break;
+                    case "declined_models":
+                        foreach (string id in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) s.Declined.Add(id);
+                        break;
+                    case "announced_models":
+                        foreach (string id in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) s.Announced.Add(id);
+                        break;
                     case "off_in":
                         foreach (string app in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) s.OffIn.Add(app);
                         break;
                 }
             }
+            if (Voice.Allowed(holdMods, holdKey)) (s.VoiceMods, s.VoiceKey) = (holdMods, holdKey);
             // Up to 0.6.11 developer mode had no switch of its own: whoever had it on keeps what they were testing.
             s.DevFeatures = features ?? s.Developer;
             // What someone had on in developer mode stays on now that both are on the Models page.
@@ -131,7 +144,8 @@ internal sealed class Settings
             System.IO.File.WriteAllText(File,
                 $"on={B(On)}\nspelling={B(Spelling)}\nswitch_keyboard={B(SwitchKeyboard)}\nswap_on_double_shift={B(SwapOnDoubleShift)}\n" +
                 $"hotkey={B(Hotkey)}\nhotkey_keys={HotkeyMods},{HotkeyVk}\nwelcomed={B(Welcomed)}\nsureness={Sureness}\nspellcheck_model={B(Spellcheck)}\nremember_undone={B(RememberUndone)}\nfixes_total={FixesTotal}\nlanguage={Language}\nmodel={Model}\ndeveloper={B(Developer)}\ndeveloper_features={B(DevFeatures)}\ntypo_fix={B(TypoFix)}\nspellcheck_2={B(Spellcheck2)}\n" +
-                $"voicetype={B(VoiceType)}\nvoicetype_language={VoiceLanguage}\nvoicetype_live={B(VoiceLive)}\nvoicetype_key={VoiceKey}\nvoicetype_double={B(VoiceDouble)}\nvoicetype_sound={B(VoiceSound)}\n" +
+                $"voicetype={B(VoiceType)}\nvoicetype_language={VoiceLanguage}\nvoicetype_live={B(VoiceLive)}\nvoicetype_key={VoiceKey}\nvoicetype_mods={VoiceMods}\nvoicetype_double={B(VoiceDouble)}\nvoicetype_sound={B(VoiceSound)}\n" +
+                $"declined_models={string.Join(",", Declined)}\nannounced_models={string.Join(",", Announced)}\n" +
                 $"off_in={string.Join(",", OffIn)}\n");
         }
         catch (Exception e) { App.Log(e); }

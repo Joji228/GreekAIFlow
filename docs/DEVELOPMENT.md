@@ -684,7 +684,20 @@ Test sets in the app's engine, no time limits, before -> after:
 | Epsilon 1.1 Spellcheck | 341 -> 371 | 2,222 -> 2,246 | 2 fewer |
 
 New installs, and anyone with no spellcheck model yet, are offered Epsilon 2 Spellcheck; nothing downloads until they press
-Download. Whoever has Epsilon 1.1 Spellcheck keeps it.
+Download. Whoever has Epsilon 1.1 Spellcheck keeps it until they accept the offer below.
+
+**A pop-up for newer models (owner, 29 Dec).** `Models.NewerModels` lists which model takes which one's place (now: Epsilon 2
+Spellcheck for Epsilon 1.1, also offered to whoever still has Epsilon 1). While the old one is in use, the window shows the
+offer and a start by the clock tells of it once in a notification. **Download** fetches the new one (checked and loaded like any
+model), switches to it and only then deletes the old one. **Keep the old one** is remembered (`declined_models`); closing
+with Esc asks again at the next start. A later model is offered by adding one line there. Built-in models are never deleted.
+
+**A combination as VoiceType's key (owner, 29 Dec).** One key as before, two or more modifiers (Ctrl+Win), or modifiers and a
+key (Ctrl+Space). `Voice.Allowed` refuses right Alt (AltGr), Alt+Shift (language switch), Ctrl+C/V/X/Z/A, Win+L, Alt+Tab,
+Alt+F4 and the pause shortcut. When the combination is complete, its last key is kept and the others are let go for the other
+programs (a mask key first, so no Start menu or menu bar opens): the text is then typed with no modifier held. Another key
+within 0.6 s means it was a shortcut, and all of them are passed on (`keys.rs`, `handle_combination`). Checked with unit tests
+and with a real keyboard hook under Wine; not yet on real Windows with the speech models.
 
 With Epsilon 2: 44 mistakes newly fixed, 2 fixes lost, and 7 mistakes that were left as typed now become another wrong word.
 Of the 7 different correct words newly changed, 5 were mistakes in the test text itself; 2 are old forms (Εκαμες, εδούλευα).

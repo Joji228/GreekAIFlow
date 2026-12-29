@@ -46,7 +46,7 @@
 | **Ctrl+Alt+G** | Pause or resume |
 | **Backspace twice** | Undo a fix |
 | **Shift twice** | Swap the last word to the other language |
-| **Hold left Alt**, or the key you choose | Speak (when VoiceType is on); **Esc** cancels |
+| **Hold left Alt**, or the key or combination you choose | Speak (when VoiceType is on); **Esc** cancels |
 | **Double-tap** that key | Speak without holding it; tap once to stop |
 
 Spelling fixes are off until you turn them on. Updates install from inside the app; uninstall from **About**.

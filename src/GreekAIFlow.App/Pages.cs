@@ -773,6 +773,7 @@ internal static partial class Ui
             Dialog.ConfirmDelete => Texts.DeleteTitle(_deleteTarget?.Name ?? ""),
             Dialog.ConfirmDeleteVoice => Texts.VoiceDeleteTitle,
             Dialog.ConfirmUninstall => Texts.UninstallTitle,
+            Dialog.NewerModel => Texts.NewerModelTitle,
             _ => _removedOk ? Texts.RemovedTitle : Texts.RemovedPartlyTitle,
         };
         string body = _dialog switch
@@ -781,6 +782,7 @@ internal static partial class Ui
             Dialog.ConfirmDelete => Texts.DeleteOwnBody,
             Dialog.ConfirmDeleteVoice => Texts.VoiceDeleteBody,
             Dialog.ConfirmUninstall => Texts.UninstallBody(App.ExeName),
+            Dialog.NewerModel => Texts.NewerModelBody(_offer!.New.Name, _offer.Old.Name, _offer.Why()),
             _ => Texts.RemovedBody(App.ExeName),
         };
         string[] paragraphs = body.Split("\n\n");
@@ -811,6 +813,23 @@ internal static partial class Ui
                 Refresh();
             }, danger: true);
             Button(c, "dlg:cancel", new RectF(box.Right - 28 - uw - 10 - cw, by, cw, 36), Texts.Cancel, false, () => { _dialog = Dialog.None; Refresh(); });
+        }
+        else if (_dialog == Dialog.NewerModel)
+        {
+            string get = Texts.DownloadSize(_offer!.New.Bytes);
+            float gw = ButtonWidth(c, get), kw = ButtonWidth(c, Texts.KeepOld);
+            Button(c, "dlg:get", new RectF(box.Right - 28 - gw, by, gw, 36), get, true, () =>
+            {
+                Models.Replace(_offer!);
+                _dialog = Dialog.None;
+                Go(Page.Models);   // where the download shows
+            });
+            Button(c, "dlg:keep", new RectF(box.Right - 28 - gw - 10 - kw, by, kw, 36), Texts.KeepOld, false, () =>
+            {
+                _dialog = Dialog.None;
+                App.Change(s => s.Declined.Add(_offer!.New.Id));
+                Refresh();
+            });
         }
         else
         {

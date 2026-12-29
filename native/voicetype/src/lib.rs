@@ -196,7 +196,7 @@ impl Voice {
 
 fn worker(dir: &std::path::Path, rx: Receiver<Cmd>, events: Events) {
     let t = Instant::now();
-    let e = match Engine::load(dir, 4) {
+    let e = match Engine::load(dir, 4, 2) {
         Ok(e) => e,
         Err(m) => {
             *ERROR.lock().unwrap() = m;

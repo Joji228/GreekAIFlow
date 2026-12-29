@@ -12,11 +12,13 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn load(dir: &Path, threads: usize) -> Result<Engine, String> {
+    /// `calm`: threads while the key is held, when nobody waits; `threads`: after it, for the final text.
+    pub fn load(dir: &Path, threads: usize, calm: usize) -> Result<Engine, String> {
         let vad = dir.join("silero_vad.onnx");
         let load = |f: &str| -> Result<Models, String> {
             let mut m = Models::load_file(dir.join(f), &vad).map_err(|e| format!("{f}: {e}"))?;
             m.set_threads(threads);
+            m.set_calm_threads(calm);
             Ok(m)
         };
         let el = load("el.tzf")?;
@@ -30,6 +32,11 @@ impl Engine {
 
     pub fn models(&self, lang: &str) -> &Models {
         if lang == "el" { &self.el } else { &self.en }
+    }
+
+    fn calm(&self, on: bool) {
+        self.el.set_calm(on);
+        self.en.set_calm(on);
     }
 
     pub fn live(&self, lang: &str) -> Result<tinyasr::Session<'_>, String> {
@@ -145,6 +152,7 @@ impl<'e> Dictation<'e> {
 
     /// Does the work waiting for the audio so far.
     pub fn step(&mut self) {
+        self.e.calm(true);
         if !self.forced {
             let due = CHECKS.iter().take_while(|&&s| self.seconds() >= s).count();
             if due > self.checks {
@@ -221,6 +229,7 @@ impl<'e> Dictation<'e> {
     /// The key was released. None: nothing was said.
     pub fn finish(mut self) -> Option<(String, &'static str, f32)> {
         self.live.clear();
+        self.e.calm(false);
         let grown = self.audio.len() as f32 > self.checked_at as f32 * 1.25;
         if !self.forced && (self.base.is_none() || (self.checked_at < 160_000 && grown)) {
             self.check();

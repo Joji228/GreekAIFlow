@@ -151,6 +151,9 @@ pub struct Models {
     pub(crate) para: Option<tinypar::TinyPar>,
     #[cfg(feature = "std")]
     exec: Option<alloc::sync::Arc<par::Exec>>,
+    /// GreekAIFlow: fewer threads, for work nobody waits for (`set_calm`).
+    #[cfg(feature = "std")]
+    calm: (core::sync::atomic::AtomicBool, Option<alloc::sync::Arc<par::Exec>>),
 }
 
 impl Models {
@@ -161,6 +164,8 @@ impl Models {
             para: None,
             #[cfg(feature = "std")]
             exec: None,
+            #[cfg(feature = "std")]
+            calm: Default::default(),
         })
     }
 
@@ -174,6 +179,8 @@ impl Models {
             vad: Vad::from_onnx(&vad_bytes)?,
             para: None,
             exec: None,
+            #[cfg(feature = "std")]
+            calm: Default::default(),
         })
     }
 
@@ -216,6 +223,17 @@ impl Models {
         self.exec = (threads > 1).then(|| alloc::sync::Arc::new(par::Exec::Pool(par::Pool::new(threads))));
     }
 
+    /// GreekAIFlow: the threads used while `set_calm(true)`. The results are the same, for less CPU.
+    #[cfg(feature = "std")]
+    pub fn set_calm_threads(&mut self, threads: usize) {
+        self.calm.1 = (threads > 1).then(|| alloc::sync::Arc::new(par::Exec::Pool(par::Pool::new(threads))));
+    }
+
+    #[cfg(feature = "std")]
+    pub fn set_calm(&self, on: bool) {
+        self.calm.0.store(on, core::sync::atomic::Ordering::Relaxed);
+    }
+
     /// Run the bigger steps through the host's parallel-for instead: `f(n, task)` must call `task(i)` for every i in
     /// 0..n, possibly at the same time, and return when all have finished. `threads`: how many it runs at once (steps
     /// too small to be worth splitting stay on one thread).
@@ -227,7 +245,7 @@ impl Models {
     /// Runs `body` with this instance's threads.
     fn with_threads<R>(&self, body: impl FnOnce() -> R) -> R {
         #[cfg(feature = "std")]
-        let r = par::enter(self.exec.as_ref(), body);
+        let r = par::enter(if self.calm.0.load(core::sync::atomic::Ordering::Relaxed) { self.calm.1.as_ref() } else { self.exec.as_ref() }, body);
         #[cfg(not(feature = "std"))]
         let r = body();
         pool::clear(); // the pass's temporary buffers

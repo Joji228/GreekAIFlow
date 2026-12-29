@@ -131,7 +131,7 @@ mod tests {
     #[ignore]
     fn record() {
         let var = |v: &str| std::env::var(v).expect(v);
-        let e = Engine::load(var("VOICETYPE_MODELS").as_ref(), 4).unwrap();
+        let e = Engine::load(var("VOICETYPE_MODELS").as_ref(), 4, 2).unwrap();
         for name in var("VOICETYPE_PLAY").split(',') {
             let x: Vec<f32> = name.split('+').flat_map(|c| read_wav(format!("{}/{c}.wav", var("VOICETYPE_CLIPS")).as_ref()).unwrap()).collect();
             let (mut d, mut fed, mut now, mut out) = (Dictation::new(&e, None, true), 0, 0f32, String::new());
@@ -160,7 +160,7 @@ mod tests {
     #[ignore]
     fn play() {
         let var = |v: &str| std::env::var(v).expect(v);
-        let e = Engine::load(var("VOICETYPE_MODELS").as_ref(), 4).unwrap();
+        let e = Engine::load(var("VOICETYPE_MODELS").as_ref(), 4, 2).unwrap();
         let steady = var("VOICETYPE_STEADY") != "0";
         let x = read_wav(format!("{}/{}.wav", var("VOICETYPE_CLIPS"), var("VOICETYPE_PLAY")).as_ref()).unwrap();
         let (mut d, mut s, mut fed, mut spent, mut calls) = (Dictation::new(&e, None, true), Steady::default(), 0, 0f64, 0);

@@ -9,7 +9,7 @@ fn var(v: &str) -> String {
 }
 
 fn engine() -> Engine {
-    Engine::load(var("VOICETYPE_MODELS").as_ref(), std::env::var("VOICETYPE_THREADS").map_or(4, |t| t.parse().unwrap())).unwrap()
+    Engine::load(var("VOICETYPE_MODELS").as_ref(), std::env::var("VOICETYPE_THREADS").map_or(4, |t| t.parse().unwrap()), std::env::var("VOICETYPE_CALM").map_or(2, |t| t.parse().unwrap())).unwrap()
 }
 
 /// When each word is said, by the model of its own language. AUDIT_LIST: lines "name<TAB>el|en<TAB>wav"; result in AUDIT_OUT.
@@ -63,7 +63,9 @@ fn texts() {
 #[test]
 #[ignore]
 fn speed() {
+    let t = Instant::now();
     let e = engine();
+    println!("RESULT load {} ms", t.elapsed().as_millis());
     let live = var("AUDIT_LIVE") != "0";
     println!("RESULT ready");
     std::thread::sleep(Duration::from_millis(1500));

@@ -32,4 +32,19 @@
     <DirectPInvoke Include="gafmath" />
     <NativeLibrary Include="$(MSBuildThisFileDirectory)../../native/gafmath.lib" />
   </ItemGroup>
+  <!-- VoiceType's speech library, in Rust. For a release: native\voicetype.cmd (the GitHub build runs it) makes voicetype.lib,
+       linked into the exe. For local builds: "cargo build" in native\voicetype makes a DLL, copied beside the exe.
+       With neither, the VoiceType page says that it could not start; everything else works. -->
+  <PropertyGroup>
+    <VoiceLib>$(MSBuildThisFileDirectory)../../native/voicetype.lib</VoiceLib>
+    <VoiceDll>$(MSBuildThisFileDirectory)../../native/voicetype/target/release/voicetype.dll</VoiceDll>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(VoiceLib)')">
+    <DirectPInvoke Include="voicetype" />
+    <NativeLibrary Include="$(VoiceLib)" />
+    <LinkerArg Include="ntdll.lib;userenv.lib;ws2_32.lib;dbghelp.lib;synchronization.lib" />
+  </ItemGroup>
+  <ItemGroup Condition="!Exists('$(VoiceLib)') And Exists('$(VoiceDll)')">
+    <None Include="$(VoiceDll)" Link="voicetype.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

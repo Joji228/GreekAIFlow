@@ -14,7 +14,7 @@ internal static class Program
         if (feed >= 0 && feed + 1 < args.Length) Updater.FeedOverride = args[feed + 1];
         int from = Array.IndexOf(args, "--updated-from");
         if (from >= 0 && from + 1 < args.Length) App.UpdatedFrom = args[from + 1];
-        using var single = new Mutex(true, @"Local\GreekAIFlow", out bool first);
+        using var single = new Mutex(true, Settings.TestHome == null ? @"Local\GreekAIFlow" : @"Local\GreekAIFlow.Test", out bool first);
         if (!first && App.UpdatedFrom != null)
         {
             // Started by the old version's update: wait for it to exit.
@@ -172,6 +172,7 @@ internal static class Program
         // Epsilon 2 picked; the typo search stays off, as it starts.
         var settings = new Settings { Developer = true, Spelling = true, Spellcheck2 = true, Welcomed = true };
         App.PreparePages(settings, model, loadMs);
+        Voice.Pretend = false;
         foreach (string language in new[] { "en", "el" })
         {
             Texts.Use(language);
@@ -183,6 +184,16 @@ internal static class Program
                     report?.AppendLine($"{language} {page,-10} {scale:0.00}x {height,6:0} of {Ui.H:0}");
                     if (height > Ui.H) tall.Add($"{language} {page} {scale}x: {height:0}");
                 }
+            // The VoiceType page with its models on this PC (above, as it is without them).
+            Voice.Pretend = true;
+            foreach (float scale in new[] { 1f, 1.25f, 1.5f, 2f })
+            {
+                string? picture = folder != null && scale == 2 ? Path.Combine(folder, $"{language}-VoiceType-ready.bmp") : null;
+                float height = Ui.PageHeight(Page.VoiceType, scale, picture);
+                report?.AppendLine($"{language} voice on  {scale:0.00}x {height,6:0} of {Ui.H:0}");
+                if (height > Ui.H) tall.Add($"{language} VoiceType on {scale}x: {height:0}");
+            }
+            Voice.Pretend = false;
             // The two drop-down lists of the Models page, open: each must fit the window.
             foreach (string box in new[] { "sel:kb", "sel:sp" })
                 foreach (float scale in new[] { 1f, 1.25f, 1.5f, 2f })
@@ -196,6 +207,7 @@ internal static class Program
                 Ui.PageHeight(Page.Models, 2, Path.Combine(folder, $"{language}-Models-note.bmp"), "i:s:typos");
         }
         Texts.Use("");
+        Voice.Pretend = null;
         return string.Join("; ", tall);
     }
 

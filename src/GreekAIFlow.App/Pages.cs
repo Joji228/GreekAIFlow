@@ -6,7 +6,7 @@ namespace GreekAIFlow.App;
 internal static partial class Ui
 {
     private const float X0 = Side + 36, CW = W - X0 - 36;
-    private static readonly string[] Numerals = ["αʹ", "βʹ", "γʹ", "δʹ", "εʹ", "στʹ"];
+    private static readonly string[] Numerals = ["αʹ", "βʹ", "γʹ", "δʹ", "εʹ", "στʹ", "ζʹ"];
 
     private static Settings S => App.Settings;
 
@@ -77,6 +77,7 @@ internal static partial class Ui
             case Page.Typing: DrawTyping(c); break;
             case Page.Exceptions: DrawExceptions(c); break;
             case Page.Models: DrawModels(c); break;
+            case Page.VoiceType: DrawVoiceType(c); break;
             case Page.About: DrawAbout(c); break;
             case Page.Developer: DrawDeveloper(c); break;
         }
@@ -463,7 +464,80 @@ internal static partial class Ui
         return r.Right + 6;
     }
 
-    // ------------------------------------------------------------------ στʹ developer
+    // ------------------------------------------------------------------ εʹ voicetype
+
+    /// <summary>Dictation: before its models are here, what it is and a button to get them; after, its settings.</summary>
+    private static void DrawVoiceType(Canvas c)
+    {
+        float y = Header(c, Texts.VoiceTitle, Texts.VoiceSub);
+        if (!Voice.Installed) { DrawVoiceOffer(c, y); return; }
+
+        (string Id, string Title, string Desc, bool On, Action Flip)[] rows =
+        [
+            ("v:on", Texts.VoiceSwitch, Texts.VoiceState(Voice.Now), S.VoiceType, () => App.Change(s => s.VoiceType = !s.VoiceType)),
+            ("v:live", Texts.VoiceLive, Texts.VoiceLiveDesc, S.VoiceLive, () => App.Change(s => s.VoiceLive = !s.VoiceLive)),
+        ];
+        y = Rows(c, y, rows) + 16;
+
+        y = Label(c, Texts.VoiceLanguage, X0, y);
+        Segmented(c, "v:lang", X0, y, CW, Texts.VoiceLanguages, S.VoiceLanguage, k => App.Change(s => s.VoiceLanguage = k));
+        y += 38 + 16;
+
+        var tryCard = new RectF(X0, y, CW, 16 + 20 + 10 + 42 + 16);
+        Card(c, tryCard);
+        c.Line(Texts.VoiceTry, new RectF(X0 + 18, y + 16, CW - 36, 20), Font.BodyBold, Pal.Cream);
+        TryBox(c, new RectF(X0 + 16, tryCard.Bottom - 58, CW - 32, 42));
+        y = tryCard.Bottom + 14;
+
+        // The models: whose they are, how large, and a way to remove them.
+        float left = DeleteLink(c, "v:delete", X0 + CW, y + 14, () => { _dialog = Dialog.ConfirmDeleteVoice; _focus = "dlg:cancel"; Refresh(); });
+        VoiceCredit(c, y, left - X0 - 12);
+    }
+
+    private static void VoiceCredit(Canvas c, float y, float w)
+    {
+        float hover = HoverOf("v:about");
+        float h = c.Text(Texts.VoiceModels(Voice.DiskBytes), X0, y + 5, w, Font.Small, Pal.Mix(Pal.Stone, Pal.ClayHi, hover));
+        var r = new RectF(X0, y + 5, w, h);
+        Hotspot("v:about", r, () => App.Open(Voice.AboutUrl));
+        FocusRing(c, "v:about", r, 6);
+    }
+
+    private static void DrawVoiceOffer(Canvas c, float y)
+    {
+        const float pad = 18, dot = 16;
+        float w = CW - 2 * pad;
+        string[] points = Texts.VoicePoints;
+        float offerH = c.Measure(Texts.VoiceOffer, Font.Body, w).H;
+        float pointsH = points.Sum(p => c.Measure(p, Font.Body, w - dot).H + 6);
+        var card = new RectF(X0, y, CW, pad + 24 + offerH + 12 + pointsH + 12 + 36 + pad);
+        Card(c, card);
+        y += pad;
+        c.Text(Texts.VoiceOfferTitle, X0 + pad, y, w, Font.H2, Pal.Cream);
+        y += 26;
+        y += c.Text(Texts.VoiceOffer, X0 + pad, y, w, Font.Body, Pal.Text2) + 12;
+        foreach (string p in points)
+        {
+            c.Circle(X0 + pad + 4, y + 10, 2.5f, Pal.Clay);
+            y += c.Text(p, X0 + pad + dot, y, w - dot, Font.Body, Pal.Text2) + 6;
+        }
+        y = card.Bottom - pad - 36;
+        if (Voice.Progress is int percent)
+        {
+            c.Line(Texts.Downloading(percent), new RectF(X0 + pad, y, w, 22), Font.BodyBold, Pal.Cream);
+            var track = new RectF(X0 + pad, y + 28, w, 4);
+            c.Fill(track, Pal.OffTrack, 2);
+            c.Fill(new RectF(track.X, track.Y, track.W * percent / 100f, 4), Pal.Clay, 2);
+        }
+        else
+        {
+            float next = ButtonAt(c, "v:get", X0 + pad, y, Voice.DownloadFailed ? Texts.Retry : Texts.VoiceDownload(Voice.DownloadBytes), true, Voice.Download);
+            if (Voice.DownloadFailed) c.Line(Texts.VoiceDownloadFailed, new RectF(next + 4, y, X0 + CW - pad - next, 36), Font.Small, Pal.Ochre);
+        }
+        VoiceCredit(c, card.Bottom + 9, CW);
+    }
+
+    // ------------------------------------------------------------------ ζʹ developer
 
     private static void DrawDeveloper(Canvas c)
     {
@@ -490,7 +564,7 @@ internal static partial class Ui
         App.Change(s => s.DevFeatures = on);
     }
 
-    // ------------------------------------------------------------------ εʹ about
+    // ------------------------------------------------------------------ στʹ about
 
     // The hidden switch: 7 clicks on the version line, each within 2 seconds of the last. Every click flashes the line,
     // and from the third one it says how many are left.
@@ -627,12 +701,13 @@ internal static partial class Ui
     {
         c.Fill(new RectF(0, 0, W, H), 0xC0100C0A);
         const float dw = 460;
-        bool models = _dialog is Dialog.ConfirmKeepOne or Dialog.ConfirmDelete;
+        bool models = _dialog is Dialog.ConfirmKeepOne or Dialog.ConfirmDelete or Dialog.ConfirmDeleteVoice;
         bool confirm = _dialog == Dialog.ConfirmUninstall || models;
         string title = _dialog switch
         {
             Dialog.ConfirmKeepOne => Texts.KeepOneTitle,
             Dialog.ConfirmDelete => Texts.DeleteTitle(_deleteTarget?.Name ?? ""),
+            Dialog.ConfirmDeleteVoice => Texts.VoiceDeleteTitle,
             Dialog.ConfirmUninstall => Texts.UninstallTitle,
             _ => _removedOk ? Texts.RemovedTitle : Texts.RemovedPartlyTitle,
         };
@@ -640,6 +715,7 @@ internal static partial class Ui
         {
             Dialog.ConfirmKeepOne => Texts.KeepOneBody(Models.Others().Select(m => m.Name), Models.Current.Name),
             Dialog.ConfirmDelete => Texts.DeleteOwnBody,
+            Dialog.ConfirmDeleteVoice => Texts.VoiceDeleteBody,
             Dialog.ConfirmUninstall => Texts.UninstallBody(App.ExeName),
             _ => Texts.RemovedBody(App.ExeName),
         };
@@ -660,6 +736,7 @@ internal static partial class Ui
             Button(c, "dlg:uninstall", new RectF(box.Right - 28 - uw, by, uw, 36), yes, false, () =>
             {
                 if (_dialog == Dialog.ConfirmKeepOne) { Models.KeepOnlyCurrent(); _dialog = Dialog.None; }
+                else if (_dialog == Dialog.ConfirmDeleteVoice) { Voice.Delete(); _dialog = Dialog.None; }
                 else if (_dialog == Dialog.ConfirmDelete) { if (_deleteTarget != null) Models.Delete(_deleteTarget); _deleteTarget = null; _dialog = Dialog.None; }
                 else
                 {

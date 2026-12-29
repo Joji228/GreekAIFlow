@@ -31,6 +31,12 @@ MODELS
   Fix typos (off unless you turn it on) looks harder for a slipped letter;
   it takes a little longer per word. Point at an (i) to read about each.
 
+VOICETYPE (optional)
+  Write by speaking: open VoiceType in the window and download its speech
+  models (75 MB). Then hold left Alt, speak Greek, English or both, and
+  let go. Esc cancels. Your voice stays on this PC. Off or without the
+  models, left Alt is a normal key and no memory is used.
+
 UPDATES
   The app checks for a new version when it starts, when the PC wakes
   and every day at 10:00. When one is out, click the note by the clock,
@@ -87,6 +93,13 @@ Windows 10 και 11, 64-bit.
   Η Διόρθωση τυπογραφικών (κλειστή αν δεν την ανοίξετε) ψάχνει πιο
   επίμονα για ένα λάθος γράμμα· θέλει λίγο περισσότερο χρόνο ανά λέξη.
   Δείξτε ένα (i) για να διαβάσετε για το καθένα.
+
+VOICETYPE (προαιρετικό)
+  Γράψτε μιλώντας: ανοίξτε το VoiceType στο παράθυρο και κατεβάστε τα
+  μοντέλα ομιλίας (75 MB). Μετά κρατήστε το αριστερό Alt, μιλήστε
+  ελληνικά, αγγλικά ή και τα δύο, και αφήστε το. Το Esc ακυρώνει. Η φωνή
+  σας μένει σε αυτόν τον υπολογιστή. Κλειστό ή χωρίς τα μοντέλα, το
+  αριστερό Alt είναι κανονικό πλήκτρο και δεν πιάνει μνήμη.
 
 ΕΝΗΜΕΡΩΣΕΙΣ
   Η εφαρμογή ψάχνει νέα έκδοση όταν ανοίγει, όταν ο υπολογιστής

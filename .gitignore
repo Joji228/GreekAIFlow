@@ -22,3 +22,6 @@ data/typo/
 *.obj
 *.lib
 *.a
+
+# The speech library of the VoiceType tab, built from native/voicetype
+native/voicetype/target/

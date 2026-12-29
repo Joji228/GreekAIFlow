@@ -44,8 +44,8 @@ internal static class Texts
     // ------------------------------------------------------------------ window: side bar
 
     public static string[] Pages => Greek
-        ? ["Αρχική", "Πληκτρολόγηση", "Μοντέλα", "Εξαιρέσεις", "Σχετικά", "Ανάπτυξη"]
-        : ["Home", "Typing", "Models", "Exceptions", "About", "Developer"];
+        ? ["Αρχική", "Πληκτρολόγηση", "Μοντέλα", "Εξαιρέσεις", "VoiceType", "Σχετικά", "Ανάπτυξη"]
+        : ["Home", "Typing", "Models", "Exceptions", "VoiceType", "About", "Developer"];
     public static string StatusOn => T("On", "Ενεργό");
     public static string StatusPaused => T("Paused", "Σε παύση");
     public static string StatusHint => T($"Click or {Key}", $"Κλικ ή {Key}");
@@ -231,7 +231,52 @@ internal static class Texts
     public static string DeleteOwnBody => T("You added this file yourself, so the app cannot download it again.",
         "Αυτό το αρχείο το προσθέσατε εσείς, οπότε η εφαρμογή δεν μπορεί να το κατεβάσει ξανά.");
 
-    // ------------------------------------------------------------------ στʹ developer
+    // ------------------------------------------------------------------ εʹ voicetype
+
+    public static string VoiceTitle => "VoiceType";
+    public static string VoiceSub => T("Hold left Alt, speak Greek or English, let go. The text is there.",
+        "Κρατήστε το αριστερό Alt, μιλήστε ελληνικά ή αγγλικά, αφήστε το. Το κείμενο γράφτηκε.");
+    public static string VoiceMenu => T("VoiceType (hold left Alt)", "VoiceType (κρατήστε το αριστερό Alt)");
+    public static string VoiceCopy => T("Copy the last dictation", "Αντιγραφή της τελευταίας υπαγόρευσης");
+    public static string VoiceOfferTitle => T("Write by speaking", "Γράψτε μιλώντας");
+    public static string VoiceOffer => T(
+        "Optional. It needs its own speech models, which are not on this PC yet. Without them everything else works as before.",
+        "Προαιρετικό. Χρειάζεται δικά του μοντέλα ομιλίας, που δεν είναι ακόμα σε αυτόν τον υπολογιστή. Χωρίς αυτά, όλα τα άλλα λειτουργούν όπως πριν.");
+    public static string[] VoicePoints => Greek
+        ? ["Ελληνικά και αγγλικά, και μαζί στην ίδια πρόταση.",
+           "Όλα γίνονται σε αυτόν τον υπολογιστή. Η φωνή σας δεν στέλνεται πουθενά.",
+           "Ενώ είναι ανοιχτό χρησιμοποιεί περίπου 150 MB μνήμης· κλειστό, καθόλου."]
+        : ["Greek and English, also mixed in one sentence.",
+           "Everything happens on this PC. Your voice is sent nowhere.",
+           "While on, it uses about 150 MB of memory; while off, none."];
+    public static string VoiceDownload(long bytes) => T($"Download the speech models · {MB(bytes)} MB", $"Λήψη των μοντέλων ομιλίας · {MB(bytes)} MB");
+    public static string VoiceDownloadFailed => T("The download failed (no internet?).", "Η λήψη απέτυχε (χωρίς internet;).");
+    public static string VoiceSwitch => T("Dictate with left Alt", "Υπαγόρευση με το αριστερό Alt");
+    public static string VoiceState(Voice.State state) => state switch
+    {
+        Voice.State.Loading => Loading,
+        Voice.State.Ready => T("Ready. Hold left Alt and speak. Esc cancels; Alt+Tab and the other shortcuts still work.",
+            "Έτοιμο. Κρατήστε το αριστερό Alt και μιλήστε. Το Esc ακυρώνει· το Alt+Tab και οι άλλες συντομεύσεις λειτουργούν."),
+        Voice.State.Failed => T($"It could not start: {Voice.Error}", $"Δεν ξεκίνησε: {Voice.Error}"),
+        _ => T("Off. Left Alt is a normal key and no memory is used.", "Κλειστό. Το αριστερό Alt είναι κανονικό πλήκτρο και δεν πιάνει μνήμη."),
+    };
+    public static string VoiceLive => T("Show the text while I speak", "Το κείμενο εμφανίζεται ενώ μιλάω");
+    public static string VoiceLiveDesc => T("A first version, corrected when you let go of Alt.", "Μια πρώτη εκδοχή, που διορθώνεται μόλις αφήσετε το Alt.");
+    public static string VoiceLanguage => T("I speak", "Μιλάω");
+    public static string[] VoiceLanguages => Greek ? ["Ελληνικά και αγγλικά", "Ελληνικά", "Αγγλικά"] : ["Greek and English", "Greek", "English"];
+    public static string VoiceTry => T("Try it: click here, hold left Alt and speak", "Δοκιμή: κλικ εδώ, κρατήστε το αριστερό Alt και μιλήστε");
+    public static string VoiceModels(long bytes) => T($"TinyASR speech models (GPL-3.0) and Silero VAD (MIT) · {MB(bytes)} MB on disk", $"Μοντέλα ομιλίας TinyASR (GPL-3.0) και Silero VAD (MIT) · {MB(bytes)} MB στον δίσκο");
+    public static string VoiceDeleteTitle => T("Delete the speech models?", "Διαγραφή των μοντέλων ομιλίας;");
+    public static string VoiceDeleteBody => T("VoiceType switches off. You can download them again any time.", "Το VoiceType κλείνει. Μπορείτε να τα κατεβάσετε ξανά όποτε θέλετε.");
+    public static string VoiceNoMicTitle => T("The microphone did not open", "Δεν άνοιξε το μικρόφωνο");
+    public static string VoiceSilentTitle => T("Nothing was heard", "Δεν ακούστηκε τίποτα");
+    public static string VoiceNoMic => T("Check that a microphone is connected and not muted, and that Windows allows apps to use it: Settings › Privacy & security › Microphone.",
+        "Δείτε αν υπάρχει μικρόφωνο χωρίς σίγαση και αν τα Windows επιτρέπουν τη χρήση του: Ρυθμίσεις › Απόρρητο και ασφάλεια › Μικρόφωνο.");
+    public static string VoiceMovedTitle => T("The cursor moved", "Ο δρομέας μετακινήθηκε");
+    public static string VoiceMoved => T("So the text was not finished there. Right-click the ρ by the clock and choose Copy the last dictation.",
+        "Γι' αυτό το κείμενο δεν ολοκληρώθηκε εκεί. Δεξί κλικ στο ρ δίπλα στο ρολόι, Αντιγραφή της τελευταίας υπαγόρευσης.");
+
+    // ------------------------------------------------------------------ ζʹ developer
 
     public static string DevTitle => T("Developer", "Ανάπτυξη");
     public static string DevNothing => T(

@@ -26,7 +26,7 @@ internal static unsafe class App
     /// <summary>Marks the app's own input, so the hook can tell it from the user's.</summary>
     private const nuint Mark = 0x47414631;
 
-    private enum Cmd { Open = 1, Toggle, OffHere, Spelling, SwitchKeyboard, DoubleShift, Hotkey, Startup, Update, Exit }
+    private enum Cmd { Open = 1, Toggle, OffHere, Spelling, SwitchKeyboard, DoubleShift, Hotkey, Startup, Update, Exit, VoiceType, CopyDictation }
 
     private static Settings _settings = null!;
     private static LayoutEngine _engine = null!;
@@ -107,6 +107,7 @@ internal static unsafe class App
     {
         Uninstalled = true;
         _pipeline.Enabled = false;
+        Voice.Stop();
         bool ok = true;
         try { Settings.StartsWithWindows = false; } catch { ok = false; }
         try { if (Directory.Exists(Settings.Folder)) Directory.Delete(Settings.Folder, true); } catch { ok = false; }
@@ -131,6 +132,9 @@ internal static unsafe class App
         Balloon(title, text, Win32.NIIF_INFO);
         _balloonFor = "update";
     }
+
+    /// <summary>A notification by the clock that a click only closes.</summary>
+    public static void Say(string title, string text) => Balloon(title, text, Win32.NIIF_INFO);
 
     /// <summary>Starts the new version and quits; the new copy waits for this one to exit, then removes this exe.</summary>
     public static void RestartInto(string exe)
@@ -305,6 +309,7 @@ internal static unsafe class App
         _keptWords = Settings.LoadKeptWords().ToList();
         MakeEngine(model);
         _keyboards = new Keyboards();
+        Voice.Look();
         ApplySettings();
 
         UseDarkMenusIfWindowsDoes();
@@ -368,6 +373,7 @@ internal static unsafe class App
     private static void Cleanup()
     {
         Ui.Close();
+        Voice.Stop();
         _settings.Save();   // the count of fixes
         if (_keyHook != 0) Win32.UnhookWindowsHookEx(_keyHook);
         if (_mouseHook != 0) Win32.UnhookWindowsHookEx(_mouseHook);
@@ -488,6 +494,8 @@ internal static unsafe class App
         if (_app.Length > 0) Win32.AppendMenu(menu, Check(_settings.OffIn.Contains(_app)), (nuint)Cmd.OffHere, Texts.OffIn(Display(_app)));
         Win32.AppendMenu(menu, Win32.MF_SEPARATOR, 0, null);
         Win32.AppendMenu(menu, Check(_settings.Spelling), (nuint)Cmd.Spelling, Texts.Spelling);
+        if (Voice.Installed) Win32.AppendMenu(menu, Check(_settings.VoiceType), (nuint)Cmd.VoiceType, Texts.VoiceMenu);
+        if (Voice.HasLast) Win32.AppendMenu(menu, Win32.MF_STRING, (nuint)Cmd.CopyDictation, Texts.VoiceCopy);
         Win32.AppendMenu(options, Check(_settings.SwitchKeyboard), (nuint)Cmd.SwitchKeyboard, Texts.SwitchKeyboard);
         Win32.AppendMenu(options, Check(_settings.SwapOnDoubleShift), (nuint)Cmd.DoubleShift, Texts.DoubleShift);
         Win32.AppendMenu(options, Check(_settings.Hotkey), (nuint)Cmd.Hotkey, Texts.HotkeyMenu);
@@ -520,6 +528,8 @@ internal static unsafe class App
             case Cmd.DoubleShift: _settings.SwapOnDoubleShift = !_settings.SwapOnDoubleShift; break;
             case Cmd.Hotkey: Change(s => s.Hotkey = !s.Hotkey); return;
             case Cmd.Startup: FlipStartup(); return;
+            case Cmd.VoiceType: Change(s => s.VoiceType = !s.VoiceType); return;
+            case Cmd.CopyDictation: Voice.CopyLast(); return;
             case Cmd.Update: Ui.Open(Page.About); Updater.Install(); return;
             case Cmd.Exit: Win32.DestroyWindow(_window); return;
         }
@@ -563,6 +573,7 @@ internal static unsafe class App
         _pipeline.Enabled = _settings.On && !_offHere && !Uninstalled;
         _pipeline.SwapOnDoubleShift = _settings.SwapOnDoubleShift;
         _pipeline.Reset();
+        Voice.Apply(_settings);
         nint icon = CurrentIcon();
         string tip = CurrentTip();
         if (_window != 0 && (icon != _shownIcon || tip != _shownTip))
@@ -658,14 +669,14 @@ internal static unsafe class App
     {
         if (code < 0) return Win32.CallNextHookEx(_keyHook, code, wParam, lParam);
         var info = (Win32.KBDLLHOOKSTRUCT*)lParam;
-        if ((info->flags & Win32.LLKHF_INJECTED) != 0)
+        if ((info->flags & Win32.LLKHF_INJECTED) != 0 && !(Voice.Testing && info->dwExtraInfo == 0))
         {
             if (info->dwExtraInfo == Mark) _pipeline.Delivered();
             return Win32.CallNextHookEx(_keyHook, code, wParam, lParam);
         }
         try
         {
-            if (OnKey((int)wParam, (int)info->vkCode)) return 1;
+            if (OnKey((int)wParam, info)) return 1;
         }
         catch (Exception e)
         {
@@ -676,8 +687,9 @@ internal static unsafe class App
         return Win32.CallNextHookEx(_keyHook, code, wParam, lParam);
     }
 
-    private static bool OnKey(int msg, int vk)
+    private static bool OnKey(int msg, Win32.KBDLLHOOKSTRUCT* info)
     {
+        int vk = (int)info->vkCode;
         bool down = msg is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN;
         nint window = Win32.GetForegroundWindow();
         if (window != _foreground)
@@ -700,6 +712,18 @@ internal static unsafe class App
             _capsHeld = down;
         }
         if (down) _lastKeyAt = Environment.TickCount64;
+        // VoiceType's key. Not in the programs where the app is kept off, nor while the window records a shortcut.
+        if ((!_offHere && !Ui.Recording) || Voice.Busy)
+        {
+            bool taken = Voice.OnKey(info, down, out bool starts);
+            if (starts)
+            {
+                FlushNow(window);    // the word before the dictation gets its check now
+                _pipeline.Reset();   // and from here on nothing before the cursor is the fixer's
+            }
+            if (taken) return true;
+            if (Voice.Busy) return false;   // keys during a dictation are not words to fix
+        }
         bool shortcut = Win32.Down(InputPipeline.VkControl) || Win32.Down(InputPipeline.VkMenu) || Win32.Down(0x5B) || Win32.Down(0x5C);
         if (window == Ui.Handle && window != 0 && !Ui.TypingHere) return false;   // the app's own window, outside the try-it box
         var raw = new RawKey(vk, down, _keyboards.Current(window), Win32.Down(InputPipeline.VkShift), _capsLock, shortcut);
@@ -770,13 +794,22 @@ internal static unsafe class App
     private static void FlushWhenPaused()
     {
         long last = _lastKeyAt;
-        if (!_pipeline.Enabled || !_settings.Spelling || last == _flushedFor || Environment.TickCount64 - last < PauseBeforeFlushMs) return;
+        if (Voice.Busy || !_pipeline.Enabled || !_settings.Spelling || last == _flushedFor || Environment.TickCount64 - last < PauseBeforeFlushMs) return;
         _flushedFor = last;
         nint window = Win32.GetForegroundWindow();
         if (window != _foreground) return;
+        FlushNow(window);
+    }
+
+    private static void FlushNow(nint window)
+    {
+        if (!_pipeline.Enabled || !_settings.Spelling) return;
         _pipeline.Flush(Send);
         Emit(window);
     }
+
+    /// <summary>The dictated text stands there: the next key starts a new word, and Backspace erases only letters.</summary>
+    public static void DictationEnded() => _pipeline.Reset();
 
     /// <summary>Sends what the pipeline asked for: keys, text and keyboard switches, in order.</summary>
     private static void Emit(nint window)

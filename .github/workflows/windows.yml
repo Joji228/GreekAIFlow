@@ -32,6 +32,10 @@ jobs:
         shell: cmd
         run: native\build.cmd
 
+      - name: Build the speech library of the VoiceType tab (Rust, linked into the exe)
+        shell: cmd
+        run: native\voicetype.cmd
+
       - name: Build the app (one native exe, model inside)
         run: dotnet publish src/GreekAIFlow.App -c Release -r win-x64 -o publish
 

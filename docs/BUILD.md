@@ -70,10 +70,13 @@ python3 -m pytest -q tests
 dotnet test -c Release tests/GreekAIFlow.Tests
 ```
 
-To build the Windows app (on Windows, with the Visual Studio C++ tools):
+To build the Windows app (on Windows, with the Visual Studio C++ tools, and Rust for the VoiceType tab):
 
 ```bash
 native\build.cmd
+```
+```bash
+native\voicetype.cmd
 ```
 ```bash
 dotnet publish src/GreekAIFlow.App -c Release -r win-x64 -o publish

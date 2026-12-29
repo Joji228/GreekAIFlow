@@ -31,7 +31,7 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
-**State (2026-12-29):** v0.7.3: the typo search consults a word list ("0.7.3: a word list for the typo search" in section 5d).
+**State (2026-12-29):** v0.7.3 is released: the typo search consults a word list ("0.7.3: a word list for the typo search" in section 5d). Checked after release, under Wine: the published exe's self-test, three runs each against 0.7.2 (model load 51-55 ms both, sentence 21-23 ms both); the update from the published 0.7.2 through GitHub's real release listing (settings kept, Fix typos included); and the same typing in both apps with Fix typos on (ραφιοφωνο stays in 0.7.2, becomes ραδιόφωνο in 0.7.3). Self-test times on GitHub's Windows runners differ by runner (model load 33 to 67 ms across builds, with and without the list).
 
 **State (2026-12-27):** v0.7.2 is released: bug fixes from an audit ("Audit after 0.7.1" in section 6). Checked after release: the published exe's self-test under Wine, the update from the published 0.7.1 through GitHub's real release listing (settings kept), and a sentence typed into the updated app.
 

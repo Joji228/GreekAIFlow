@@ -31,6 +31,11 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
+**State (2026-12-29):** v0.7.6: a double tap of VoiceType's key records hands-free (`keys.rs`: modes `FREE` and `OVER`; setting `voicetype_double`).
+- A press under 250 ms is a tap and is never dictation while the setting is on; the second must start within 400 ms. The recording ends at the next press, after a minute without a voice, or after 10 minutes.
+- 4 minutes at real speed: 1.3 s from the end to the text, 231 MB at most.
+- The credit line is gone from the About page; the README keeps it, for GreekReFlow.
+
 **State (2026-12-29):** v0.7.5: VoiceType after an audit of 412 recordings (tests in `native/voicetype/src/audit.rs`).
 - Live text (`steady.rs`): a word waits for a second guess that agrees, so 24 recordings erased 74 times rather than 325. Words come about two words later.
 - `mix.rs` `rescue`: speech without words for 1 s or more is read again on its own, from several starts, for at most 1.2 s. Recordings that lost four words or more in a row: 7 to 3 of 316. A voice much quieter than the speaker's is left out. English with another voice in the background got a little worse (word errors 12.8 to 16.1%).

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>New in 0.7.5:</b> speaking instead of typing works better, and you choose the key to hold.
+  <b>New in 0.7.6:</b> double-tap left Alt and talk hands-free. Tap once to stop.
 </p>
 
 <p align="center">
@@ -47,6 +47,7 @@
 | **Backspace twice** | Undo a fix |
 | **Shift twice** | Swap the last word to the other language |
 | **Hold left Alt**, or the key you choose | Speak (when VoiceType is on); **Esc** cancels |
+| **Double-tap** that key | Speak without holding it; tap once to stop |
 
 Spelling fixes are off until you turn them on. Updates install from inside the app; uninstall from **About**.
 
@@ -76,4 +77,4 @@ Code [GPL-3.0](LICENSE) · models [CC BY-SA 4.0](models/LICENSE.md) · speech by
 
 ---
 
-<sub>The idea for Greek AI Flow comes from [GreekReFlow](https://github.com/Joji228/GreekReFlow) by [Joji228](https://github.com/Joji228), a fork of [GreekFlow](https://github.com/Tsasa2002/GreekFlow) that it was inspired by. Thanks to [@Tsasa2002](https://github.com/Tsasa2002).</sub>
+<sub>Inspired by [GreekReFlow](https://github.com/Joji228/GreekReFlow).</sub>

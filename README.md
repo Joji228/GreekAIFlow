@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <b>New in 0.7.4:</b> write by speaking. Hold left Alt, talk in Greek, English or both, and let go.
+</p>
+
+<p align="center">
   <a href="https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip"><img src="https://img.shields.io/github/v/release/Joji228/GreekAIFlow?style=for-the-badge&label=Download%20for%20Windows&logo=windows&logoColor=white&color=E2703A&labelColor=1F1A17" alt="Download Greek AI Flow for Windows"></a>
 </p>
 
@@ -23,7 +27,7 @@
 - **Wrong keyboard.** `kalhm;era` → καλημέρα, `ηελλο` → hello.
 - **Mixed text.** The English in *πάμε για coffee* stays English.
 - **Accents, spelling and typos** *(optional)*. `βοιθεια` → βοήθεια, `σπτι` → σπίτι.
-- **Speak instead of typing** *(optional)*. Hold left Alt, speak Greek, English or both, let go.
+- **Speak instead of typing** *(optional)*. Your words are typed where the cursor is. Turn it on in the **VoiceType** tab (75 MB download).
 - **Private.** Runs on your CPU. Nothing you type or say leaves your PC.
 - **Careful.** Skips web and e-mail addresses, tries to spot passwords, and leaves alone the apps and words you exclude.
 
@@ -34,7 +38,7 @@
 3. Find the **ρ** in the tray and just type.
 
 > [!NOTE]
-> Windows SmartScreen may say **"Windows protected your PC"** because the app is not signed. To run it, click **More info → Run anyway**.
+> Windows SmartScreen may say **"Windows protected your PC"** because the app is not signed. To run it, click **More info → Run anyway**. Some antivirus programs may also hold a new version for a check the first time.
 
 | Shortcut | What it does |
 |---|---|
@@ -42,6 +46,7 @@
 | **Ctrl+Alt+G** | Pause or resume |
 | **Backspace twice** | Undo a fix |
 | **Shift twice** | Swap the last word to the other language |
+| **Hold left Alt** | Speak (when VoiceType is on); **Esc** cancels |
 
 Spelling fixes are off until you turn them on. Updates install from inside the app; uninstall from **About**.
 
@@ -51,11 +56,11 @@ Spelling fixes are off until you turn them on. Updates install from inside the a
 |---|---|---|
 | **Epsilon 1.1** | wrong keyboard, mixed text | 13 MB, built in |
 | **Epsilon 1.1 Spellcheck** | accents, spelling | 15 MB download |
-| **Epsilon 2 Spellcheck** *(new)* | accents, spelling, typos | 16 MB download |
+| **Epsilon 2 Spellcheck** | accents, spelling, typos | 16 MB download |
 | Epsilon 1 | the previous keyboard model | 8 MB download |
 | [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) *(new, not ours)* | speech, on the VoiceType tab | 75 MB download |
 
-In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos (1.1 Spellcheck: 14), with accents and spelling about the same.
+In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos, or **63** with **Fix typos** on (1.1 Spellcheck: 14 and 53). Accents and spelling are about the same.
 
 ## Compared with GreekReFlow
 

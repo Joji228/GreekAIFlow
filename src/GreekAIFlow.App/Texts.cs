@@ -234,8 +234,22 @@ internal static class Texts
     // ------------------------------------------------------------------ εʹ voicetype
 
     public static string VoiceTitle => "VoiceType";
-    public static string VoiceSub => T("Voice typing: you speak, it writes. Hold left Alt, talk, then let go.",
-        "Φωνητική πληκτρολόγηση: εσείς μιλάτε, η εφαρμογή γράφει. Κρατήστε το αριστερό Alt, μιλήστε και αφήστε το.");
+    public static string VoiceSub => T("Voice typing: you speak, it writes.", "Φωνητική πληκτρολόγηση: εσείς μιλάτε, η εφαρμογή γράφει.");
+    /// <summary>The key to hold, as it stands in a sentence: "left Alt", "αριστερό Alt" (in Greek after "το").</summary>
+    public static string VoiceKey => App.Settings.VoiceKey switch
+    {
+        0xA4 => T("left Alt", "αριστερό Alt"),
+        0xA3 => T("right Ctrl", "δεξί Ctrl"),
+        0x14 => "Caps Lock",
+        0x5D => T("the menu key", "πλήκτρο μενού"),
+        uint vk => Shortcut.Name(0, vk),
+    };
+    public static string VoiceKeyTitle => T("Key to hold", "Πλήκτρο που κρατάω");
+    public static string VoiceKeyDesc => T("Click the key to choose another one.", "Κάντε κλικ στο πλήκτρο για να βάλετε άλλο.");
+    public static string VoiceKeyRecording => T("Press the new key once. Esc keeps the old one.", "Πατήστε μία φορά το νέο πλήκτρο. Με Esc μένει το παλιό.");
+    public static string VoiceKeyRefused(bool rightAlt) => rightAlt
+        ? T("Right Alt also writes characters such as €. Try right Ctrl, Caps Lock or F8.", "Το δεξί Alt γράφει και χαρακτήρες όπως το €. Δοκιμάστε δεξί Ctrl, Caps Lock ή F8.")
+        : T("You need that key for typing. Try left Alt, right Ctrl, Caps Lock or F8.", "Αυτό το χρειάζεστε για να γράφετε. Δοκιμάστε αριστερό Alt, δεξί Ctrl, Caps Lock ή F8.");
     public static string VoiceMenu => T("VoiceType: type with your voice", "VoiceType: γράψιμο με τη φωνή");
     public static string VoiceCopy => T("Copy the last thing I said", "Αντιγραφή όσων είπα τελευταία");
     public static string VoiceOfferTitle => T("Talk instead of typing", "Μιλήστε αντί να πληκτρολογείτε");
@@ -243,11 +257,13 @@ internal static class Texts
         "This is optional. To understand speech, the app first downloads its speech models, once. If you skip it, everything else works as before.",
         "Είναι προαιρετικό. Για να καταλαβαίνει όσα λέτε, η εφαρμογή κατεβάζει μία φορά τα μοντέλα ομιλίας. Αν δεν το θέλετε, όλα τα άλλα δουλεύουν όπως πριν.");
     public static string[] VoicePoints => Greek
-        ? ["Γράφει σε όποιο πρόγραμμα έχετε ανοιχτό, εκεί που είναι ο δρομέας.",
+        ? ["Κρατάτε ένα πλήκτρο όσο μιλάτε: το αριστερό Alt ή όποιο διαλέξετε.",
+           "Γράφει σε όποιο πρόγραμμα έχετε ανοιχτό, εκεί που είναι ο δρομέας.",
            "Καταλαβαίνει ελληνικά και αγγλικά, και τα δύο στην ίδια πρόταση.",
            "Η φωνή σας μένει σε αυτόν τον υπολογιστή. Δεν στέλνεται πουθενά.",
            "Το κλείνετε όποτε θέλετε. Ανοιχτό πιάνει περίπου 150 MB μνήμης."]
-        : ["It writes in whatever program you are using, where the cursor is.",
+        : ["You hold a key while you talk: left Alt, or one you choose.",
+           "It writes in whatever program you are using, where the cursor is.",
            "It understands Greek and English, also both in one sentence.",
            "Your voice stays on this PC. It is sent nowhere.",
            "Switch it off whenever you like. While on, it uses about 150 MB of memory."];
@@ -257,19 +273,22 @@ internal static class Texts
     public static string VoiceState(Voice.State state) => state switch
     {
         Voice.State.Loading => Loading,
-        Voice.State.Ready => T("On. Hold left Alt and talk; let go when you are done. Esc cancels. Alt+Tab still works.",
-            "Ανοιχτό. Κρατήστε το αριστερό Alt όσο μιλάτε και αφήστε το στο τέλος. Με Esc ακυρώνετε. Το Alt+Tab δουλεύει κανονικά."),
+        Voice.State.Ready => T($"On. Hold {VoiceKey} while you talk. Esc cancels.",
+            $"Ανοιχτό. Κρατήστε το {VoiceKey} όσο μιλάτε. Με Esc ακυρώνετε."),
         Voice.State.Failed => T($"It could not start: {Voice.Error}", $"Δεν ξεκίνησε: {Voice.Error}"),
-        _ => T("Off. Left Alt is a normal key and the speech models are not loaded.", "Κλειστό. Το αριστερό Alt είναι κανονικό πλήκτρο και τα μοντέλα ομιλίας δεν φορτώνονται."),
+        _ => T("Off. Nothing of it runs or uses memory.", "Κλειστό. Δεν τρέχει τίποτα και δεν πιάνει μνήμη."),
     };
     public static string VoiceLive => T("Show the words as I speak", "Να φαίνονται οι λέξεις όσο μιλάω");
-    public static string VoiceLiveDesc => T("They appear a moment after you say them. Letting go of Alt corrects the text.", "Εμφανίζονται λίγο αφού τις πείτε. Μόλις αφήσετε το Alt, το κείμενο διορθώνεται.");
+    public static string VoiceLiveDesc => T("They appear a moment after you say them. The text is corrected when you let go. Off: it is written all at once.", "Διορθώνονται μόλις αφήσετε το πλήκτρο. Αν το κλείσετε, το κείμενο γράφεται όλο μαζί στο τέλος.");
     public static string VoiceLanguage => T("I speak", "Μιλάω στα");
     public static string[] VoiceLanguages => Greek ? ["Ελληνικά και αγγλικά", "Ελληνικά", "Αγγλικά"] : ["Greek and English", "Greek", "English"];
-    public static string VoiceTry => T("Try it: click in the box, hold left Alt and talk", "Δοκιμάστε το: κάντε κλικ στο πλαίσιο, κρατήστε το αριστερό Alt και μιλήστε");
+    public static string VoiceTry => T("Try it here", "Δοκιμάστε το εδώ");
     public static string VoiceModels(long bytes) => T($"TinyASR speech models (GPL-3.0) and Silero VAD (MIT) · {MB(bytes)} MB on disk", $"Μοντέλα ομιλίας TinyASR (GPL-3.0) και Silero VAD (MIT) · {MB(bytes)} MB στον δίσκο");
+    public static string VoiceFiles(long bytes) => T($"Speech models · {MB(bytes)} MB", $"Μοντέλα ομιλίας · {MB(bytes)} MB");
+    public static string VoiceFilesCredit => T("TinyASR (GPL-3.0) and Silero VAD (MIT)", "TinyASR (GPL-3.0) και Silero VAD (MIT)");
+    public static string VoiceDelete => T("Delete models", "Διαγραφή μοντέλων");
     public static string VoiceDeleteTitle => T("Delete the speech models?", "Διαγραφή των μοντέλων ομιλίας;");
-    public static string VoiceDeleteBody => T("VoiceType switches off. You can download them again any time.", "Το VoiceType κλείνει. Μπορείτε να τα κατεβάσετε ξανά όποτε θέλετε.");
+    public static string VoiceDeleteBody => T($"VoiceType switches off and {MB(Voice.DiskBytes)} MB are freed. You can download them again any time from this page.", $"Το VoiceType κλείνει και ελευθερώνονται {MB(Voice.DiskBytes)} MB. Μπορείτε να τα κατεβάσετε ξανά όποτε θέλετε, από αυτή τη σελίδα.");
     public static string VoiceNoMicTitle => T("The microphone did not open", "Δεν άνοιξε το μικρόφωνο");
     public static string VoiceSilentTitle => T("Nothing was heard", "Δεν ακούστηκε τίποτα");
     public static string VoiceNoMic => T("Check that a microphone is connected and not muted, and that Windows allows apps to use it: Settings › Privacy & security › Microphone.",

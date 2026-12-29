@@ -706,11 +706,7 @@ internal static unsafe class App
             _capsLock = (Win32.GetKeyState(InputPipeline.VkCapital) & 1) != 0;
             ApplySettings();   // resets the engine and checks "keep off in this app"
         }
-        if (vk == InputPipeline.VkCapital)
-        {
-            if (down && !_capsHeld) _capsLock = !_capsLock;   // a held key repeats; the light flips once
-            _capsHeld = down;
-        }
+        if (Ui.VoiceRecording) return Ui.RecordVoiceKey(info->vkCode, down);
         if (down) _lastKeyAt = Environment.TickCount64;
         // VoiceType's key. Not in the programs where the app is kept off, nor while the window records a shortcut.
         if ((!_offHere && !Ui.Recording) || Voice.Busy)
@@ -722,8 +718,13 @@ internal static unsafe class App
                 _pipeline.Reset();   // and from here on nothing before the cursor is the fixer's
             }
             if (taken) return true;
-            if (Voice.Busy) return false;   // keys during a dictation are not words to fix
         }
+        if (vk == InputPipeline.VkCapital)   // after VoiceType: as its key, Caps Lock does not flip
+        {
+            if (down && !_capsHeld) _capsLock = !_capsLock;   // a held key repeats; the light flips once
+            _capsHeld = down;
+        }
+        if (Voice.Busy) return false;   // keys during a dictation are not words to fix
         bool shortcut = Win32.Down(InputPipeline.VkControl) || Win32.Down(InputPipeline.VkMenu) || Win32.Down(0x5B) || Win32.Down(0x5C);
         if (window == Ui.Handle && window != 0 && !Ui.TypingHere) return false;   // the app's own window, outside the try-it box
         var raw = new RawKey(vk, down, _keyboards.Current(window), Win32.Down(InputPipeline.VkShift), _capsLock, shortcut);

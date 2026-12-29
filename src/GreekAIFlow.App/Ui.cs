@@ -272,6 +272,8 @@ internal static unsafe partial class Ui
         _menu = Menu.None;
         _tracking = false;
         if (Recording) { Recording = false; App.ReleaseHotkey(); }
+        VoiceRecording = false;
+        VoiceKeyError = null;
         HotkeyError = null;
         if (_onboarding) App.FinishWelcome();
         _onboarding = false;
@@ -334,7 +336,7 @@ internal static unsafe partial class Ui
                     var (x, y) = Dip(lParam);
                     _pressed = Hit(x, y)?.Id;
                     _focusVisible = false;
-                    if (Recording && _pressed != KeysId) StopRecording();
+                    if (Recording && _pressed != KeysId || VoiceRecording && _pressed != VoiceKeyId) StopRecording();
                     if (Win32.GetFocus() != hwnd) Win32.SetFocus(hwnd);
                     if (_pressed != null) Win32.SetCapture(hwnd);
                     Refresh();
@@ -488,10 +490,44 @@ internal static unsafe partial class Ui
 
     internal static void StopRecording()
     {
+        if (VoiceRecording) { VoiceRecording = false; VoiceKeyError = null; Refresh(); }
         if (!Recording) return;
         Recording = false;
         App.ReleaseHotkey();
         Refresh();
+    }
+
+    /// <summary>True while the window waits for VoiceType's new key. The keyboard hook hands it over: only there are left
+    /// and right told apart, and Caps Lock does not flip on the way.</summary>
+    internal static bool VoiceRecording { get; private set; }
+    internal static string? VoiceKeyError { get; private set; }
+    internal const string VoiceKeyId = "v:key";
+    private static uint _voiceKeyDown;
+
+    internal static void StartVoiceRecording()
+    {
+        StopRecording();
+        VoiceRecording = true;
+        VoiceKeyError = null;
+        _voiceKeyDown = 0;
+        Win32.SetFocus(Handle);
+        Refresh();
+    }
+
+    /// <summary>A key while waiting; it counts when it is let go, so holding it does not start a dictation at once.</summary>
+    internal static bool RecordVoiceKey(uint vk, bool down)
+    {
+        if (down) { _voiceKeyDown = vk; return true; }
+        if (vk != _voiceKeyDown) return false;   // it went down before
+        _voiceKeyDown = 0;
+        if (vk == Win32.VK_ESCAPE) StopRecording();
+        else if (!Voice.KeyAllowed(vk)) { VoiceKeyError = Texts.VoiceKeyRefused(vk == 0xA5); Refresh(); }
+        else
+        {
+            StopRecording();
+            App.OnMain(() => App.Change(s => s.VoiceKey = vk));   // it writes a file: not inside the hook
+        }
+        return true;
     }
 
     private static void Record(int vk)

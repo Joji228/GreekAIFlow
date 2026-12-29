@@ -200,17 +200,21 @@ internal static partial class Ui
             float h = RowHeight(c, CW, r.Title, r.Desc, r.Id == "t:hotkey" ? w + 14 : 0);
             if (r.Id != "t:hotkey") { y += h; continue; }
             var chip = new RectF(X0 + CW - 60 - 14 - w, y + h / 2 - 15, w, 30);
-            float hover = HoverOf(Ui.KeysId);
-            bool rec = Ui.Recording;
-            c.Fill(chip, rec ? Pal.Field : Pal.Mix(Pal.Field, Pal.Bg, hover), 8);
-            c.Stroke(chip, rec ? Pal.Clay : Pal.Mix(Pal.Line, Pal.Stone, hover), 8);
-            c.Fill(new RectF(chip.X + 1, chip.Bottom - 4, chip.W - 2, 3), rec ? Pal.ClayLow : Pal.Line, 2);   // the keycap's edge
-            c.Centered(KeysText, new RectF(chip.X, chip.Y, chip.W, chip.H - 2), Font.SmallBold,
-                rec ? Pal.ClayHi : S.Hotkey ? Pal.Cream : Pal.Stone);
-            Hotspot(Ui.KeysId, chip, () => { if (Ui.Recording) Ui.StopRecording(); else Ui.StartRecording(); });
-            FocusRing(c, Ui.KeysId, chip.Inflate(2), 9);
+            Keycap(c, Ui.KeysId, chip, KeysText, Ui.Recording, S.Hotkey, () => { if (Ui.Recording) Ui.StopRecording(); else Ui.StartRecording(); });
             return;
         }
+    }
+
+    /// <summary>A key, or keys, drawn as a keycap: a click waits for new ones (<paramref name="rec"/>).</summary>
+    private static void Keycap(Canvas c, string id, RectF chip, string text, bool rec, bool lit, Action click)
+    {
+        float hover = HoverOf(id);
+        c.Fill(chip, rec ? Pal.Field : Pal.Mix(Pal.Field, Pal.Bg, hover), 8);
+        c.Stroke(chip, rec ? Pal.Clay : Pal.Mix(Pal.Line, Pal.Stone, hover), 8);
+        c.Fill(new RectF(chip.X + 1, chip.Bottom - 4, chip.W - 2, 3), rec ? Pal.ClayLow : Pal.Line, 2);   // the keycap's edge
+        c.Centered(text, new RectF(chip.X, chip.Y, chip.W, chip.H - 2), Font.SmallBold, rec ? Pal.ClayHi : lit ? Pal.Cream : Pal.Stone);
+        Hotspot(id, chip, click);
+        FocusRing(c, id, chip.Inflate(2), 9);
     }
 
     // ------------------------------------------------------------------ δʹ exceptions
@@ -472,26 +476,69 @@ internal static partial class Ui
         float y = Header(c, Texts.VoiceTitle, Texts.VoiceSub);
         if (!Voice.Installed) { DrawVoiceOffer(c, y); return; }
 
-        (string Id, string Title, string Desc, bool On, Action Flip)[] rows =
-        [
-            ("v:on", Texts.VoiceSwitch, Texts.VoiceState(Voice.Now), S.VoiceType, () => App.Change(s => s.VoiceType = !s.VoiceType)),
-            ("v:live", Texts.VoiceLive, Texts.VoiceLiveDesc, S.VoiceLive, () => App.Change(s => s.VoiceLive = !s.VoiceLive)),
-        ];
-        y = Rows(c, y, rows) + 16;
+        // On and off, the key to hold, the text while speaking.
+        string state = Texts.VoiceState(Voice.Pretend == true ? Voice.State.Ready : Voice.Now);
+        string keyDesc = Ui.VoiceKeyError ?? (Ui.VoiceRecording ? Texts.VoiceKeyRecording : Texts.VoiceKeyDesc);
+        string key = Ui.VoiceRecording ? Texts.HotkeyPress : char.ToUpper(Texts.VoiceKey[0]) + Texts.VoiceKey[1..];
+        float keyW = Math.Max(c.Measure(Texts.HotkeyPress, Font.SmallBold).W, c.Measure(key, Font.SmallBold).W) + 28, room = keyW - 32;
+        float onH = RowHeight(c, CW, Texts.VoiceSwitch, state), keyH = RowHeight(c, CW, Texts.VoiceKeyTitle, keyDesc, room);
+        Card(c, new RectF(X0, y, CW, onH + keyH + RowHeight(c, CW, Texts.VoiceLive, Texts.VoiceLiveDesc)));
+        y += ToggleRow(c, "v:on", X0, y, CW, Texts.VoiceSwitch, state, S.VoiceType, () => App.Change(s => s.VoiceType = !s.VoiceType), true);
+        c.Line(X0 + 18, y, X0 + CW - 18, y, Pal.Line);
+        float tw = CW - 96 - room, th = c.Measure(Texts.VoiceKeyTitle, Font.BodyBold, tw).H, dh = c.Measure(keyDesc, Font.Small, tw).H + 3;
+        c.Text(Texts.VoiceKeyTitle, X0 + 18, y + (keyH - th - dh) / 2, tw, Font.BodyBold, Pal.Cream);
+        c.Text(keyDesc, X0 + 18, y + (keyH - th - dh) / 2 + th + 3, tw, Font.Small,
+            Ui.VoiceKeyError != null ? Pal.Ochre : Ui.VoiceRecording ? Pal.ClayHi : Pal.Stone);
+        Keycap(c, Ui.VoiceKeyId, new RectF(X0 + CW - 18 - keyW, y + keyH / 2 - 15, keyW, 30), key, Ui.VoiceRecording, true,
+            () => { if (Ui.VoiceRecording) Ui.StopRecording(); else Ui.StartVoiceRecording(); });
+        y += keyH;
+        y += ToggleRow(c, "v:live", X0, y, CW, Texts.VoiceLive, Texts.VoiceLiveDesc, S.VoiceLive, () => App.Change(s => s.VoiceLive = !s.VoiceLive), false) + 14;
 
         y = Label(c, Texts.VoiceLanguage, X0, y);
         Segmented(c, "v:lang", X0, y, CW, Texts.VoiceLanguages, S.VoiceLanguage, k => App.Change(s => s.VoiceLanguage = k));
-        y += 38 + 16;
+        y += 38 + 14;
 
-        var tryCard = new RectF(X0, y, CW, 16 + 20 + 10 + 42 + 16);
-        Card(c, tryCard);
-        c.Line(Texts.VoiceTry, new RectF(X0 + 18, y + 16, CW - 36, 20), Font.BodyBold, Pal.Cream);
-        TryBox(c, new RectF(X0 + 16, tryCard.Bottom - 58, CW - 32, 42));
-        y = tryCard.Bottom + 14;
+        y = Label(c, Texts.VoiceTry, X0, y);
+        TryBox(c, new RectF(X0, y, CW, 40));
+        y += 40 + 14;
 
-        // The models: whose they are, how large, and a way to remove them.
-        float left = DeleteLink(c, "v:delete", X0 + CW, y + 14, () => { _dialog = Dialog.ConfirmDeleteVoice; _focus = "dlg:cancel"; Refresh(); });
-        VoiceCredit(c, y, left - X0 - 12);
+        // The models: how large, whose they are, where they lie, and a way to remove them.
+        var files = new RectF(X0, y, CW, 56);
+        Card(c, files);
+        float dw = c.Measure(Texts.VoiceDelete, Font.SmallBold).W + 30, fw = c.Measure(Texts.OpenFolder, Font.SmallBold).W + 52;
+        var delete = new RectF(files.Right - 12 - dw, y + 12, dw, 32);
+        var folder = new RectF(delete.X - 8 - fw, y + 12, fw, 32);
+        float left = folder.X - X0 - 26, hover = HoverOf("v:about");
+        c.Line(Texts.VoiceFiles(Voice.DiskBytes), new RectF(X0 + 18, y + 9, left, 20), Font.BodyBold, Pal.Cream);
+        var about = new RectF(X0 + 18, y + 30, left, 18);
+        c.Line(Texts.VoiceFilesCredit, about, Font.Small, Pal.Mix(Pal.Stone, Pal.ClayHi, hover));
+        Hotspot("v:about", about, () => App.Open(Voice.AboutUrl));
+        FocusRing(c, "v:about", about, 6);
+        SmallButton(c, "v:folder", folder, Texts.OpenFolder, Pal.Cream, Pal.Stone, () => App.Open(Voice.Folder), FolderIcon);
+        SmallButton(c, "v:delete", delete, Texts.VoiceDelete, 0xFFF08A74, Pal.Close,
+            () => { _dialog = Dialog.ConfirmDeleteVoice; _focus = "dlg:cancel"; Refresh(); });
+    }
+
+    /// <summary>A small outlined button, with room for an icon left of its text.</summary>
+    private static void SmallButton(Canvas c, string id, RectF r, string text, uint ink, uint edge, Action click, Action<Canvas, float, float, uint>? icon = null)
+    {
+        float hover = HoverOf(id);
+        c.Fill(r, Pressed(id) ? Pal.Line : Pal.Mix(Pal.Field, Pal.Mix(Pal.Field, edge, 0.35f), hover), 9);
+        c.Stroke(r, Pal.Mix(Pal.Mix(Pal.Line, edge, 0.55f), edge, hover), 9);
+        icon?.Invoke(c, r.X + 13, r.Y + r.H / 2, ink);
+        float shift = icon != null ? 22 : 0;
+        c.Centered(text, new RectF(r.X + shift, r.Y, r.W - shift, r.H), Font.SmallBold, ink);
+        Hotspot(id, r, click);
+        FocusRing(c, id, r.Inflate(2), 10);
+    }
+
+    /// <summary>A folder, 16 wide, from its left edge and middle.</summary>
+    private static void FolderIcon(Canvas c, float x, float cy, uint ink)
+    {
+        c.Line(x + 1, cy - 5.5f, x + 6, cy - 5.5f, ink, 1.5f);
+        c.Line(x + 6, cy - 5.5f, x + 8, cy - 3.5f, ink, 1.5f);
+        c.Stroke(new RectF(x, cy - 3.5f, 16, 9.5f), ink, 1.5f, 1.5f);
+        c.Line(x, cy - 4.5f, x, cy, ink, 1.5f);
     }
 
     private static void VoiceCredit(Canvas c, float y, float w)

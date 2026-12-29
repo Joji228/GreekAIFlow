@@ -170,7 +170,7 @@ internal static class Program
         var tall = new List<string>();
         // As someone who turned everything on would see it, with developer mode unlocked (one more tab and line).
         // Epsilon 2 picked; the typo search stays off, as it starts.
-        var settings = new Settings { Developer = true, Spelling = true, Spellcheck2 = true, Welcomed = true };
+        var settings = new Settings { Developer = true, Spelling = true, Spellcheck2 = true, Welcomed = true, VoiceType = true };
         App.PreparePages(settings, model, loadMs);
         Voice.Pretend = false;
         foreach (string language in new[] { "en", "el" })

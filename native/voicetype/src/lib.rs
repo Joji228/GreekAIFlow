@@ -1,4 +1,4 @@
-//! VoiceType: hold left Alt, speak Greek or English or both, let go. The app (C#) owns the keyboard hook, the settings
+//! VoiceType: hold a key (left Alt at first), speak Greek or English or both, let go. The app (C#) owns the keyboard hook, the settings
 //! and the model files; this library has the microphone, the recognition, the typing and the pill on the screen.
 mod engine;
 mod keys;
@@ -71,7 +71,8 @@ pub extern "C" fn vt_stop() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn vt_settings(language: i32, live: i32) {
+pub extern "C" fn vt_settings(language: i32, live: i32, key: u32) {
+    keys::hold_with(key);
     LANGUAGE.store(language as u8, SeqCst);
     LIVE.store(live != 0, SeqCst);
 }

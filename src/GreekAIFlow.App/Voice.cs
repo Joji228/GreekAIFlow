@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 namespace GreekAIFlow.App;
 
 /// <summary>
-/// VoiceType: hold left Alt, speak Greek or English (also mixed), let go. Optional: the speech models are downloaded only
+/// VoiceType: hold a key (left Alt at first), speak Greek or English (also mixed), let go. Optional: the speech models are downloaded only
 /// when the user asks for them, and nothing of it is loaded while it is off. The microphone, the recognition, the typing
 /// and the pill on the screen are in native/voicetype (Rust); here are its models, its state and its key.
 /// </summary>
@@ -114,6 +114,16 @@ internal static partial class Voice
     /// <summary>Looks on the disk whether the models are there.</summary>
     public static void Look() => _installed = Files.All(Here);
 
+    // ------------------------------------------------------------------ the key to hold
+
+    public const uint DefaultKey = 0xA4;   // left Alt
+
+    /// <summary>
+    /// Keys that can be spared for speaking: left Alt, right Ctrl, Caps Lock, F1-F24, Insert, Pause, Scroll Lock, Menu.
+    /// Not right Alt: with Greek and other layouts it is AltGr, which writes € and more.
+    /// </summary>
+    public static bool KeyAllowed(uint vk) => vk is 0xA4 or 0xA3 or 0x14 or (>= 0x70 and <= 0x87) or 0x2D or 0x13 or 0x91 or 0x5D;
+
     // ------------------------------------------------------------------ on and off
 
     public static State Now { get; private set; }
@@ -134,7 +144,7 @@ internal static partial class Voice
         if (!want) { Stop(); return; }
         try
         {
-            vt_settings(s.VoiceLanguage, s.VoiceLive ? 1 : 0);
+            vt_settings(s.VoiceLanguage, s.VoiceLive ? 1 : 0, s.VoiceKey);
             if (Now != State.Off) return;
             Now = State.Loading;
             string folder = Folder;
@@ -207,7 +217,7 @@ internal static partial class Voice
     // A DLL beside the exe in local builds; linked into the exe in the released one (see the project file).
     [LibraryImport("voicetype")] private static unsafe partial void vt_start(ushort* folder, nuint length, delegate* unmanaged<int, int, void> events);
     [LibraryImport("voicetype")] private static unsafe partial void vt_stop();
-    [LibraryImport("voicetype")] private static unsafe partial void vt_settings(int language, int live);
+    [LibraryImport("voicetype")] private static unsafe partial void vt_settings(int language, int live, uint key);
     [LibraryImport("voicetype")] private static unsafe partial int vt_key(uint vk, uint scan, uint flags, uint time, int down);
     [LibraryImport("voicetype")] private static unsafe partial int vt_copy_last();
     [LibraryImport("voicetype")] private static unsafe partial nuint vt_error(ushort* to, nuint room);

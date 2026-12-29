@@ -22,8 +22,16 @@ static STATE: Mutex<Show> = Mutex::new(Show::Hidden);
 const TIMER: usize = 1;
 const CHANGED: u32 = WM_APP + 1;
 
-const W: f32 = 136.0;
-const H: f32 = 36.0;
+const W: f32 = 148.0;
+const H: f32 = 40.0;
+const GAP: f32 = 6.5; // from one bar to the next
+const THICK: f32 = 1.75; // half a bar's width
+const TALL: f32 = 12.0; // what loudness adds to half a bar's height
+// the app's own colours
+const BACK: [f32; 3] = [28.0, 23.0, 20.0];
+const RIM: [f32; 3] = [74.0, 58.0, 48.0];
+const ORANGE: [f32; 3] = [240.0, 120.0, 62.0];
+const CREAM: [f32; 3] = [250.0, 232.0, 214.0];
 const HALF: usize = 9; // bars on each side, the middle one shared
 const STEP: usize = 3; // frames a sound takes from one bar to the next
 /// Asked for a little under the system tick (15.6 ms), or Windows rounds it up to two.
@@ -35,11 +43,13 @@ struct Anim {
     level: f32,
     /// The loudest lately, in dB: full height. Kept from one dictation to the next.
     peak: f32,
+    /// 0 hidden to 1 shown: it fades in and out.
+    seen: f32,
     frame: u32,
     at: POINT,
 }
 const QUIET: f32 = -32.0;
-static ANIM: Mutex<Anim> = Mutex::new(Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, frame: 0, at: POINT { x: 0, y: 0 } });
+static ANIM: Mutex<Anim> = Mutex::new(Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, seen: 0.0, frame: 0, at: POINT { x: 0, y: 0 } });
 
 impl Anim {
     /// The next frame: the height of each bar, 0 to 1. Measured against the speaker's own loudness, so the bars move
@@ -127,10 +137,8 @@ fn update() {
     let on = *STATE.lock().unwrap() != Show::Hidden;
     unsafe {
         let visible = IsWindowVisible(hwnd()) != 0;
-        if !on {
-            KillTimer(hwnd(), TIMER);
-            ShowWindow(hwnd(), SW_HIDE);
-        } else if !visible {
+        // when it is to go, draw() fades it out and hides it
+        if on && !visible {
             let mut mi: MONITORINFO = std::mem::zeroed();
             mi.cbSize = size_of::<MONITORINFO>() as u32;
             GetMonitorInfoW(MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY), &mut mi);
@@ -140,7 +148,7 @@ fn update() {
             let at = POINT { x: (mi.rcWork.left + mi.rcWork.right - (W * k) as i32) / 2, y: mi.rcWork.top + (12.0 * k) as i32 };
             {
                 let mut a = ANIM.lock().unwrap();
-                *a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: a.peak, frame: 0, at };
+                *a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: a.peak, seen: 0.0, frame: 0, at };
             }
             draw();
             ShowWindow(hwnd(), SW_SHOWNOACTIVATE);
@@ -156,10 +164,60 @@ fn rounded(x: f32, y: f32, hw: f32, hh: f32) -> f32 {
     (qx * qx + qy * qy).sqrt() - r
 }
 
+fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    std::array::from_fn(|n| a[n] + (b[n] - a[n]) * t)
+}
+
+/// The pill's picture (premultiplied BGRA) at `k` pixels per unit.
+fn paint(px: &mut [u32], w: i32, h: i32, k: f32, bars: &[f32; HALF], seen: f32) {
+    // orange in the middle, cream and a little fainter towards the ends; a loud bar is brighter
+    let ink: [([f32; 3], f32); HALF] = std::array::from_fn(|i| {
+        let out = i as f32 / (HALF - 1) as f32;
+        (mix(ORANGE, CREAM, (out * 0.85 + bars[i] * 0.15).min(1.0)), (1.0 - out * 0.45 + bars[i] * 0.25).min(1.0))
+    });
+    for y in 0..h {
+        for x in 0..w {
+            let (fx, fy) = ((x as f32 + 0.5 - w as f32 / 2.0) / k, (y as f32 + 0.5 - h as f32 / 2.0) / k);
+            let cover = |d: f32| (0.5 - d * k).clamp(0.0, 1.0);
+            let d = rounded(fx, fy, W / 2.0, H / 2.0);
+            let body = cover(d);
+            let at = y as usize * w as usize + x as usize;
+            if body == 0.0 {
+                px[at] = 0;
+                continue;
+            }
+            let mut c = mix(BACK, RIM, (body - cover(d + 1.0)) * 0.9);
+            let near = (fx.abs() / GAP).round() as i32;
+            let away = |i: i32| rounded(fx.abs() - i as f32 * GAP, fy, THICK, THICK + TALL * bars[i as usize]);
+            // the soft light around the bars
+            for i in (near - 1).max(0)..=(near + 1).min(HALF as i32 - 1) {
+                let b = bars[i as usize];
+                c = mix(c, ORANGE, 0.30 * b * (-away(i).max(0.0) / 3.0).exp());
+            }
+            if near < HALF as i32 {
+                let (ink, strong) = ink[near as usize];
+                c = mix(c, ink, cover(away(near)) * strong);
+            }
+            let alpha = body * 0.96 * seen;
+            let v = |n: usize| (c[n] * alpha).min(255.0) as u32;
+            px[at] = ((alpha * 255.0) as u32) << 24 | v(0) << 16 | v(1) << 8 | v(2);
+        }
+    }
+}
+
 fn draw() {
-    let working = *STATE.lock().unwrap() == Show::Working;
+    let state = *STATE.lock().unwrap();
     let mut a = ANIM.lock().unwrap();
-    let bars = a.step(f32::from_bits(LEVEL.load(Relaxed)), working);
+    let hiding = state == Show::Hidden;
+    a.seen = (a.seen + if hiding { -0.12 } else { 0.12 }).clamp(0.0, 1.0);
+    if hiding && a.seen == 0.0 {
+        unsafe {
+            KillTimer(hwnd(), TIMER);
+            ShowWindow(hwnd(), SW_HIDE);
+        }
+        return;
+    }
+    let bars = a.step(f32::from_bits(LEVEL.load(Relaxed)), state != Show::Listening);
     unsafe {
         let k = GetDpiForWindow(hwnd()) as f32 / 96.0;
         let (w, h) = ((W * k) as i32, (H * k) as i32);
@@ -172,24 +230,12 @@ fn draw() {
             DeleteDC(dc);
             return;
         }
-        let px = std::slice::from_raw_parts_mut(bits as *mut u32, (w * h) as usize);
-        let ink = if working { [122.0, 176.0, 255.0] } else { [255.0, 255.0, 255.0] };
-        for y in 0..h {
-            for x in 0..w {
-                let (fx, fy) = ((x as f32 + 0.5 - w as f32 / 2.0) / k, (y as f32 + 0.5 - h as f32 / 2.0) / k);
-                let cover = |d: f32| (0.5 - d * k).clamp(0.0, 1.0);
-                let d = rounded(fx, fy, W / 2.0, H / 2.0);
-                let edge = cover(d) - cover(d + 1.0);
-                let i = (fx.abs() / 6.0).round();
-                let bar = if (i as usize) < HALF { cover(rounded(fx.abs() - i * 6.0, fy, 1.5, 1.5 + 11.0 * bars[i as usize])) } else { 0.0 };
-                let alpha = cover(d) * 0.94;
-                let c = |n: usize, back: f32| ((back + edge * 45.0) * (1.0 - bar) + ink[n] * bar).min(255.0) * alpha;
-                px[(y * w + x) as usize] = ((alpha * 255.0) as u32) << 24 | (c(0, 24.0) as u32) << 16 | (c(1, 24.0) as u32) << 8 | c(2, 28.0) as u32;
-            }
-        }
+        paint(std::slice::from_raw_parts_mut(bits as *mut u32, (w * h) as usize), w, h, k, &bars, a.seen);
         let old = SelectObject(dc, bmp as HGDIOBJ);
         let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
-        UpdateLayeredWindow(hwnd(), null_mut(), &a.at, &SIZE { cx: w, cy: h }, dc, &POINT { x: 0, y: 0 }, 0, &blend, ULW_ALPHA);
+        // it slides down a little as it appears
+        let at = POINT { x: a.at.x, y: a.at.y - ((1.0 - a.seen) * 6.0 * k) as i32 };
+        UpdateLayeredWindow(hwnd(), null_mut(), &at, &SIZE { cx: w, cy: h }, dc, &POINT { x: 0, y: 0 }, 0, &blend, ULW_ALPHA);
         SelectObject(dc, old);
         DeleteObject(bmp as HGDIOBJ);
         DeleteDC(dc);
@@ -202,7 +248,7 @@ mod tests {
 
     /// How far the bars move in a second of syllables (4 a second, 14 dB deep) whose loudest is `top` dB.
     fn movement(top: f32) -> (f32, f32) {
-        let mut a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, frame: 0, at: POINT { x: 0, y: 0 } };
+        let mut a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, seen: 0.0, frame: 0, at: POINT { x: 0, y: 0 } };
         let mut seen = Vec::new();
         for f in 0..192 {
             let db = top - 7.0 + 7.0 * (f as f32 / 64.0 * 4.0 * std::f32::consts::TAU).sin();
@@ -229,9 +275,33 @@ mod tests {
 
     #[test]
     fn silence_stays_low() {
-        let mut a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, frame: 0, at: POINT { x: 0, y: 0 } };
+        let mut a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, seen: 0.0, frame: 0, at: POINT { x: 0, y: 0 } };
         for _ in 0..200 {
             assert!(a.step(0.0015, false).iter().all(|b| *b <= 0.11));
         }
+    }
+
+    /// Writes the wave as it moves to a recording, to look at it: raw pictures, one after the other.
+    /// VOICETYPE_TEST_WAV=<wav> VOICETYPE_FRAMES=<file> cargo test --release frames -- --ignored
+    #[test]
+    #[ignore]
+    fn frames() {
+        let x = crate::engine::read_wav(std::env::var_os("VOICETYPE_TEST_WAV").unwrap().as_ref()).unwrap();
+        let mut a = Anim { past: [0.0; HALF * STEP], level: 0.0, peak: QUIET, seen: 0.0, frame: 0, at: POINT { x: 0, y: 0 } };
+        let (k, mut out) = (2.0, Vec::new());
+        let (w, h) = ((W * k) as i32, (H * k) as i32);
+        let mut px = vec![0u32; (w * h) as usize];
+        for f in 0..320usize {
+            let to = (f * 250 + 480).min(x.len());
+            let now = &x[to - 480..to];
+            let bars = a.step((now.iter().map(|v| v * v).sum::<f32>() / 480.0).sqrt(), f >= 256);
+            a.seen = (a.seen + if f < 310 { 0.12 } else { -0.12 }).clamp(0.0, 1.0);
+            if f % 2 == 0 {
+                paint(&mut px, w, h, k, &bars, a.seen);
+                out.extend(px.iter().flat_map(|p| p.to_le_bytes()));
+            }
+        }
+        std::fs::write(std::env::var_os("VOICETYPE_FRAMES").unwrap(), out).unwrap();
+        println!("{w} x {h}");
     }
 }

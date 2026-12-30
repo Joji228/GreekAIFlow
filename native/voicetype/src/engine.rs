@@ -197,7 +197,7 @@ impl<'e> Dictation<'e> {
                 w.start -= from;
                 w.end -= from;
             }
-            let a = (from * 16e3) as usize;
+            let a = ((from * 16e3) as usize).min(self.audio.len()); // a word's end may pass the sound's
             let b = ((to * 16e3) as usize).clamp(a, self.audio.len());
             if !self.forced {
                 words = self.e.fill(&self.audio[a..b], words, base);

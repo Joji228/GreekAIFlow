@@ -74,7 +74,8 @@ impl Engine {
         for i in 0..=kept.len() {
             let to = kept.get(i).map_or(total, |w| w.start);
             if to - from >= GAP {
-                let cut = &pcm[((from - PAD).max(0.0) * 16e3) as usize..(((to + PAD) * 16e3) as usize).min(pcm.len())];
+                let at = |s: f32| ((s.max(0.0) * 16e3) as usize).min(pcm.len()); // a word's time may pass the sound's
+                let cut = &pcm[at(from - PAD)..at(to + PAD)];
                 let own = words.iter().filter(|w| redo(w) && w.start >= from - 0.01 && w.start < to);
                 let mut new = if self.lid.speech(cut).is_some_and(|s| s.len() >= 4000) { self.words(cut, other, self.beam) } else { vec![] };
                 if other == "el" {

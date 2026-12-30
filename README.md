@@ -1,3 +1,7 @@
+<p align="right">
+  <b>English</b> | <a href="docs/README.el.md">Ελληνικά</a>
+</p>
+
 <p align="center">
   <img src="docs/images/logo.svg" width="88" alt="">
 </p>
@@ -31,7 +35,7 @@
 - **Careful.** Skips web and e-mail addresses, tries to spot passwords, and leaves alone the apps and words you exclude.
 - **Light.** 26 MB installed, about 35 to 75 MB of memory and next to no processor while you type.
 
-## VoiceType (υπαγόρευση)
+## VoiceType
 
 Hold a key, talk, let go: your words are typed where the cursor is, in any program.
 

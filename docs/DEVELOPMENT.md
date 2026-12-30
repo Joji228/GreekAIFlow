@@ -659,6 +659,7 @@ A second, separate model only for Greek spelling. Epsilon 1.1 stays the keyboard
 - **Speeds, one core, AOT build with the fast math, keyboard dev sentences (ms per word end):** Epsilon 1 1.8, 1.1 Small 1.9, 1.1 2.8, 1.1 Large 4.6, 1 Big 17; with Epsilon 1.1 Spellcheck 6.45, with Epsilon 2 Spellcheck 6.6. The Models page and the model page show these.
 - **Pages fit.** Every page fits the 580 px window without scrolling; the self-test checks it, and `--pages <folder>` draws each page to a picture (CI artifact `pages`).
 - **Testing a branch build.** Dispatch the Windows workflow on the branch with no release tag; the zip and the page pictures are its artifacts.
+- **Testing dictation and cost on real Windows.** Dispatch the workflow with `voice` filled in: `tools/test-voice.ps1` downloads the speech models, speaks (English and Greek) and types into the real exe, locks the session mid-dictation, and prints memory, processor time and disk use (lines starting `FOOT`).
 
 **0.7.3: a word list for the typo search (owner, 29 Dec).** A typed word that is not in the list needs the picker to be only
 1.5 sure instead of 2.0 (`TypoSearch.Known`, `UnknownMargin`); listed words as before. The list is every word seen 3 times or

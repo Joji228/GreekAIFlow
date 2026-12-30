@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Type Greek and English without ever switching the keyboard.</b><br>
-  <sub>A tiny AI model on your own PC fixes the wrong keyboard, accents, spelling and typos as you type. Offline and free.</sub>
+  <sub>A tiny AI model on your own PC fixes the wrong keyboard, accents, spelling and typos as you type, and can type what you say. Offline and free.</sub>
 </p>
 
 <p align="center">
@@ -26,10 +26,18 @@
 
 - **Wrong keyboard.** `kalhm;era` → καλημέρα, `ηελλο` → hello.
 - **Mixed text.** The English in *πάμε για coffee* stays English.
-- **Accents, spelling and typos** *(optional)*. `βοιθεια` → βοήθεια, `σπτι` → σπίτι.
-- **Speak instead of typing** *(optional)*. Your words are typed where the cursor is. Download it in the **VoiceType** tab (75 MB) and switch it on.
+- **Accents, spelling and typos** *(optional)*. `θελω ενα καφε` → θέλω ένα καφέ, `το σπτι μου` → το σπίτι μου.
 - **Private.** Runs on your CPU. Nothing you type or say leaves your PC.
 - **Careful.** Skips web and e-mail addresses, tries to spot passwords, and leaves alone the apps and words you exclude.
+- **Light.** 26 MB installed, about 35 to 75 MB of memory and next to no processor while you type.
+
+## VoiceType (υπαγόρευση)
+
+Hold a key, talk, let go: your words are typed where the cursor is, in any program.
+
+- **Greek and English**, also both in one sentence.
+- **Your key.** Left Alt, another key, or a combination such as Ctrl+Win. Double-tap to talk without holding, **Esc** cancels.
+- **Offline.** Download the speech models once (75 MB) in the **VoiceType** tab and switch it on. While on, it uses about 150 MB of memory.
 
 ## Get started
 
@@ -47,20 +55,18 @@
 | **Ctrl+Alt+G** | Pause or resume |
 | **Backspace twice** | Undo a fix |
 | **Shift twice** | Swap the last word to the other language |
-| **Hold left Alt**, or the key or combination you choose | Speak (when VoiceType is on); **Esc** cancels |
-| **Double-tap** that key | Speak without holding it; tap once to stop |
 
-Spelling fixes are off until you turn them on. Updates install from inside the app. Uninstall from **About**, or from Windows' list of apps if you used the setup.
+Accent, spelling and typo fixes are off until you turn them on in **Models**. Updates install from inside the app, which also offers newer models. Uninstall from **About**, or from Windows' list of apps if you used the setup.
 
 ## Models
 
 | Model | For | Size |
 |---|---|---|
 | **Epsilon 1.1** | wrong keyboard, mixed text | 13 MB, built in |
+| **Epsilon 2 Spellcheck** *(recommended)* | accents, spelling, typos | 16 MB download |
 | **Epsilon 1.1 Spellcheck** | accents, spelling | 15 MB download |
-| **Epsilon 2 Spellcheck** | accents, spelling, typos | 16 MB download |
 | Epsilon 1 | the previous keyboard model | 8 MB download |
-| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) *(new, not ours)* | speech, on the VoiceType tab | 75 MB download |
+| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) *(not ours)* | speech, for VoiceType | 75 MB download |
 
 In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos, or **67** with **Fix typos** on (1.1 Spellcheck: 14 and 58). Accents and spelling are about the same.
 

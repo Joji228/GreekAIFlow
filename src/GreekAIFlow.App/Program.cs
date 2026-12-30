@@ -130,6 +130,12 @@ internal static class Program
             nint hook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, &NoHook, Win32.GetModuleHandle(null), 0);
             Check("keyboard hook", hook != 0);
             if (hook != 0) Win32.UnhookWindowsHookEx(hook);
+            // the screen being locked ends a dictation (a window nobody sees, only to ask with)
+            nint unseen = Win32.CreateWindowEx(0, "STATIC", "", 0, 0, 0, 0, 0, -3, 0, Win32.GetModuleHandle(null), 0);
+            bool hears = unseen != 0 && Win32.WTSRegisterSessionNotification(unseen, Win32.NOTIFY_FOR_THIS_SESSION);
+            Check("lock notice", hears);
+            if (hears) Win32.WTSUnRegisterSessionNotification(unseen);
+            if (unseen != 0) Win32.DestroyWindow(unseen);
 
             Check("input size", sizeof(Win32.INPUT) == (IntPtr.Size == 8 ? 40 : 28), sizeof(Win32.INPUT).ToString());
             Check("tray data size", sizeof(Win32.NOTIFYICONDATAW) == (IntPtr.Size == 8 ? 976 : 956), sizeof(Win32.NOTIFYICONDATAW).ToString());

@@ -87,6 +87,12 @@ pub extern "C" fn vt_key(vk: u32, scan: u32, flags: u32, time: u32, down: i32) -
     keys::handle(vk, scan, flags, time, down != 0)
 }
 
+/// The screen was locked or the PC is going to sleep: a dictation ends there, and every key counts as up.
+#[unsafe(no_mangle)]
+pub extern "C" fn vt_interrupt() {
+    keys::interrupted();
+}
+
 /// The last dictation onto the clipboard. 0: there is none.
 #[unsafe(no_mangle)]
 pub extern "C" fn vt_copy_last() -> i32 {

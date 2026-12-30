@@ -23,7 +23,17 @@ internal static unsafe partial class Win32
     public const uint NIIF_INFO = 1, NIIF_WARNING = 2, NIIF_LARGE_ICON = 0x20, NIIF_USER = 4;
     public const uint NOTIFYICON_VERSION_4 = 4, NIN_SELECT = 0x0400, NIN_KEYSELECT = 0x0401;
     public const uint NIN_BALLOONUSERCLICK = 0x0405, WM_POWERBROADCAST = 0x0218;
-    public const nint PBT_APMRESUMESUSPEND = 7, PBT_APMRESUMEAUTOMATIC = 0x12;
+    public const nint PBT_APMSUSPEND = 4, PBT_APMRESUMESUSPEND = 7, PBT_APMRESUMEAUTOMATIC = 0x12;
+    public const uint WM_WTSSESSION_CHANGE = 0x02B1, NOTIFY_FOR_THIS_SESSION = 0;
+    public const nint WTS_CONSOLE_DISCONNECT = 2, WTS_REMOTE_DISCONNECT = 4, WTS_SESSION_LOCK = 7;
+
+    // Told when the screen is locked or the session is left
+    [LibraryImport("wtsapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool WTSRegisterSessionNotification(nint hwnd, uint flags);
+    [LibraryImport("wtsapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool WTSUnRegisterSessionNotification(nint hwnd);
 
     // Menus
     public const uint MF_STRING = 0, MF_CHECKED = 8, MF_GRAYED = 1, MF_SEPARATOR = 0x800, MF_POPUP = 0x10;

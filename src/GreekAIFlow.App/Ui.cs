@@ -74,6 +74,10 @@ internal static unsafe partial class Ui
         _page = page;
         _onboarding = onboarding;
         if (onboarding) _step = 0;
+        else if (Updater.Now is Updater.State.Downloading or Updater.State.Restarting)
+        {
+            if (_dialog == Dialog.NewerModel) _dialog = Dialog.None;   // the offer waits for the next time the window opens
+        }
         else if (_dialog == Dialog.None && !_offerPutOff && Models.Offer is { } offer) (_offer, _dialog, _focus) = (offer, Dialog.NewerModel, "dlg:get");
         if (Handle != 0)
         {

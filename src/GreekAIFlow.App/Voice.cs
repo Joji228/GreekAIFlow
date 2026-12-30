@@ -197,6 +197,13 @@ internal static partial class Voice
         return result != 0;
     }
 
+    /// <summary>The screen was locked or the PC is going to sleep: a dictation ends there, so that the microphone does not
+    /// stay open. What was said is kept to copy from the tray.</summary>
+    public static void Interrupt()
+    {
+        if (Now is State.Loading or State.Ready) vt_interrupt();
+    }
+
     public static void CopyLast()
     {
         if (HasLast) vt_copy_last();
@@ -241,5 +248,6 @@ internal static partial class Voice
     [LibraryImport("voicetype")] private static unsafe partial void vt_settings(int language, int live, uint key, uint mods, int twice, int sound);
     [LibraryImport("voicetype")] private static unsafe partial int vt_key(uint vk, uint scan, uint flags, uint time, int down);
     [LibraryImport("voicetype")] private static unsafe partial int vt_copy_last();
+    [LibraryImport("voicetype")] private static unsafe partial void vt_interrupt();
     [LibraryImport("voicetype")] private static unsafe partial nuint vt_error(ushort* to, nuint room);
 }

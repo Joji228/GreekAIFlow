@@ -29,6 +29,9 @@ const TAP_MS: u32 = 250;
 const AGAIN_MS: u32 = 400;
 /// Another key within this time means a shortcut (Alt+Tab, Alt+Shift), not dictation.
 const COMBO_MS: u32 = 600;
+/// A held key repeats within about a second. Down again only after this long, with no release in between: the release
+/// was never shown to us (a Windows permission prompt had the screen, say).
+const STALE_MS: u32 = 3000;
 
 /// The key to hold: left Alt, unless the user chose another one. With a combination: its key, 0 if it is modifiers alone.
 static HOT: AtomicU32 = AtomicU32::new(VK_LMENU as u32);
@@ -65,9 +68,11 @@ struct Combination {
     hidden: u32,
     /// Which key each part was (left or right), to press or let go for the program: key, scan code, flags.
     keys: [(u16, u16, u32); 5],
+    /// When each part was last seen going down.
+    at: [u32; 5],
 }
 
-static COMBINATION: Mutex<Combination> = Mutex::new(Combination { mods: 0, down: 0, hidden: 0, keys: [(0, 0, 0); 5] });
+static COMBINATION: Mutex<Combination> = Mutex::new(Combination { mods: 0, down: 0, hidden: 0, keys: [(0, 0, 0); 5], at: [0; 5] });
 
 fn combination() -> std::sync::MutexGuard<'static, Combination> {
     COMBINATION.lock().unwrap_or_else(|e| e.into_inner())
@@ -95,6 +100,17 @@ pub fn free() -> bool {
 /// A recording ended by itself (too long, long silence, no microphone): the next press starts a new one.
 pub fn ended() {
     let _ = MODE.compare_exchange(FREE, IDLE, SeqCst, SeqCst);
+}
+
+/// The screen was locked or the PC is going to sleep: the releases will not be seen, and nobody is speaking to us.
+/// A dictation ends here, and every key counts as up.
+pub fn interrupted() {
+    if matches!(MODE.swap(IDLE, SeqCst), HOLD | FREE) {
+        send(Cmd::Stop);
+    }
+    TAPPED.store(false, SeqCst);
+    let mut c = combination();
+    (c.down, c.hidden) = (0, 0);
 }
 
 /// Who hears about the key; None: it is a normal key again.
@@ -212,10 +228,22 @@ fn begin(time: u32) -> bool {
 
 /// `handle` for a combination: it records from the moment its last part goes down until one of them is let go.
 fn handle_combination(c: &mut Combination, vk: u32, scan: u32, flags: u32, time: u32, down: bool) -> i32 {
-    let mode = MODE.load(SeqCst);
     let hot = HOT.load(SeqCst);
     let ext = if flags & LLKHF_EXTENDED != 0 { KEYEVENTF_EXTENDEDKEY } else { 0 };
     let part = part_of(c, vk as u16, scan, hot);
+    if part != 0 && down {
+        let i = part.trailing_zeros() as usize;
+        if c.down & part != 0 && time.wrapping_sub(c.at[i]) > STALE_MS {
+            // unseen releases: what was kept from the program is not held any more, and its dictation is over
+            if MODE.compare_exchange(HOLD, IDLE, SeqCst, SeqCst).is_ok() {
+                send(Cmd::Stop);
+            }
+            c.down &= !(part | c.hidden);
+            c.hidden = 0;
+        }
+        c.at[i] = time;
+    }
+    let mode = MODE.load(SeqCst);
     if part != 0 {
         let hidden = c.hidden & part != 0;
         if !down {
@@ -618,6 +646,49 @@ mod tests {
         assert_eq!(said(&rx), "");
         connect(None);
         hold_with(VK_LMENU as u32, 0, true);
+    }
+
+    /// Releases that were never shown to us (the lock screen, a permission prompt) leave nothing behind.
+    #[test]
+    fn releases_never_seen() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let rx = fresh();
+        hold_with(0, CTRL | WIN, true);
+        // held long, the last key repeating as keyboards do: still one dictation
+        hit(VK_LCONTROL, 1000, DOWN);
+        hit(VK_LWIN, 1100, DOWN);
+        assert!((0..40).all(|n| hit(VK_LWIN, 2100 + n * 500, DOWN) == 1));
+        assert_eq!(said(&rx), "s");
+        // a permission prompt takes the screen and neither release is seen: Ctrl alone is Ctrl again, every time
+        for t in [60_000, 61_000] {
+            assert_eq!((hit(VK_LCONTROL, t, DOWN), hit(VK_LCONTROL, t + 100, UP)), (0, 0));
+        }
+        assert_eq!(said(&rx), "e");
+        assert_eq!((hit(VK_LCONTROL, 62_000, DOWN), hit(VK_LWIN, 62_100, DOWN), hit(VK_LWIN, 63_000, UP), hit(VK_LCONTROL, 63_100, UP)), (0, 3, 1, 1));
+        assert_eq!(said(&rx), "se");
+        // the screen is locked: the dictation ends at once, and the keys count as up
+        hit(VK_LCONTROL, 70_000, DOWN);
+        hit(VK_LWIN, 70_100, DOWN);
+        interrupted();
+        assert_eq!(said(&rx), "se");
+        assert_eq!((hit(VK_LCONTROL, 70_500, DOWN), hit(VK_LCONTROL, 70_600, UP), said(&rx).as_str()), (0, 0, ""));
+        // hands-free too
+        for t in [80_000, 80_250] {
+            hit(VK_LCONTROL, t, DOWN);
+            hit(VK_LWIN, t + 10, DOWN);
+            hit(VK_LWIN, t + 90, UP);
+            hit(VK_LCONTROL, t + 100, UP);
+        }
+        assert!(free());
+        interrupted();
+        assert_eq!((free(), said(&rx).as_str()), (false, "scse"));
+        // and with one key to hold
+        hold_with(VK_LMENU as u32, 0, true);
+        assert_eq!(hit(VK_LMENU, 90_000, DOWN), 3);
+        interrupted();
+        assert_eq!(said(&rx), "se");
+        assert_eq!((hit(VK_LMENU, 95_000, DOWN), hit(VK_LMENU, 97_000, UP), said(&rx).as_str()), (3, 1, "se"));
+        connect(None);
     }
 
     #[test]

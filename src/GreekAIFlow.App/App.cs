@@ -359,14 +359,18 @@ internal static unsafe class App
         if (_settings.Hotkey) RegisterHotkey();
         Win32.SetTimer(_window, FlushTimer, 200, 0);
         Win32.SetTimer(_window, UpdateTimer, 30_000, 0);
+        HearLock();
         _nextUpdateCheck = NextTen();
         ScheduleCheck(TimeSpan.FromSeconds(60));   // on start, once the network is likely up
-        if (UpdatedFrom != null) { Updater.RemoveOld(UpdatedFrom); Balloon(Texts.UpdatedTitle(Version), Texts.UpdatedBody, Win32.NIIF_INFO); }
+        if (UpdatedFrom != null) Updater.RemoveOld(UpdatedFrom);
+        // one notification at start: a second one would take the first one's place before it is read
+        string? updated = UpdatedFrom != null ? Texts.UpdatedTitle(Version) : null;
 
         if (!_settings.Welcomed) Ui.Open(Page.Home, onboarding: true);   // first run: the welcome steps
         else if (open != null) Ui.Open(open.Value);
-        else if (!_keyboards.HasGreek) Balloon(Texts.NoGreekTitle, Texts.NoGreek, Win32.NIIF_WARNING);
-        else AnnounceNewModel();
+        else if (!_keyboards.HasGreek) { Balloon(Texts.NoGreekTitle, Texts.NoGreek, Win32.NIIF_WARNING); updated = null; }
+        else if (AnnounceNewModel(updated)) updated = null;
+        if (updated != null) Balloon(updated, Texts.UpdatedBody, Win32.NIIF_INFO);
 
         Win32.MSG msg;
         while (Win32.GetMessage(&msg, 0, 0, 0) > 0)
@@ -377,14 +381,24 @@ internal static unsafe class App
         return 0;
     }
 
-    /// <summary>Tells once, by the clock, of a newer model to take the place of one in use; a click opens the offer.</summary>
-    private static void AnnounceNewModel()
+    /// <summary>
+    /// Tells once, by the clock, of a newer model to take the place of one in use; a click opens the offer. Right after
+    /// an update the same notification says both, with the update as its title. False: there was nothing to tell.
+    /// </summary>
+    private static bool AnnounceNewModel(string? updated)
     {
-        if (Models.Offer is not { } n || !_settings.Announced.Add(n.New.Id)) return;
+        if (Models.Offer is not { } n || !_settings.Announced.Add(n.New.Id)) return false;
         _settings.Save();
-        Balloon(Texts.NewerModelTitle, Texts.NewerModelToast(n.New.Name, n.Old.Name), Win32.NIIF_INFO);
+        Balloon(updated ?? Texts.NewerModelTitle, Texts.NewerModelToast(n.New.Name, n.Old.Name), Win32.NIIF_INFO);
         _balloonFor = "model";
+        return true;
     }
+
+    private static bool _hearsLock;
+
+    /// <summary>Asks Windows to say when the screen is locked (see <see cref="Voice.Interrupt"/>). Right after sign-in
+    /// its service may not be up yet: then a later tick of the timer asks again.</summary>
+    private static void HearLock() => _hearsLock = _hearsLock || Win32.WTSRegisterSessionNotification(_window, Win32.NOTIFY_FOR_THIS_SESSION);
 
     private static int Fail(string what)
     {
@@ -402,6 +416,7 @@ internal static unsafe class App
         _keyHook = _mouseHook = 0;
         Win32.UnregisterHotKey(_window, HotkeyId);
         Win32.KillTimer(_window, FlushTimer);
+        if (_hearsLock) Win32.WTSUnRegisterSessionNotification(_window);
         var data = TrayData();
         Win32.Shell_NotifyIcon(Win32.NIM_DELETE, &data);
     }
@@ -423,8 +438,8 @@ internal static unsafe class App
                     else if (ev == Win32.NIN_BALLOONUSERCLICK && _balloonFor == "update")
                     {
                         _balloonFor = null;
+                        Updater.Install();   // first, so that no pop-up opens over its download
                         Ui.Open(Page.About);
-                        Updater.Install();
                     }
                     else if (ev == Win32.NIN_BALLOONUSERCLICK && _balloonFor == "model")
                     {
@@ -440,8 +455,10 @@ internal static unsafe class App
                     return 0;
                 case Win32.WM_TIMER:
                     if (wParam == (nint)FlushTimer) { FlushWhenPaused(); RenewHookWhenIdle(); SaveWhenIdle(); }
-                    else if (wParam == (nint)UpdateTimer && DateTime.Now >= _nextUpdateCheck)
+                    else if (wParam == (nint)UpdateTimer)
                     {
+                        HearLock();
+                        if (DateTime.Now < _nextUpdateCheck) return 0;
                         _nextUpdateCheck = NextTen();
                         Updater.Check(manual: false);
                     }
@@ -449,7 +466,11 @@ internal static unsafe class App
                 case MainMessage:
                     while (MainWork.TryDequeue(out Action? work)) work();
                     return 0;
+                case Win32.WM_WTSSESSION_CHANGE:
+                    if (wParam is Win32.WTS_SESSION_LOCK or Win32.WTS_CONSOLE_DISCONNECT or Win32.WTS_REMOTE_DISCONNECT) Voice.Interrupt();
+                    return 0;
                 case Win32.WM_POWERBROADCAST:
+                    if (wParam == Win32.PBT_APMSUSPEND) Voice.Interrupt();   // going to sleep
                     if (wParam is Win32.PBT_APMRESUMEAUTOMATIC or Win32.PBT_APMRESUMESUSPEND) ScheduleCheck(TimeSpan.FromSeconds(60));   // woke from sleep
                     break;
                 case Win32.WM_CLOSE:

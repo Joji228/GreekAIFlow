@@ -31,7 +31,7 @@ internal static class Setup
     /// <summary>Whether this is the installed copy.</summary>
     public static bool IsThis => Exe != null && Exe.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Opens Windows' uninstaller, which closes the app and asks what to remove.</summary>
+    /// <summary>Opens Windows' uninstaller, which asks once, closes the app and removes it with everything it saved.</summary>
     public static void Uninstall()
     {
         try { if (Uninstaller != null) System.Diagnostics.Process.Start(Uninstaller)?.Dispose(); }

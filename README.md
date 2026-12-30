@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>New in 0.7.8:</b> a setup to install it like any app, more typos fixed, and key combinations for VoiceType.
+  <b>New in 0.7.9:</b> locking the screen or sleeping ends a dictation, and a key combination can no longer get stuck.
 </p>
 
 <p align="center">

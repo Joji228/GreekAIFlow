@@ -71,7 +71,7 @@ foreach ($f in [regex]::Matches($source, 'new\("([^"]+)", \d+, (\d+), "([0-9a-f]
 }
 Write-Host "speech models in place"
 
-# ---- the speech: English from Windows' own voice, Greek from eSpeak NG
+# ---- the speech: English from Windows' own voice
 $english = 'Hello. This is a short test of the dictation feature. The weather is very nice today.'
 function Say($text, $file) {
   $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
@@ -80,15 +80,23 @@ function Say($text, $file) {
 }
 Say $english "$work\english.wav"
 Say (($english + ' ') * 5) "$work\long.wav"
-choco install espeak-ng -y --no-progress | Out-Null
-$espeak = "$env:ProgramFiles\eSpeak NG\espeak-ng.exe"
-$greek = $null
-if (Test-Path $espeak) {
-  [IO.File]::WriteAllText("$work\greek.txt", 'καλημέρα σας. σήμερα ο καιρός είναι πολύ ωραίος. θα σε πάρω τηλέφωνο αύριο το πρωί.', (New-Object Text.UTF8Encoding($false)))
-  & $espeak -v el -s 135 -g 6 -f "$work\greek.txt" -w "$work\greek22.wav"
-  [Keys2]::To16k("$work\greek22.wav", "$work\greek.wav"); $greek = "$work\greek.wav"
-  Write-Host ("Greek speech: {0:N1} s, peak {1}" -f (((Get-Item $greek).Length - 44) / 32000), [Keys2]::Peak($greek))
-}
+# Greek from Piper's natural voice (eSpeak's robotic one is not taken for speech by the models)
+$greek = "$work\greek.wav"
+python -m pip install --quiet --disable-pip-version-check piper-tts
+[IO.File]::WriteAllText("$work\greek.txt", 'Καλημέρα σας. Σήμερα ο καιρός είναι πολύ ωραίος. Θα σε πάρω τηλέφωνο αύριο το πρωί.', (New-Object Text.UTF8Encoding($false)))
+[IO.File]::WriteAllText("$work\say.py", @"
+import sys, wave
+from piper import PiperVoice
+with wave.open(sys.argv[3], 'wb') as out:
+    PiperVoice.load(sys.argv[1]).synthesize_wav(open(sys.argv[2], encoding='utf-8').read(), out)
+"@)
+Push-Location $work
+python -m piper.download_voices el_GR-rapunzelina-low
+python say.py el_GR-rapunzelina-low.onnx greek.txt greek22.wav
+Pop-Location
+if (-not (Test-Path "$work\greek22.wav")) { throw "no Greek speech was made" }
+[Keys2]::To16k("$work\greek22.wav", $greek)
+Write-Host ("Greek speech: {0:N1} s, peak {1}" -f (((Get-Item $greek).Length - 44) / 32000), [Keys2]::Peak($greek))
 
 # ---- a text box to speak into
 $form = New-Object System.Windows.Forms.Form
@@ -147,22 +155,15 @@ Write-Host "  written:    $($box.Text)"
 Check ($null -ne $took -and $box.Text -match 'test' -and $box.Text -match 'weather') "English is written"
 if ($null -ne $took) { Write-Host ("  {0:N2} s from letting go to the finished text" -f $took) }
 
-if ($greek) {
-  Write-Host "Greek"
-  Restart $greek $oneKey
-  Front
-  [Keys2]::Send($ALT, $true); Pump 9500
-  [Keys2]::Send($ALT, $false); $took = Finished 60
-  Write-Host "  written:    $($box.Text)"
-  Check ($null -ne $took -and ([regex]::Matches($box.Text, '\p{IsGreek}+')).Count -ge 5) "Greek is written"
-  if ($null -ne $took) { Write-Host ("  {0:N2} s from letting go to the finished text" -f $took) }
-  else {
-    Restart $greek "voicetype_live=1`nvoicetype_key=164`nvoicetype_mods=0`nvoicetype_language=1"
-    Front
-    [Keys2]::Send($ALT, $true); Pump 9500; [Keys2]::Send($ALT, $false); [void](Finished 60)
-    Write-Host "  (set to Greek only it writes: $($box.Text))"
-  }
-} else { Write-Host "Greek: skipped, eSpeak NG did not install" }
+Write-Host "Greek"
+Restart $greek $oneKey
+Front
+[Keys2]::Send($ALT, $true); Pump 9500
+Write-Host "  while held: $($box.Text)"
+[Keys2]::Send($ALT, $false); $took = Finished 60
+Write-Host "  written:    $($box.Text)"
+Check ($null -ne $took -and ([regex]::Matches($box.Text, '\p{IsGreek}+')).Count -ge 10) "Greek is written"
+if ($null -ne $took) { Write-Host ("  {0:N2} s from letting go to the finished text" -f $took) }
 
 Write-Host "The screen is locked while left Alt is held"
 Restart "$work\long.wav" $oneKey

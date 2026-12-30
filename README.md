@@ -10,11 +10,11 @@
 </p>
 
 <p align="center">
-  <b>New in 0.7.7:</b> cleaner text when you mix Greek and English, and a soft sound when you press and let go.
+  <b>New in 0.7.8:</b> a setup to install it like any app, more typos fixed, and key combinations for VoiceType.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip"><img src="https://img.shields.io/github/v/release/Joji228/GreekAIFlow?style=for-the-badge&label=Download%20for%20Windows&logo=windows&logoColor=white&color=E2703A&labelColor=1F1A17" alt="Download Greek AI Flow for Windows"></a>
+  <a href="https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-Setup.exe"><img src="https://img.shields.io/github/v/release/Joji228/GreekAIFlow?style=for-the-badge&label=Download%20for%20Windows&logo=windows&logoColor=white&color=E2703A&labelColor=1F1A17" alt="Download Greek AI Flow for Windows"></a>
 </p>
 
 <p align="center">
@@ -33,7 +33,8 @@
 
 ## Get started
 
-1. [Download the zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip), unzip and run it. Windows 10 or 11, 64-bit, nothing to install.
+1. [Download the setup](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-Setup.exe) and run it. Windows 10 or 11, 64-bit, no administrator needed.
+   Rather not install? The [zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip) runs as it is.
 2. Add the **Greek** and **US English** keyboards in Windows.
 3. Find the **ρ** in the tray and just type.
 
@@ -49,7 +50,7 @@
 | **Hold left Alt**, or the key or combination you choose | Speak (when VoiceType is on); **Esc** cancels |
 | **Double-tap** that key | Speak without holding it; tap once to stop |
 
-Spelling fixes are off until you turn them on. Updates install from inside the app; uninstall from **About**.
+Spelling fixes are off until you turn them on. Updates install from inside the app. Uninstall from **About**, or from Windows' list of apps if you used the setup.
 
 ## Models
 

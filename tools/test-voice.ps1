@@ -1,0 +1,187 @@
+﻿# Speaks into the real app on Windows: real speech models, made-up key presses, the text read back from a text box.
+# Run by .github/workflows/windows.yml when asked (input "voice"), in Windows PowerShell. It downloads the speech
+# models (75 MB) from their authors' page and types into a window of its own: not for your own PC.
+#   tools\test-voice.ps1 -App publish\GreekAIFlow.exe
+param([Parameter(Mandatory)][string]$App)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$App = (Resolve-Path $App).Path
+$work = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\voice-test").FullName
+
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Speech
+Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+public static class Keys2 {
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    public static void Send(byte vk, bool down) {
+        uint extended = (vk == 0x5B) ? 1u : 0u;
+        keybd_event(vk, (byte)MapVirtualKey(vk, 0), extended | (down ? 0u : 2u), UIntPtr.Zero);
+    }
+    // any 16-bit mono WAV to 16 kHz
+    public static void To16k(string from, string to) {
+        byte[] b = File.ReadAllBytes(from);
+        int rate = BitConverter.ToInt32(b, 24), at = 12;
+        while (System.Text.Encoding.ASCII.GetString(b, at, 4) != "data") at += 8 + BitConverter.ToInt32(b, at + 4);
+        int n = (b.Length - at - 8) / 2;
+        int m = (int)((long)n * 16000 / rate);
+        using (var w = new BinaryWriter(File.Create(to))) {
+            w.Write("RIFF".ToCharArray()); w.Write(36 + m * 2); w.Write("WAVEfmt ".ToCharArray()); w.Write(16);
+            w.Write((short)1); w.Write((short)1); w.Write(16000); w.Write(32000); w.Write((short)2); w.Write((short)16);
+            w.Write("data".ToCharArray()); w.Write(m * 2);
+            for (int i = 0; i < m; i++) {
+                double p = (double)i * rate / 16000; int j = (int)p; double f = p - j;
+                double a = BitConverter.ToInt16(b, at + 8 + 2 * j), c = j + 1 < n ? BitConverter.ToInt16(b, at + 10 + 2 * j) : a;
+                w.Write((short)(a + (c - a) * f));
+            }
+        }
+    }
+}
+'@
+[void][Keys2]::SetProcessDPIAware()
+$ALT = 0xA4; $CTRL = 0xA2; $WIN = 0x5B
+
+# ---- the speech models, as the app downloads them
+$source = Get-Content src\GreekAIFlow.App\Voice.cs -Raw
+$base = [regex]::Match($source, 'Source = "([^"]+)"').Groups[1].Value
+$models = (New-Item -ItemType Directory -Force "$work\models\voicetype").FullName
+foreach ($f in [regex]::Matches($source, 'new\("([^"]+)", \d+, (\d+), "([0-9a-f]{64})"\)')) {
+  $name = $f.Groups[1].Value
+  Invoke-WebRequest "$base$name.gz" -OutFile "$work\$name.gz" -UseBasicParsing
+  if ((Get-FileHash "$work\$name.gz" -Algorithm SHA256).Hash -ne $f.Groups[3].Value) { throw "$name is not the expected file" }
+  $in = [IO.File]::OpenRead("$work\$name.gz"); $out = [IO.File]::Create("$models\$name")
+  (New-Object IO.Compression.GZipStream($in, [IO.Compression.CompressionMode]::Decompress)).CopyTo($out); $in.Close(); $out.Close()
+  if ((Get-Item "$models\$name").Length -ne [long]$f.Groups[2].Value) { throw "$name has the wrong size" }
+}
+Write-Host "speech models in place"
+
+# ---- the speech: English from Windows' own voice, Greek from eSpeak NG
+$english = 'Hello. This is a short test of the dictation feature. The weather is very nice today.'
+function Say($text, $file) {
+  $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
+  $format = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+  $voice.SetOutputToWaveFile($file, $format); $voice.Speak($text); $voice.Dispose()
+}
+Say $english "$work\english.wav"
+Say (($english + ' ') * 5) "$work\long.wav"
+choco install espeak-ng -y --no-progress | Out-Null
+$espeak = "$env:ProgramFiles\eSpeak NG\espeak-ng.exe"
+$greek = $null
+if (Test-Path $espeak) {
+  [IO.File]::WriteAllText("$work\greek.txt", 'καλημέρα σας. σήμερα ο καιρός είναι πολύ ωραίος. θα σε πάρω τηλέφωνο αύριο το πρωί.', (New-Object Text.UTF8Encoding($false)))
+  & $espeak -v el -s 135 -g 6 -f "$work\greek.txt" -w "$work\greek22.wav"
+  [Keys2]::To16k("$work\greek22.wav", "$work\greek.wav"); $greek = "$work\greek.wav"
+}
+
+# ---- a text box to speak into
+$form = New-Object System.Windows.Forms.Form
+$form.Text = 'Dictation test'; $form.TopMost = $true; $form.StartPosition = 'Manual'
+$form.Location = New-Object System.Drawing.Point(80, 80); $form.Size = New-Object System.Drawing.Size(700, 400)
+$box = New-Object System.Windows.Forms.TextBox
+$box.Multiline = $true; $box.Dock = 'Fill'
+$form.Controls.Add($box); $form.Show()
+
+function Pump($ms) {
+  $until = [Diagnostics.Stopwatch]::StartNew()
+  do { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 } while ($until.ElapsedMilliseconds -lt $ms)
+}
+function Front {
+  $middle = $form.PointToScreen((New-Object System.Drawing.Point(300, 150)))
+  [void][Keys2]::SetCursorPos($middle.X, $middle.Y)
+  [Keys2]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Keys2]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  Pump 500
+  if ([Keys2]::GetForegroundWindow() -ne $form.Handle) { throw "the test window does not have the keyboard" }
+  $box.Clear(); Pump 200
+}
+$failed = @()
+function Check($ok, $what) {
+  if ($ok) { Write-Host "  ok: $what" } else { Write-Host "  FAILED: $what"; $script:failed += $what }
+}
+# The finished text ends with a space; while the key is held it does not. Returns the seconds it took.
+function Finished($seconds) {
+  $t = [Diagnostics.Stopwatch]::StartNew()
+  while ($t.Elapsed.TotalSeconds -lt $seconds) { if ($box.Text.EndsWith(' ')) { return $t.Elapsed.TotalSeconds }; Pump 50 }
+  return $null
+}
+$running = $null
+function Restart($wav, $settings) {
+  if ($script:running) { Stop-Process -Id $script:running.Id -Force; $script:running.WaitForExit() }
+  [IO.File]::WriteAllText("$work\settings.ini", "on=1`nspelling=0`nwelcomed=1`nlanguage=en`nvoicetype=1`nvoicetype_language=0`nvoicetype_double=1`nvoicetype_sound=1`n$settings`n")
+  $env:GREEKAIFLOW_HOME = $work; $env:VOICETYPE_TEST_WAV = $wav
+  $script:running = Start-Process $App -PassThru
+  Pump 12000
+  if ($script:running.HasExited) { throw "the app closed" }
+}
+function Lock { [void][Keys2]::PostMessage([Keys2]::FindWindow('GreekAIFlow.Tray', $null), 0x2B1, [IntPtr]7, [IntPtr]0) }
+$oneKey = "voicetype_live=1`nvoicetype_key=164`nvoicetype_mods=0"
+
+Write-Host "English, holding left Alt"
+Restart "$work\english.wav" $oneKey
+Front
+Write-Host ("  memory with the speech models loaded: {0:N0} MB" -f ((Get-Process -Id $running.Id).WorkingSet64 / 1MB))
+[Keys2]::Send($ALT, $true); Pump 7500
+Write-Host "  while held: $($box.Text)"
+[Keys2]::Send($ALT, $false); $took = Finished 60
+Write-Host "  written:    $($box.Text)"
+Check ($null -ne $took -and $box.Text -match 'test' -and $box.Text -match 'weather') "English is written"
+if ($null -ne $took) { Write-Host ("  {0:N2} s from letting go to the finished text" -f $took) }
+
+if ($greek) {
+  Write-Host "Greek"
+  Restart $greek $oneKey
+  Front
+  [Keys2]::Send($ALT, $true); Pump 9500
+  [Keys2]::Send($ALT, $false); $took = Finished 60
+  Write-Host "  written:    $($box.Text)"
+  Check ($null -ne $took -and ([regex]::Matches($box.Text, '\p{IsGreek}+')).Count -ge 5) "Greek is written"
+  if ($null -ne $took) { Write-Host ("  {0:N2} s from letting go to the finished text" -f $took) }
+} else { Write-Host "Greek: skipped, eSpeak NG did not install" }
+
+Write-Host "The screen is locked while left Alt is held"
+Restart "$work\long.wav" $oneKey
+Front
+[Keys2]::Send($ALT, $true); Pump 6000
+Lock
+$took = Finished 30
+$after = $box.Text
+Write-Host "  written:    $after"
+Check ($null -ne $took) "the dictation ends without the key being let go"
+Pump 6000
+Check ($box.Text -eq $after -and ([regex]::Matches($after, '(?i)weather')).Count -le 1) "and nothing more is heard"
+[Keys2]::Send($ALT, $false); Pump 500
+Front
+[Keys2]::Send($ALT, $true); Pump 4000; [Keys2]::Send($ALT, $false)
+Check ($null -ne (Finished 60)) "the next press works: $($box.Text)"
+
+Write-Host "Ctrl+Win, live text off, and a lock during which the releases are never seen"
+Restart "$work\long.wav" "voicetype_live=0`nvoicetype_key=0`nvoicetype_mods=10"
+Front
+[Keys2]::Send($CTRL, $true); [Keys2]::Send($WIN, $true); Pump 5000
+Check ($box.Text -eq '') "live text off: nothing while held"
+[Keys2]::Send($WIN, $false); [Keys2]::Send($CTRL, $false)
+Check ($null -ne (Finished 60)) "the combination writes: $($box.Text)"
+Front
+[Keys2]::Send($CTRL, $true); [Keys2]::Send($WIN, $true); Pump 4000
+Lock
+Check ($null -ne (Finished 30)) "a lock ends it: $($box.Text)"
+$box.Clear(); Pump 3500
+[Keys2]::Send($CTRL, $true); Pump 3000; [Keys2]::Send($CTRL, $false); Pump 4000
+Check ($box.Text -eq '') "Ctrl alone records nothing afterwards"
+[Keys2]::Send($WIN, $false)
+Front
+[Keys2]::Send($CTRL, $true); [Keys2]::Send($WIN, $true); Pump 4000; [Keys2]::Send($WIN, $false); [Keys2]::Send($CTRL, $false)
+Check ($null -ne (Finished 60)) "and the combination still writes: $($box.Text)"
+
+Stop-Process -Id $running.Id -Force
+$form.Close()
+if (Test-Path "$work\errors.log") { Write-Host "errors.log:"; Get-Content "$work\errors.log" }
+if ($failed) { throw "failed: $($failed -join '; ')" }
+Write-Host "all dictation checks passed"

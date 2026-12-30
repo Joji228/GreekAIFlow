@@ -15,6 +15,10 @@ on:
         description: "Also print the setup's pictures into the log (any text)"
         required: false
         default: ""
+      voice:
+        description: "Also test dictation with the real speech models, which it downloads (any text)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -50,6 +54,12 @@ jobs:
           Get-Content selftest.txt
           "exe size: {0:N1} MB" -f ((Get-Item publish/GreekAIFlow.exe).Length / 1MB)
           if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
+
+      - name: Speak into it (only when asked)
+        if: inputs.voice != ''
+        shell: powershell
+        timeout-minutes: 12
+        run: tools\test-voice.ps1 -App publish\GreekAIFlow.exe
 
       - name: Pictures of the window's pages (kept with the build)
         shell: pwsh

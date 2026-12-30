@@ -58,7 +58,7 @@ jobs:
       - name: Speak into it (only when asked)
         if: inputs.voice != ''
         shell: powershell
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: tools\test-voice.ps1 -App publish\GreekAIFlow.exe
 
       - name: Pictures of the window's pages (kept with the build)

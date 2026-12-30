@@ -1,6 +1,7 @@
-﻿# Speaks into the real app on Windows: real speech models, made-up key presses, the text read back from a text box.
-# Run by .github/workflows/windows.yml when asked (input "voice"), in Windows PowerShell. It downloads the speech
-# models (75 MB) from their authors' page and types into a window of its own: not for your own PC.
+﻿# Speaks and types into the real app on Windows: real speech models, made-up key presses, the text read back from a
+# text box; then what the app costs in memory, processor time and disk. Run by .github/workflows/windows.yml when asked
+# (input "voice"), in Windows PowerShell. It downloads the speech models (75 MB) from their authors' page, adds the
+# Greek keyboard and types into a window of its own: not for your own PC.
 #   tools\test-voice.ps1 -App publish\GreekAIFlow.exe
 param([Parameter(Mandatory)][string]$App)
 $ErrorActionPreference = 'Stop'
@@ -22,6 +23,13 @@ public static class Keys2 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadKeyboardLayout(string id, uint flags);
+    public static IntPtr Tray() { return FindWindow("GreekAIFlow.Tray", null); }
+    public static int Peak(string wav) {
+        byte[] b = File.ReadAllBytes(wav); int most = 0;
+        for (int i = 44; i + 1 < b.Length; i += 2) most = Math.Max(most, Math.Abs((int)BitConverter.ToInt16(b, i)));
+        return most;
+    }
     public static void Send(byte vk, bool down) {
         uint extended = (vk == 0x5B) ? 1u : 0u;
         keybd_event(vk, (byte)MapVirtualKey(vk, 0), extended | (down ? 0u : 2u), UIntPtr.Zero);
@@ -79,6 +87,7 @@ if (Test-Path $espeak) {
   [IO.File]::WriteAllText("$work\greek.txt", 'καλημέρα σας. σήμερα ο καιρός είναι πολύ ωραίος. θα σε πάρω τηλέφωνο αύριο το πρωί.', (New-Object Text.UTF8Encoding($false)))
   & $espeak -v el -s 135 -g 6 -f "$work\greek.txt" -w "$work\greek22.wav"
   [Keys2]::To16k("$work\greek22.wav", "$work\greek.wav"); $greek = "$work\greek.wav"
+  Write-Host ("Greek speech: {0:N1} s, peak {1}" -f (((Get-Item $greek).Length - 44) / 32000), [Keys2]::Peak($greek))
 }
 
 # ---- a text box to speak into
@@ -120,7 +129,11 @@ function Restart($wav, $settings) {
   Pump 12000
   if ($script:running.HasExited) { throw "the app closed" }
 }
-function Lock { [void][Keys2]::PostMessage([Keys2]::FindWindow('GreekAIFlow.Tray', $null), 0x2B1, [IntPtr]7, [IntPtr]0) }
+function Lock {
+  $tray = [Keys2]::Tray()
+  if ($tray -eq [IntPtr]::Zero) { throw "the app's window was not found" }
+  [void][Keys2]::PostMessage($tray, 0x2B1, [IntPtr]7, [IntPtr]0)   # "the session was locked"
+}
 $oneKey = "voicetype_live=1`nvoicetype_key=164`nvoicetype_mods=0"
 
 Write-Host "English, holding left Alt"
@@ -143,6 +156,12 @@ if ($greek) {
   Write-Host "  written:    $($box.Text)"
   Check ($null -ne $took -and ([regex]::Matches($box.Text, '\p{IsGreek}+')).Count -ge 5) "Greek is written"
   if ($null -ne $took) { Write-Host ("  {0:N2} s from letting go to the finished text" -f $took) }
+  else {
+    Restart $greek "voicetype_live=1`nvoicetype_key=164`nvoicetype_mods=0`nvoicetype_language=1"
+    Front
+    [Keys2]::Send($ALT, $true); Pump 9500; [Keys2]::Send($ALT, $false); [void](Finished 60)
+    Write-Host "  (set to Greek only it writes: $($box.Text))"
+  }
 } else { Write-Host "Greek: skipped, eSpeak NG did not install" }
 
 Write-Host "The screen is locked while left Alt is held"
@@ -179,6 +198,65 @@ Check ($box.Text -eq '') "Ctrl alone records nothing afterwards"
 Front
 [Keys2]::Send($CTRL, $true); [Keys2]::Send($WIN, $true); Pump 4000; [Keys2]::Send($WIN, $false); [Keys2]::Send($CTRL, $false)
 Check ($null -ne (Finished 60)) "and the combination still writes: $($box.Text)"
+
+# ---- typing: the wrong keyboard, accents, and words that must stay
+[void][Keys2]::LoadKeyboardLayout('00000408', 0x80)   # Greek, so that the app can switch to it
+function UsKeys { [void][Keys2]::LoadKeyboardLayout('00000409', 1); Pump 300 }
+function TypeKeys($text, $gap) {
+  foreach ($c in $text.ToCharArray()) {
+    $vk = if ($c -eq ' ') { 0x20 } else { [byte][char]::ToUpper($c) }
+    [Keys2]::Send($vk, $true); Pump 15; [Keys2]::Send($vk, $false); Pump $gap
+  }
+}
+Write-Host "Typing"
+$withSpelling = "voicetype=0`nspelling=1`nspellcheck_2=1`ntypo_fix=1"
+Copy-Item models\epsilon-2-spellcheck.gafm "$work\models"
+UsKeys
+Restart $null $withSpelling
+Front
+TypeKeys 'kalhmera sas ti kanete shmera ' 90; Pump 1500
+Write-Host "  typed as Greek on the English keyboard: $($box.Text)"
+Check ($box.Text -cmatch 'καλημέρα' -and $box.Text -cmatch 'σήμερα') "the wrong keyboard and the accents are fixed"
+UsKeys; Front
+TypeKeys 'the weather is very nice today and we will walk near the river ' 60; Pump 1500
+Check ($box.Text.Trim() -eq 'the weather is very nice today and we will walk near the river') "English stays as typed: $($box.Text)"
+
+# ---- what it costs: memory, processor time, disk
+Write-Host "Footprint (processor: share of one core of this $([Environment]::ProcessorCount)-core machine)"
+function CpuMs { (Get-Process -Id $script:running.Id).TotalProcessorTime.TotalMilliseconds }
+function Mem { (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$($script:running.Id)").WorkingSetPrivate / 1MB }
+function Rest($what) {
+  Pump 8000
+  $before = CpuMs; Pump 30000; $used = (CpuMs) - $before
+  Write-Host ("  FOOT at rest, {0}: {1:N0} MB private, {2:N0} MB working set, CPU {3:N2}%" -f $what, (Mem), ((Get-Process -Id $running.Id).WorkingSet64 / 1MB), ($used / 300))
+}
+function TypingCost($what, $text) {
+  Front
+  $keys = $text.Length; $before = CpuMs; $t = [Diagnostics.Stopwatch]::StartNew()
+  TypeKeys $text 60; Pump 1500
+  $used = (CpuMs) - $before
+  Write-Host ("  FOOT typing, {0}: {1:N1} ms of CPU per key, {2:N1}% at {3:N0} keys a second; {4:N0} MB private" -f $what, ($used / $keys), ($used / $t.ElapsedMilliseconds * 100), ($keys / $t.Elapsed.TotalSeconds), (Mem))
+}
+$greekText = 'kalhmera sas shmera o kairos einai polu vraios kai ua pame mia bolta sth ualassa ' * 3
+$englishText = 'the weather is very nice today and we will walk near the river in the evening ' * 3
+UsKeys; Restart $null "voicetype=0`nspelling=0"
+Rest 'as installed'
+UsKeys; TypingCost 'English, as installed' $englishText
+UsKeys; TypingCost 'Greek, as installed' $greekText
+UsKeys; Restart $null $withSpelling
+Rest 'with spelling and typo fixing'
+UsKeys; TypingCost 'Greek, with spelling and typo fixing' $greekText
+UsKeys; Restart "$work\long.wav" "voicetype=1`n$oneKey"
+Rest 'with dictation on'
+Front
+$before = CpuMs; [Keys2]::Send($ALT, $true); Pump 20000
+$held = (CpuMs) - $before; $middle = Mem
+$before = CpuMs; [Keys2]::Send($ALT, $false); $took = Finished 90
+$after = (CpuMs) - $before
+Write-Host ("  FOOT speaking for 20 s: CPU {0:N0}% while held, then {1:N1} s of CPU and {2:N2} s of waiting for the final text" -f ($held / 200), ($after / 1000), $took)
+Write-Host ("  FOOT memory while speaking: {0:N0} MB private, peak working set {1:N0} MB" -f $middle, ((Get-Process -Id $running.Id).PeakWorkingSet64 / 1MB))
+Rest 'after dictating'
+Write-Host ("  FOOT disk: app {0:N1} MB, speech models {1:N1} MB, spelling model {2:N1} MB" -f ((Get-Item $App).Length / 1MB), ((Get-ChildItem "$work\models\voicetype" | Measure-Object Length -Sum).Sum / 1MB), ((Get-Item "$work\models\epsilon-2-spellcheck.gafm").Length / 1MB))
 
 Stop-Process -Id $running.Id -Force
 $form.Close()

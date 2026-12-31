@@ -24,6 +24,9 @@ public static class Keys2 {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadKeyboardLayout(string id, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+    public static string Name(IntPtr h) { var t = new System.Text.StringBuilder(256); var c = new System.Text.StringBuilder(256); GetWindowText(h, t, 256); GetClassName(h, c, 256); return "'" + t + "' [" + c + "]"; }
     public static IntPtr Tray() { return FindWindow("GreekAIFlow.Tray", null); }
     public static IntPtr Window() { return FindWindow("GreekAIFlow.Window", null); }
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
@@ -115,11 +118,16 @@ function Pump($ms) {
 }
 function Front {
   $middle = $form.PointToScreen((New-Object System.Drawing.Point(300, 150)))
-  [void][Keys2]::SetCursorPos($middle.X, $middle.Y)
-  [Keys2]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Keys2]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-  Pump 500
-  if ([Keys2]::GetForegroundWindow() -ne $form.Handle) { throw "the test window does not have the keyboard" }
-  $box.Clear(); Pump 200
+  # a window of Windows' own can be in the way for a moment on a fresh machine: say which, and try again
+  for ($try = 1; $try -le 5; $try++) {
+    [void][Keys2]::SetCursorPos($middle.X, $middle.Y)
+    [Keys2]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Keys2]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+    Pump 500
+    if ([Keys2]::GetForegroundWindow() -eq $form.Handle) { $box.Clear(); Pump 200; return }
+    Write-Host "  the keyboard is with $([Keys2]::Name([Keys2]::GetForegroundWindow())) (try $try)"
+    [Keys2]::Send(0x1B, $true); [Keys2]::Send(0x1B, $false); Pump 2000
+  }
+  throw "the test window does not have the keyboard"
 }
 $failed = @()
 function Check($ok, $what) {

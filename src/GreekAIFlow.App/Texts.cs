@@ -146,14 +146,14 @@ internal static class Texts
         "Each Greek word is checked once the next one is typed, or after a short pause. A word starting with a capital in mid-sentence is taken for a name, so it needs more evidence before it changes.",
         "Κάθε ελληνική λέξη ελέγχεται μόλις γραφτεί η επόμενη ή μετά από μια μικρή παύση. Μια λέξη με κεφαλαίο στη μέση της πρότασης θεωρείται όνομα, οπότε θέλει περισσότερα στοιχεία για να αλλάξει.");
     public static string InfoSpeller => T(
-        "Only for Greek spelling: missing accents and misspellings. The one used unless you choose another. In tests it fixed 14 of 100 typos.",
-        "Μόνο για την ελληνική ορθογραφία: τόνοι και ορθογραφικά λάθη. Χρησιμοποιείται αν δεν διαλέξετε άλλο. Στις δοκιμές διόρθωσε 14 στα 100 τυπογραφικά.");
+        "Only for Greek spelling: missing accents and misspellings. In tests it fixed 14 of 100 typos.",
+        "Μόνο για την ελληνική ορθογραφία: τόνοι και ορθογραφικά λάθη. Στις δοκιμές διόρθωσε 14 στα 100 τυπογραφικά.");
     public static string InfoSpeller2 => T(
-        "The newer spelling model. About as good on accents and spelling, and it also fixes typos: 43 of 100 in tests (Epsilon 1.1: 14). About 1 ms slower per word.",
-        "Το νεότερο μοντέλο ορθογραφίας. Περίπου το ίδιο καλό σε τόνους και ορθογραφία, και διορθώνει και τυπογραφικά: 43 στα 100 στις δοκιμές (Epsilon 1.1: 14). Περίπου 1 ms πιο αργό ανά λέξη.");
+        "The newer spelling model. About as good on accents and spelling, and it also fixes typos: 43 of 100 in tests (Epsilon 1.1 Spellcheck: 14). About 1 ms slower per word.",
+        "Το νεότερο μοντέλο ορθογραφίας. Περίπου το ίδιο καλό σε τόνους και ορθογραφία, και διορθώνει και τυπογραφικά: 43 στα 100 στις δοκιμές (Epsilon 1.1 Spellcheck: 14). Περίπου 1 ms πιο αργό ανά λέξη.");
     public static string InfoTypoFix => T(
-        "Looks for one slipped letter, and changes a word more readily when it is not in a list of Greek words. Typos fixed in tests: 53 of 100 with Epsilon 1.1, 63 with Epsilon 2 (without it: 14 and 43). Takes about 2 ms longer a word, and changes a correct word slightly more often.",
-        "Ψάχνει ένα λάθος γράμμα, και αλλάζει πιο εύκολα μια λέξη που δεν υπάρχει σε μια λίστα με ελληνικές λέξεις. Τυπογραφικά που διορθώθηκαν στις δοκιμές: 53 στα 100 με το Epsilon 1.1, 63 με το Epsilon 2 (χωρίς αυτό: 14 και 43). Θέλει περίπου 2 ms ακόμα ανά λέξη και αλλάζει λίγο συχνότερα σωστή λέξη.");
+        "Looks for one slipped letter, and changes a word more readily when it is not in a list of Greek words. Typos fixed in tests: 58 of 100 with Epsilon 1.1 Spellcheck, 67 with Epsilon 2 Spellcheck (without it: 14 and 43). Takes about 2 ms longer a word, and changes a correct word slightly more often.",
+        "Ψάχνει ένα λάθος γράμμα, και αλλάζει πιο εύκολα μια λέξη που δεν υπάρχει σε μια λίστα με ελληνικές λέξεις. Τυπογραφικά που διορθώθηκαν στις δοκιμές: 58 στα 100 με το Epsilon 1.1 Spellcheck, 67 με το Epsilon 2 Spellcheck (χωρίς αυτό: 14 και 43). Θέλει περίπου 2 ms ακόμα ανά λέξη και αλλάζει λίγο συχνότερα σωστή λέξη.");
     public static string SpellerUpdateReady(string name) => T(
         $"{name} is ready: it fixes more, with fewer mistakes.",
         $"Το {name} είναι έτοιμο: διορθώνει περισσότερα, με λιγότερα λάθη.");
@@ -394,8 +394,8 @@ internal static class Texts
         : ["Welcome", "Keyboards", "Spelling", "Dictation", "Choices", "Try it"];
     public static string WelcomeTitle => T("Welcome to Greek AI Flow", "Καλώς ήρθατε στο Greek AI Flow");
     public static string WelcomeBody => T(
-        "It fixes words typed in the wrong keyboard language as you type, with Epsilon 1.1, a tiny AI model that runs on your PC.",
-        "Διορθώνει λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου καθώς γράφετε, με το Epsilon 1.1, ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης που τρέχει στον υπολογιστή σας.");
+        "It fixes words typed in the wrong keyboard language as you type, with Epsilon 1.1 Keyboard, a tiny AI model that runs on your PC.",
+        "Διορθώνει λέξεις γραμμένες στη λάθος γλώσσα πληκτρολογίου καθώς γράφετε, με το Epsilon 1.1 Keyboard, ένα μικροσκοπικό μοντέλο τεχνητής νοημοσύνης που τρέχει στον υπολογιστή σας.");
     public static (string Title, string Desc)[] WelcomePoints =>
     [
         (T("Wrong keyboard? Keep typing.", "Λάθος πληκτρολόγιο; Συνεχίστε να γράφετε."),

@@ -33,13 +33,13 @@ internal static class Models
 
     // Test results: the same 500 sentences per test for every model, in the app's own engine; speed is the engine's
     // time per word on one core of a 2.1 GHz server CPU (a laptop core is usually about as fast or faster).
-    public static readonly ModelInfo BuiltIn = new("", "Epsilon 1.1", 13_363_528, "", "",
+    public static readonly ModelInfo BuiltIn = new("", "Epsilon 1.1 Keyboard", 13_363_528, "", "",
         80.8, 75.6, 98.2, 2.8);
 
     public static readonly ModelInfo[] Catalog =
     [
         BuiltIn,
-        new("epsilon-1.gafm", "Epsilon 1", 7_663_944, Release + "gru384.gafm",
+        new("epsilon-1.gafm", "Epsilon 1 Keyboard", 7_663_944, Release + "gru384.gafm",
             "8ab5f1733e94d41c7a15c81f57368927dfbb459d5ee7cb3a96983525e6f35538", 73.6, 63.2, 98.4, 1.8),
     ];
 

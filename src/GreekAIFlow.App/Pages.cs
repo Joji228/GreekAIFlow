@@ -120,8 +120,9 @@ internal static partial class Ui
             var r = new RectF(X0 + i * (tw + 12), y, tw, tileH);
             Card(c, r);
             c.Text(Caps(tiles[i].Label), r.X + 16, r.Y + 14, tw - 32, Font.Label, Pal.Stone);
-            // The value stays on one line: a long one ("Epsilon 1.1 Spellcheck") is drawn smaller.
-            Font vf = c.Measure(tiles[i].Value, Font.Number).W <= tw - 32 ? Font.Number : Font.H2;
+            // The value stays on one line: a long one ("Epsilon 1.1 Keyboard") is drawn smaller.
+            Font vf = c.Measure(tiles[i].Value, Font.Number).W <= tw - 32 ? Font.Number
+                : c.Measure(tiles[i].Value, Font.H2).W <= tw - 32 ? Font.H2 : Font.BodyBold;
             var vr = new RectF(r.X + 16, r.Y + 32, tw - 32, 38);
             if (vf == Font.Number) c.Text(tiles[i].Value, vr.X, vr.Y, vr.W + 40, vf, i == 0 ? Pal.Clay : Pal.Cream);
             else c.Line(tiles[i].Value, vr, vf, i == 0 ? Pal.Clay : Pal.Cream);

@@ -66,10 +66,10 @@ Accent, spelling and typo fixes are off until you turn them on, in the walkthrou
 
 | Model | For | Size |
 |---|---|---|
-| **Epsilon 1.1** | wrong keyboard, mixed text | 13 MB, built in |
+| **Epsilon 1.1 Keyboard** | wrong keyboard, mixed text | 13 MB, built in |
 | **Epsilon 2 Spellcheck** *(recommended)* | accents, spelling, typos | 16 MB download |
 | **Epsilon 1.1 Spellcheck** | accents, spelling | 15 MB download |
-| Epsilon 1 | the previous keyboard model | 8 MB download |
+| Epsilon 1 Keyboard | the previous keyboard model | 8 MB download |
 | [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) *(not ours)* | speech, for Dictation | 75 MB download |
 
 In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos, or **67** with **Fix typos** on (1.1 Spellcheck: 14 and 58). Accents and spelling are about the same.

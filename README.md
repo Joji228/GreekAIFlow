@@ -60,7 +60,7 @@ Hold a key, talk, let go: your words are typed where the cursor is, in any progr
 | **Backspace twice** | Undo a fix |
 | **Shift twice** | Swap the last word to the other language |
 
-Accent, spelling and typo fixes are off until you turn them on, in the walkthrough or in **Models**. Updates install from inside the app, which also offers newer models. Uninstall from **About**, or from Windows' list of apps if you used the setup.
+Greek spelling (accents, spelling and typos) is off until you turn it on, in the walkthrough or in **Models**; **Fix typos** comes on with it. Updates install from inside the app, which also offers newer models. Uninstall from **About**, or from Windows' list of apps if you used the setup.
 
 ## Models
 

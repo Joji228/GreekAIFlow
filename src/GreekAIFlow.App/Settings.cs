@@ -29,8 +29,8 @@ internal sealed class Settings
     public bool Developer;
     /// <summary>The "Developer features" switch on that tab, for test models and experiments (none at the moment).</summary>
     public bool DevFeatures;
-    /// <summary>With spelling on: also look for typos, with the typo search (off at first).</summary>
-    public bool TypoFix;
+    /// <summary>With spelling on: also look for typos, with the typo search (on at first).</summary>
+    public bool TypoFix = true;
     /// <summary>Use Epsilon 2 Spellcheck rather than Epsilon 1.1 Spellcheck.</summary>
     public bool Spellcheck2;
     /// <summary>VoiceType, dictation while a key is held (off until the user switches it on).</summary>
@@ -125,9 +125,9 @@ internal sealed class Settings
             if (Voice.Allowed(holdMods, holdKey)) (s.VoiceMods, s.VoiceKey) = (holdMods, holdKey);
             // Up to 0.6.11 developer mode had no switch of its own: whoever had it on keeps what they were testing.
             s.DevFeatures = features ?? s.Developer;
-            // What someone had on in developer mode stays on now that both are on the Models page.
+            // What someone chose in developer mode stays now that both are on the Models page.
             bool dev = s.Developer && s.DevFeatures;
-            s.TypoFix = typoFix ?? (dev && devSearch && !devSpell2);
+            s.TypoFix = typoFix ?? devSearch;   // on unless it was switched off
             s.Spellcheck2 = spellcheck2 ?? (dev && devSpell2);
         }
         catch (Exception e) { App.Log(e); }

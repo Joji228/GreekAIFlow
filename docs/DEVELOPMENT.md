@@ -426,7 +426,7 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
 - Dataset `greek-ai-flow-training-text` (**deleted 20 Dec**: unused since the Epsilon 2 Library; rebuild it from `greek-ai-flow-text` with the command below if ever needed): `train_big.bin` (1,090.5M characters, 2.2 GB) and `dev_big.bin`, plus an old copy of the code.
   - Built with `python3 -m gaf.prepare 1200 --unaccented 0.02 --caps 0.02 --out big --keep_vocab --extra`.
   - `--extra` adds `data/text/subs_{el,en}_b.txt`, made by `tools/extract_subs.py ... 12` (offset 12: other subtitle runs). Lines that hold a dev or test sentence are dropped: 17,604 Greek and 61,013 English.
-  - It stays private: the subtitle text is not ours to republish. Wikipedia alone would be fine.
+  - It stays private.
 - Dataset `greek-ai-flow-code`: `code/gaf` and `code/data/sets/dev_*.jsonl`. Re-upload it with `kg.py datasets version -p DIR -m MSG --dir-mode zip` when `gaf/` changes, so the 2 GB never needs re-uploading.
 - Notebook **Epsilon 1 Big** (`epsilon-1-big`), made from `tools/kaggle/epsilon_1_big.py`. Fill in `CHARS_1024` and `CHARS_768`, then add a `kernel-metadata.json` with:
   - `enable_gpu` true, `machine_shape` "NvidiaTeslaT4"
@@ -451,7 +451,7 @@ Names: **Epsilon** is the model line. **Epsilon 1** = `gru384`, the shipped app 
   - Then publish:
     - the winner as a public Kaggle Model, "Epsilon 1 Big", with a model card: data sources with credit, scores, and how to load it;
     - the code dataset and the notebook.
-  - Training text: Wikipedia is CC BY-SA, so a Wikipedia-only dataset can be public, with credit and the same licence. The subtitle text (OpenSubtitles via OPUS) is not ours to republish, so `greek-ai-flow-training-text` stays private. The dev/test sets hold subtitle sentences too.
+  - Training text: Wikipedia is CC BY-SA, so a Wikipedia-only dataset can be public, with credit and the same licence. `greek-ai-flow-training-text` also holds subtitle text (OpenSubtitles via OPUS) and stays private; the dev/test sets hold subtitle sentences too.
   - Licences, chosen by the owner on 16 Dec: **GPL-3.0 for the code** (`LICENSE`) and **CC BY-SA 4.0 for the models** (`models/LICENSE.md`). Use these on Kaggle too: the model, the code dataset and the Wikipedia dataset are CC BY-SA 4.0 or GPL-3.0 to match.
   - Charts: `tools/kaggle/big_chart.py LOG OUT.png`. It reads the notebook's live log (`kg.py kernels logs -f`) and draws dev bpc, layout and accent against Epsilon 1.
 
@@ -748,9 +748,9 @@ about 1 MB bigger.
 English words right 88.8%, Greek words 98.4% (Epsilon 1.1). Typed with no accents and spelling on (with Epsilon 1.1 Spellcheck): 70.7% of sentences. Typical misses: English words written in Greek letters (λινκ, λαπτοπ, ρεσταρτ, σπριντ, φιλε), and the Greek article Το left as English "To" before an English word. A larger 1.1 model was no better, so the limit is the training text (Wikipedia and subtitles, where English words are written in Greek letters), not the size.
 
 **New training text (git-ignored, in `data/text/`):**
-- `tweets_el.txt` 31.8M chars from minatzana/279k-greek-tweets (licence "other": training only). Casual Greek, often without accents, with English in Latin letters.
+- `tweets_el.txt` 31.8M chars from minatzana/279k-greek-tweets (training only). Casual Greek, often without accents, with English in Latin letters.
 - `news_el.txt` 204.8M chars from kpittos/news-articles (CC0).
-- `reviews_el.txt` 45.0M chars from nikosfragkis/greek-movies-dataset and nikosfragkis/skroutz-shop-reviews-sentiment-analysis (licence "other": training only).
+- `reviews_el.txt` 45.0M chars from nikosfragkis/greek-movies-dataset and nikosfragkis/skroutz-shop-reviews-sentiment-analysis (training only).
 - `codeswitch_el.txt`: training lines whose English loanwords are written in Greek letters (λινκ, πάρτι, λάπτοπ), with the loanword written in Latin letters 70% of the time; names and capitalised words in mid-sentence left alone; at most 3,000 uses per word. Result: 6.8M chars, 34k lines. Many of the words that matter most for everyday typing (restart, report, deadline, password, file, settings, backup, browser) are not in the current text at all, not even in Greek letters: only new text, such as web text, can teach them.
 - All drop any line holding a dev or test sentence. Casual sources have real spelling mistakes: use them for the keyboard part, and as spelling targets only lines that pass an accent check.
 

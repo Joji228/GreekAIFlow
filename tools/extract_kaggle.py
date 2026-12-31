@@ -10,7 +10,7 @@ Writes into data/text/:
   reviews_el.txt  Greek movie reviews (nikosfragkis/greek-movies-dataset) and shop reviews
                   (nikosfragkis/skroutz-shop-reviews-sentiment-analysis).
 
-The tweets and reviews have no stated licence ("other"): like the subtitles they are used for training only and
+The tweets and reviews, like the subtitles, are used for training only and
 never committed. Links, @names, #tags, emoji and characters outside the model's alphabet are removed; lines in
 polytonic Greek, mostly English lines, very short lines and repeats are dropped, and so is any line that holds a
 sentence of the dev or test sets.

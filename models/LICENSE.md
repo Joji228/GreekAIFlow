@@ -14,7 +14,7 @@ through OPUS (P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting La
 Subtitles*). Epsilon 2 Spellcheck also learned from FineWeb-2 and FineWeb web text (ODC-By 1.0,
 https://huggingface.co/datasets/HuggingFaceFW), Greek news, tweets and reviews (see
 [data credits](../docs/BUILD.md#data-credits)) and typing mistakes people fixed on Greek Wikipedia.
-The models contain no copy of that text; the text is not redistributed.
+That text is not distributed with the models.
 
 `greek-words.gafw`, the list of words the typo search consults, was made from the text of the Greek Wikipedia
 (https://el.wikipedia.org, CC BY-SA 4.0) by `tools/make_word_list.py` and is shared under the same licence.

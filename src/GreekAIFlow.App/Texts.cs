@@ -44,8 +44,8 @@ internal static class Texts
     // ------------------------------------------------------------------ window: side bar
 
     public static string[] Pages => Greek
-        ? ["Αρχική", "Πληκτρολόγηση", "Μοντέλα", "Εξαιρέσεις", "VoiceType", "Σχετικά", "Ανάπτυξη"]
-        : ["Home", "Typing", "Models", "Exceptions", "VoiceType", "About", "Developer"];
+        ? ["Αρχική", "Πληκτρολόγηση", "Μοντέλα", "Εξαιρέσεις", "Υπαγόρευση", "Σχετικά", "Ανάπτυξη"]
+        : ["Home", "Typing", "Models", "Exceptions", "Dictation", "About", "Developer"];
     public static string StatusOn => T("On", "Ενεργό");
     public static string StatusPaused => T("Paused", "Σε παύση");
     public static string StatusHint => T($"Click or {Key}", $"Κλικ ή {Key}");
@@ -243,7 +243,7 @@ internal static class Texts
 
     // ------------------------------------------------------------------ εʹ voicetype
 
-    public static string VoiceTitle => "VoiceType";
+    public static string VoiceTitle => T("Dictation", "Υπαγόρευση");
     public static string VoiceSub => T("Voice typing: you speak, it writes.", "Φωνητική πληκτρολόγηση: εσείς μιλάτε, η εφαρμογή γράφει.");
     /// <summary>The key to hold, as it stands in a sentence: "left Alt", "αριστερό Alt" (in Greek after "το").</summary>
     public static string VoiceKey => App.Settings.VoiceMods != 0 ? Shortcut.Name(App.Settings.VoiceMods, App.Settings.VoiceKey)
@@ -264,8 +264,8 @@ internal static class Texts
         ? T("Right Alt also writes characters such as €. Try right Ctrl, Ctrl+Win or F8.", "Το δεξί Alt γράφει και χαρακτήρες όπως το €. Δοκιμάστε δεξί Ctrl, Ctrl+Win ή F8.")
         : T("You need that key for typing. Try left Alt, Ctrl+Win or F8.", "Αυτό το χρειάζεστε για να γράφετε. Δοκιμάστε αριστερό Alt, Ctrl+Win ή F8.");
     public static string VoiceKeyIsPause(string name) => T($"{name} pauses the app. Try another one.", $"Το {name} κάνει παύση στην εφαρμογή. Δοκιμάστε άλλο.");
-    public static string HotkeyIsVoice(string name) => T($"{name} is VoiceType's key. Try another one.", $"Το {name} είναι το πλήκτρο του VoiceType. Δοκιμάστε άλλο.");
-    public static string VoiceMenu => T("VoiceType: type with your voice", "VoiceType: γράψιμο με τη φωνή");
+    public static string HotkeyIsVoice(string name) => T($"{name} is the dictation key. Try another one.", $"Το {name} είναι το πλήκτρο της υπαγόρευσης. Δοκιμάστε άλλο.");
+    public static string VoiceMenu => T("Dictation: type with your voice", "Υπαγόρευση: γράψιμο με τη φωνή");
     public static string VoiceCopy => T("Copy the last thing I said", "Αντιγραφή όσων είπα τελευταία");
     public static string VoiceOfferTitle => T("Talk instead of typing", "Μιλήστε αντί να πληκτρολογείτε");
     public static string VoiceOffer => T(
@@ -307,7 +307,7 @@ internal static class Texts
     public static string VoiceFilesCredit => T("TinyASR (GPL-3.0) and Silero VAD (MIT)", "TinyASR (GPL-3.0) και Silero VAD (MIT)");
     public static string VoiceDelete => T("Delete models", "Διαγραφή μοντέλων");
     public static string VoiceDeleteTitle => T("Delete the speech models?", "Διαγραφή των μοντέλων ομιλίας;");
-    public static string VoiceDeleteBody => T($"VoiceType switches off and {MB(Voice.DiskBytes)} MB are freed. You can download them again any time from this page.", $"Το VoiceType κλείνει και ελευθερώνονται {MB(Voice.DiskBytes)} MB. Μπορείτε να τα κατεβάσετε ξανά όποτε θέλετε, από αυτή τη σελίδα.");
+    public static string VoiceDeleteBody => T($"Dictation switches off and {MB(Voice.DiskBytes)} MB are freed. You can download them again any time from this page.", $"Η υπαγόρευση κλείνει και ελευθερώνονται {MB(Voice.DiskBytes)} MB. Μπορείτε να τα κατεβάσετε ξανά όποτε θέλετε, από αυτή τη σελίδα.");
     public static string VoiceNoMicTitle => T("The microphone did not open", "Δεν άνοιξε το μικρόφωνο");
     public static string VoiceSilentTitle => T("Nothing was heard", "Δεν ακούστηκε τίποτα");
     public static string VoiceNoMic => T("Check that a microphone is connected and not muted, and that Windows allows apps to use it: Settings › Privacy & security › Microphone.",
@@ -389,7 +389,9 @@ internal static class Texts
 
     // ------------------------------------------------------------------ welcome
 
-    public static string[] WelcomeSteps => Greek ? ["Καλώς ήρθατε", "Πληκτρολόγια", "Επιλογές", "Δοκιμή"] : ["Welcome", "Keyboards", "Choices", "Try it"];
+    public static string[] WelcomeSteps => Greek
+        ? ["Καλώς ήρθατε", "Πληκτρολόγια", "Ορθογραφία", "Υπαγόρευση", "Επιλογές", "Δοκιμή"]
+        : ["Welcome", "Keyboards", "Spelling", "Dictation", "Choices", "Try it"];
     public static string WelcomeTitle => T("Welcome to Greek AI Flow", "Καλώς ήρθατε στο Greek AI Flow");
     public static string WelcomeBody => T(
         "It fixes words typed in the wrong keyboard language as you type, with Epsilon 1.1, a tiny AI model that runs on your PC.",
@@ -398,10 +400,11 @@ internal static class Texts
     [
         (T("Wrong keyboard? Keep typing.", "Λάθος πληκτρολόγιο; Συνεχίστε να γράφετε."),
          T("ηελλο becomes hello and kalhm;era becomes καλημέρα, as soon as the word ends.", "Το ηελλο γίνεται hello και το kalhm;era γίνεται καλημέρα, μόλις τελειώσει η λέξη.")),
-        (T("Greek spelling, if you want it.", "Ελληνική ορθογραφία, αν τη θέλετε."),
-         T("Missing accents and common misspellings, fixed from the sentence around them.", "Τόνοι που λείπουν και συχνά λάθη, διορθωμένα από την πρόταση γύρω τους.")),
+        (T("Spelling and dictation, if you want them.", "Ορθογραφία και υπαγόρευση, αν τις θέλετε."),
+         T("Greek accents and typos fixed as you type, and typing with your voice. The next steps set them up.",
+           "Τόνοι και τυπογραφικά διορθώνονται καθώς γράφετε, και μπορείτε να γράφετε με τη φωνή σας. Τα ρυθμίζετε στα επόμενα βήματα.")),
         (T("Private by design.", "Ιδιωτικό από τη φύση του."),
-         T("Everything runs on this PC. Nothing you type is sent anywhere.", "Όλα τρέχουν σε αυτόν τον υπολογιστή. Τίποτα από όσα γράφετε δεν στέλνεται πουθενά.")),
+         T("Everything runs on this PC. Nothing you type or say is sent anywhere.", "Όλα τρέχουν σε αυτόν τον υπολογιστή. Τίποτα από όσα γράφετε ή λέτε δεν στέλνεται πουθενά.")),
     ];
     public static string KeyboardsTitle => T("Your keyboards", "Τα πληκτρολόγιά σας");
     public static string KeyboardsBody => T(
@@ -417,6 +420,19 @@ internal static class Texts
         "Προσθέστε το στις Ρυθμίσεις › Ώρα και γλώσσα › Γλώσσα και περιοχή και ελέγξτε ξανά.");
     public static string OpenLanguageSettings => T("Open language settings", "Ρυθμίσεις γλώσσας");
     public static string CheckAgain => T("Check again", "Έλεγχος ξανά");
+    public static string SpellStepTitle => T("Spelling and accents", "Ορθογραφία και τόνοι");
+    public static string SpellStepBody => T(
+        "Optional. Fixes your Greek as you type: missing accents, misspellings and typos. It needs a small model, downloaded once.",
+        "Προαιρετικό. Διορθώνει τα ελληνικά σας καθώς γράφετε: τόνους που λείπουν, ορθογραφικά και τυπογραφικά λάθη. Χρειάζεται ένα μικρό μοντέλο, που κατεβαίνει μία φορά.");
+    public static (string Typed, string Fixed)[] SpellExamples => [("θελω ενα καφε", "θέλω ένα καφέ"), ("το σπτι μου", "το σπίτι μου")];
+    public static string SpellGet(long bytes) => T($"Download and switch on · {MB(bytes)} MB", $"Λήψη και ενεργοποίηση · {MB(bytes)} MB");
+    public static string DictStepBody => T(
+        "Optional. Hold a key, talk, let go: your words are typed where the cursor is. Greek and English, also in one sentence. Your voice stays on this PC.",
+        "Προαιρετικό. Κρατάτε ένα πλήκτρο, μιλάτε, το αφήνετε: τα λόγια σας γράφονται εκεί που είναι ο δρομέας. Ελληνικά και αγγλικά, και στην ίδια πρόταση. Η φωνή σας μένει σε αυτόν τον υπολογιστή.");
+    public static string DictGet(long bytes) => T($"Download and switch on · {MB(bytes)} MB", $"Λήψη και ενεργοποίηση · {MB(bytes)} MB");
+    public static string DictMemory => T("While it is on, it uses about 150 MB of memory.", "Όσο είναι ανοιχτή, πιάνει περίπου 150 MB μνήμης.");
+    public static string KeepGoing => T("You can go on: it finishes by itself.", "Μπορείτε να συνεχίσετε: ολοκληρώνεται μόνο του.");
+    public static string Skip => T("Skip", "Παράλειψη");
     public static string ChoicesTitle => T("A few choices", "Λίγες επιλογές");
     public static string ChoicesBody => T("You can change these any time: double-click the ρ by the clock.",
         "Μπορείτε να τις αλλάξετε όποτε θέλετε: διπλό κλικ στο ρ δίπλα στο ρολόι.");

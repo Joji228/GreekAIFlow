@@ -14,7 +14,7 @@ internal static unsafe partial class Ui
     /// the mouse were on that control; with <paramref name="open"/> ("sel:kb" or "sel:sp"), with that drop-down list open,
     /// and then the result is how far down the list reaches (or more than the window where it starts above it).
     /// </summary>
-    public static float PageHeight(Page page, float scale, string? picture = null, string? hover = null, string? open = null)
+    public static float PageHeight(Page page, float scale, string? picture = null, string? hover = null, string? open = null, int? welcome = null)
     {
         int w = (int)(W * scale), h = (int)(H * scale);
         nint dc = Win32.CreateCompatibleDC(0);
@@ -22,7 +22,8 @@ internal static unsafe partial class Ui
         void* bits;
         nint bitmap = Win32.CreateDIBSection(0, &bih, 0, &bits, 0, 0);
         nint old = Win32.SelectObject(dc, bitmap);
-        (_scale, _page, _scroll, _maxScroll, _ease, _onboarding, _dialog, _appPicker) = (scale, page, 0, 0, 1, false, Dialog.None, false);
+        (_scale, _page, _scroll, _maxScroll, _ease, _onboarding, _dialog, _appPicker) = (scale, page, 0, 0, 1, welcome != null, Dialog.None, false);
+        _step = welcome ?? 0;
         (_hover, _focus, _pressed, _tip) = (hover, null, null, null);
         _menu = open == "sel:kb" ? Menu.Keyboard : open == "sel:sp" ? Menu.Spelling : Menu.None;
         _menuFirst = 0;
@@ -31,9 +32,17 @@ internal static unsafe partial class Ui
         using (var c = new Canvas(dc, scale))
         {
             c.Clear(Pal.Bg);
-            DrawSidebar(c);
-            DrawScrolledPage(c);
-            height = c.Bottom + 24;   // the room a page keeps under its last line (DrawScrolledPage)
+            if (welcome != null)
+            {
+                DrawWelcome(c);
+                height = _welcomeBottom + 84;   // fits if it ends 8 above the Back and Next buttons
+            }
+            else
+            {
+                DrawSidebar(c);
+                DrawScrolledPage(c);
+                height = c.Bottom + 24;   // the room a page keeps under its last line (DrawScrolledPage)
+            }
             if (_menu != Menu.None)
             {
                 DrawMenu(c);

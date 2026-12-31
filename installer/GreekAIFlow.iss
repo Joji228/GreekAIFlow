@@ -83,7 +83,7 @@ Name: "{autoprograms}\Greek AI Flow"; Filename: "{app}\GreekAIFlow.exe"
 Name: "{autodesktop}\Greek AI Flow"; Filename: "{app}\GreekAIFlow.exe"; Tasks: desktop
 
 [Run]
-Filename: "{app}\GreekAIFlow.exe"; Description: "{cm:OpenApp}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\GreekAIFlow.exe"; Parameters: "--welcome"; Description: "{cm:OpenApp}"; Flags: nowait postinstall skipifsilent
 ; an update started by the app itself (it passes /update=1) brings it back
 Filename: "{app}\GreekAIFlow.exe"; Parameters: "--updated"; Flags: nowait; Check: IsUpdate
 

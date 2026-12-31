@@ -59,6 +59,8 @@ jobs:
         if: inputs.voice != ''
         shell: powershell
         timeout-minutes: 20
+        env:
+          PRINT_PICTURES: ${{ inputs.pictures }}
         run: tools\test-voice.ps1 -App publish\GreekAIFlow.exe
 
       - name: Pictures of the window's pages (kept with the build)

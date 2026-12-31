@@ -34,6 +34,7 @@ public static class Win {
     public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
     public static IntPtr[] Top() { var l = new List<IntPtr>(); EnumWindows((h, x) => { if (IsWindowVisible(h)) l.Add(h); return true; }, IntPtr.Zero); return l.ToArray(); }
     public static IntPtr[] Children(IntPtr p) { var l = new List<IntPtr>(); EnumChildWindows(p, (h, x) => { if (IsWindowVisible(h)) l.Add(h); return true; }, IntPtr.Zero); return l.ToArray(); }
+    public static IntPtr AppWindow() { foreach (var h in Top()) if (Class(h) == "GreekAIFlow.Window") return h; return IntPtr.Zero; }
     public static RECT Frame(IntPtr h) { RECT r; if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) GetWindowRect(h, out r); return r; }
 }
 '@
@@ -81,9 +82,9 @@ function TypeFolder($path) {
   foreach ($w in SetupWindows) { foreach ($c in [Win]::Children($w)) { if ([Win]::Class($c) -like '*Edit') { [void][Win]::SendMessage($c, 0x000C, [IntPtr]::Zero, $path); return } } }
   throw 'FAILED: no folder box'
 }
-function Shot($name) {
+function Shot($name, $only) {
   Start-Sleep -Milliseconds 900
-  $windows = @(SetupWindows)
+  $windows = @(if ($only) { $only } else { SetupWindows })
   [array]::Reverse($windows)   # bottom one first, so each stays above the one before
   $l = 1e9; $t = 1e9; $r = 0; $b = 0
   foreach ($w in $windows) {
@@ -107,6 +108,7 @@ try {
   Write-Host '1. A PC with a portable copy running, then install in English'
   New-Item -ItemType Directory -Force $roaming | Out-Null
   Set-ItemProperty $run -Name GreekAIFlow -Value '"C:\Gone\GreekAIFlow-0.7.7.exe"'
+  Set-Content "$roaming\settings.ini" 'welcomed=1'   # someone who has used the app before
   Start-Process $Portable
   Until 'the portable copy runs' { (AppPaths) -contains $Portable }
   Start-Sleep 3
@@ -122,6 +124,8 @@ try {
   Check ((Get-ItemProperty -LiteralPath $key).InstallLocation.TrimEnd('\') -eq $dir) 'listed in Installed apps, with its folder'
   Check (Test-Path $menu) 'Start menu entry'
   Until '"start with Windows" moved to the installed app' { (Get-ItemProperty $run).GreekAIFlow -eq "`"$dir\GreekAIFlow.exe`"" }
+  Until 'the walkthrough opens after the setup, for someone who has seen it before too' { [Win]::AppWindow() -ne [IntPtr]::Zero }
+  Shot 'en-4b-walkthrough' ([Win]::AppWindow())
   Start-Sleep 3
 
   Write-Host '2. Uninstall, then No'

@@ -51,6 +51,7 @@ internal static unsafe partial class Ui
     private static Page _page;
     private static bool _onboarding;
     private static int _step;
+    private static float _welcomeBottom;   // where the welcome step's own content ends, for the page check
 
     private readonly record struct Hot(string Id, RectF R, Action Click, bool Focusable, bool InPage);
     /// <summary>The text box, as a stop for Tab and a click on its frame.</summary>

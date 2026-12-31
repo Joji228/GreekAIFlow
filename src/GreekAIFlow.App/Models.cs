@@ -139,6 +139,10 @@ internal static class Models
     /// <summary>Only the first spellcheck model is here: an improved one can be downloaded.</summary>
     public static bool SpellerOutdated => SpellerHere == OldSpeller;
 
+    /// <summary>For the page check: draw the welcome as it is with a spellcheck model (true) or without (false).</summary>
+    public static bool? PretendSpeller;
+    public static bool SpellerReady => PretendSpeller ?? ActiveSpeller != null;
+
     /// <summary>The app's settings (the same object the app changes), for the choice of spellcheck model.</summary>
     private static Settings? _settings;
 

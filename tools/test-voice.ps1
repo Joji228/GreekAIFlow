@@ -25,6 +25,9 @@ public static class Keys2 {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadKeyboardLayout(string id, uint flags);
     public static IntPtr Tray() { return FindWindow("GreekAIFlow.Tray", null); }
+    public static IntPtr Window() { return FindWindow("GreekAIFlow.Window", null); }
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     public static int Peak(string wav) {
         byte[] b = File.ReadAllBytes(wav); int most = 0;
         for (int i = 44; i + 1 < b.Length; i += 2) most = Math.Max(most, Math.Abs((int)BitConverter.ToInt16(b, i)));
@@ -260,7 +263,49 @@ Rest 'after dictating'
 Write-Host ("  FOOT disk: app {0:N1} MB, speech models {1:N1} MB, spelling model {2:N1} MB" -f ((Get-Item $App).Length / 1MB), ((Get-ChildItem "$work\models\voicetype" | Measure-Object Length -Sum).Sum / 1MB), ((Get-Item "$work\models\epsilon-2-spellcheck.gafm").Length / 1MB))
 
 Stop-Process -Id $running.Id -Force
+$running.WaitForExit()
 $form.Close()
+
+# ---- the walkthrough's two downloads, on a PC without either model: its buttons are clicked where they are drawn
+Write-Host "Walkthrough: spelling and dictation downloaded and switched on from their steps"
+$new = (New-Item -ItemType Directory -Force "$work\new").FullName
+[IO.File]::WriteAllText("$new\settings.ini", "welcomed=1`nlanguage=en`n")
+$env:GREEKAIFLOW_HOME = $new; $env:VOICETYPE_TEST_WAV = $null
+$running = Start-Process $App -ArgumentList '--welcome' -PassThru
+Pump 8000
+$window = [Keys2]::Window()
+if ($window -eq [IntPtr]::Zero) { throw "the walkthrough did not open" }
+$r = New-Object Keys2+RECT
+[void][Keys2]::GetWindowRect($window, [ref]$r)
+# Tab and Enter, sent to the window: the same on every font and scale. Next has the focus when the window opens.
+function Press($vk, $times) { for ($i = 0; $i -lt $times; $i++) { [void][Keys2]::PostMessage($window, 0x100, [IntPtr]$vk, [IntPtr]0); Pump 400 }; Pump 1000 }
+function Enter { Press 0x0D 1 }
+function Tab($times) { Press 0x09 $times }
+function Picture($name) {
+  $bmp = New-Object System.Drawing.Bitmap ($r.Right - $r.Left), ($r.Bottom - $r.Top)
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+  $bmp.Save("$work\$name.png", [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()
+  if ($env:PRINT_PICTURES) {
+    $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$work\$name.png"))
+    for ($i = 0; $i -lt $text.Length; $i += 4000) { Write-Host "PICTURE|$name|$($text.Substring($i, [Math]::Min(4000, $text.Length - $i)))" }
+  }
+}
+function Saved($line) { @(Get-Content "$new\settings.ini") -contains $line }
+function Within($seconds, $test) {
+  $t = [Diagnostics.Stopwatch]::StartNew()
+  while ($t.Elapsed.TotalSeconds -lt $seconds) { if (& $test) { return $true }; Pump 500 }
+  return $false
+}
+Enter; Enter                                 # Welcome, Keyboards: Next
+Tab 3; Enter                                 # past the two languages: download and switch on the spelling model
+Check (Within 120 { (Test-Path "$new\models\epsilon-2-spellcheck.gafm") -and (Saved 'spelling=1') -and (Saved 'spellcheck_2=1') }) "the spelling step downloads Epsilon 2 and switches it on"
+Pump 1500; Picture 'walkthrough-spelling'
+Tab 6; Enter                                 # round to Next
+Tab 3; Enter                                 # download and switch on the speech models
+Check (Within 300 { Saved 'voicetype=1' }) "the dictation step downloads the speech models and switches dictation on"
+Pump 8000; Picture 'walkthrough-dictation'
+Stop-Process -Id $running.Id -Force
+if (Test-Path "$new\errors.log") { Write-Host "errors.log (walkthrough):"; Get-Content "$new\errors.log" }
 if (Test-Path "$work\errors.log") { Write-Host "errors.log:"; Get-Content "$work\errors.log" }
 if ($failed) { throw "failed: $($failed -join '; ')" }
 Write-Host "all dictation checks passed"

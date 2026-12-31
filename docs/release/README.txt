@@ -34,8 +34,8 @@ MODELS
   Fix typos (off unless you turn it on) looks harder for a slipped letter;
   it takes a little longer per word. Point at an (i) to read about each.
 
-VOICETYPE (optional)
-  Write by speaking: open VoiceType in the window and download its
+DICTATION (optional)
+  Write by speaking: open Dictation in the window and download its
   speech models (75 MB). Switch on "Type with my voice". Then hold left
   Alt, speak Greek, English or both, and let go. Another key, or a
   combination such as Ctrl+Win, can be chosen there, and the sound can
@@ -107,8 +107,8 @@ Windows 10 και 11, 64-bit.
   επίμονα για ένα λάθος γράμμα· θέλει λίγο περισσότερο χρόνο ανά λέξη.
   Δείξτε ένα (i) για να διαβάσετε για το καθένα.
 
-VOICETYPE (προαιρετικό)
-  Γράψτε μιλώντας: ανοίξτε το VoiceType στο παράθυρο και κατεβάστε τα
+ΥΠΑΓΟΡΕΥΣΗ (προαιρετική)
+  Γράψτε μιλώντας: ανοίξτε την Υπαγόρευση στο παράθυρο και κατεβάστε τα
   μοντέλα ομιλίας (75 MB). Ανοίξτε το «Γράφω με τη φωνή μου». Μετά
   κρατήστε το αριστερό Alt, μιλήστε ελληνικά, αγγλικά ή και τα δύο, και
   αφήστε το. Εκεί βάζετε και άλλο πλήκτρο ή συνδυασμό, όπως Ctrl+Win,

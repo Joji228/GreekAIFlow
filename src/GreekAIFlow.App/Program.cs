@@ -15,6 +15,7 @@ internal static class Program
         int from = Array.IndexOf(args, "--updated-from");
         if (from >= 0 && from + 1 < args.Length) App.UpdatedFrom = args[from + 1];
         if (args.Contains("--updated")) App.UpdatedFrom = "";   // by the setup, over this copy: no old exe to remove
+        App.ShowWelcome = args.Contains("--welcome");             // just installed by hand: the welcome steps, also for someone who has seen them
         using var single = new Mutex(true, Settings.TestHome == null ? @"Local\GreekAIFlow" : @"Local\GreekAIFlow.Test", out bool first);
         if (!first && App.UpdatedFrom != null)
         {
@@ -203,6 +204,24 @@ internal static class Program
                 if (height > Ui.H) tall.Add($"{language} VoiceType {(on ? "on" : "off")} {scale}x: {height:0}");
             }
             Voice.Pretend = false;
+            // The welcome steps: as on a new PC, then the two that change once their models are here.
+            foreach (bool ready in new[] { false, true })
+            {
+                settings.VoiceType = ready;
+                (Voice.Pretend, Models.PretendSpeller) = (ready, ready);
+                for (int step = 0; step < Texts.WelcomeSteps.Length; step++)
+                {
+                    if (ready && step is not (2 or 3)) continue;
+                    foreach (float scale in new[] { 1f, 1.25f, 1.5f, 2f })
+                    {
+                        string? picture = folder != null && scale == 2 ? Path.Combine(folder, $"{language}-Welcome-{step + 1}{(ready ? "-ready" : "")}.bmp") : null;
+                        float height = Ui.PageHeight(Page.Home, scale, picture, welcome: step);
+                        report?.AppendLine($"{language} welcome {step + 1}{(ready ? " ready" : "      ")} {scale:0.00}x {height,6:0} of {Ui.H:0}");
+                        if (height > Ui.H) tall.Add($"{language} welcome {step + 1}{(ready ? " ready" : "")} {scale}x: {height:0}");
+                    }
+                }
+            }
+            (Voice.Pretend, Models.PretendSpeller, settings.VoiceType) = (false, null, true);
             // The two drop-down lists of the Models page, open: each must fit the window.
             foreach (string box in new[] { "sel:kb", "sel:sp" })
                 foreach (float scale in new[] { 1f, 1.25f, 1.5f, 2f })

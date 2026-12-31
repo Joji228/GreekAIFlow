@@ -42,9 +42,13 @@ internal static partial class Voice
     public static int? Progress { get; private set; }
     public static bool DownloadFailed { get; private set; }
 
-    /// <summary>Downloads what is missing. Dictation stays off until the user switches it on.</summary>
-    public static void Download()
+    private static bool _thenOn;
+
+    /// <summary>Downloads what is missing. Dictation stays off until the user switches it on, unless the button pressed
+    /// said it would be switched on (<paramref name="thenOn"/>).</summary>
+    public static void Download(bool thenOn = false)
     {
+        _thenOn |= thenOn;
         if (Progress != null || Installed) return;
         Progress = 0;
         DownloadFailed = false;
@@ -92,13 +96,15 @@ internal static partial class Voice
                     Progress = null;
                     if (App.Uninstalled) { Models.RemoveAll(); return; }
                     Look();
-                    App.Change(_ => { });   // starts it if it was on already, and shows the page anew
+                    bool on = _thenOn;
+                    _thenOn = false;
+                    App.Change(s => s.VoiceType |= on);   // starts it if it is on, and shows the page anew
                 });
             }
             catch (Exception e)
             {
                 try { File.Delete(part); File.Delete(open); } catch { }
-                App.OnMain(() => { App.Log(e); Progress = null; DownloadFailed = true; Ui.Refresh(); });
+                App.OnMain(() => { App.Log(e); Progress = null; _thenOn = false; DownloadFailed = true; Ui.Refresh(); });
             }
         });
     }

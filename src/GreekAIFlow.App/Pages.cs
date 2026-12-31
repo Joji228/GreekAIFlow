@@ -596,7 +596,7 @@ internal static partial class Ui
         }
         else
         {
-            float next = ButtonAt(c, "v:get", X0 + pad, y, Voice.DownloadFailed ? Texts.Retry : Texts.VoiceDownload(Voice.DownloadBytes), true, Voice.Download);
+            float next = ButtonAt(c, "v:get", X0 + pad, y, Voice.DownloadFailed ? Texts.Retry : Texts.VoiceDownload(Voice.DownloadBytes), true, () => Voice.Download());
             if (Voice.DownloadFailed) c.Line(Texts.VoiceDownloadFailed, new RectF(next + 4, y, X0 + CW - pad - next, 36), Font.Small, Pal.Ochre);
         }
         VoiceCredit(c, card.Bottom + 9, CW);
@@ -862,7 +862,7 @@ internal static partial class Ui
 
         LanguageSwitch(c, 40, H - 40 - 34, WelcomeSide - 80);
         string[] steps = Texts.WelcomeSteps;
-        float y = 262;
+        float y = 238;
         for (int i = 0; i < steps.Length; i++)
         {
             bool done = i < _step, now = i == _step;
@@ -873,12 +873,13 @@ internal static partial class Ui
                 c.Ring(cx, cy, 12.5f, now ? Pal.Clay : Pal.Line, 1.5f);
                 c.Centered(Numerals[i].TrimEnd('ʹ'), new RectF(cx - 13, cy - 13, 26, 26), Font.SmallBold, now ? Pal.Clay : Pal.Stone);
             }
-            if (i < steps.Length - 1) c.Line(cx, cy + 16, cx, cy + 30, i < _step ? Pal.Clay : Pal.Line, 1.5f);
+            if (i < steps.Length - 1) c.Line(cx, cy + 16, cx, cy + 26, i < _step ? Pal.Clay : Pal.Line, 1.5f);
             c.Line(steps[i], new RectF(92, y, WelcomeSide - 110, 36), now ? Font.BodyBold : Font.Body, now ? Pal.Cream : done ? Pal.Text2 : Pal.Stone);
-            y += 46;
+            y += 42;
         }
 
         y = 64;
+        bool later = false;   // this step offers something that is not set up yet: moving on is "Skip"
         switch (_step)
         {
             case 0:
@@ -890,6 +891,7 @@ internal static partial class Ui
                     y += c.Text(title, WX + 26, y, WW - 26, Font.BodyBold, Pal.Cream) + 4;
                     y += c.Text(desc, WX + 26, y, WW - 26, Font.Small, Pal.Stone) + 20;
                 }
+                y -= 20;
                 break;
             case 1:
             {
@@ -907,24 +909,31 @@ internal static partial class Ui
                     c.Line(kbs[i].Found ? Texts.Found : Texts.Missing, new RectF(WX + WW - 150, ry, 132, 58), Font.Small, kbs[i].Found ? Pal.Stone : Pal.Ochre);
                 }
                 y += 2 * 58 + 20;
-                if (App.Keyboards.HasGreek && App.Keyboards.HasEnglish) c.Text(Texts.KeyboardsOk, WX, y, WW, Font.Small, Pal.Text2);
+                if (App.Keyboards.HasGreek && App.Keyboards.HasEnglish) y += c.Text(Texts.KeyboardsOk, WX, y, WW, Font.Small, Pal.Text2);
                 else
                 {
                     y += c.Text(Texts.KeyboardsFix, WX, y, WW, Font.Small, Pal.Text2) + 14;
                     float bx = ButtonAt(c, "kb:settings", WX, y, Texts.OpenLanguageSettings, false, () => App.Open("ms-settings:regionlanguage"));
                     ButtonAt(c, "kb:again", bx, y, Texts.CheckAgain, false, () => App.Keyboards.Refresh());
+                    y += 36;
                 }
                 break;
             }
             case 2:
+                (y, later) = WelcomeSpelling(c, y);
+                break;
+            case 3:
+                (y, later) = WelcomeDictation(c, y);
+                break;
+            case 4:
             {
                 y += c.Text(Texts.ChoicesTitle, WX, y, WW, Font.Title, Pal.Cream) + 10;
                 y += c.Text(Texts.ChoicesBody, WX, y, WW, Font.Body, Pal.Text2) + 24;
                 (string Id, string Title, string Desc, bool On, Action Flip)[] rows =
                 [
-                    ("w:spell", Texts.Spelling, Texts.SpellingShort, S.Spelling, () => App.Change(s => s.Spelling = !s.Spelling)),
                     ("w:startup", Texts.Startup, Texts.StartupDesc, App.StartsWithWindows, App.FlipStartup),
                     ("w:switch", Texts.SwitchKeyboard, Texts.SwitchKeyboardDesc, S.SwitchKeyboard, () => App.Change(s => s.SwitchKeyboard = !s.SwitchKeyboard)),
+                    ("w:shift", Texts.DoubleShift, Texts.DoubleShiftDesc, S.SwapOnDoubleShift, () => App.Change(s => s.SwapOnDoubleShift = !s.SwapOnDoubleShift)),
                 ];
                 float total = rows.Sum(r => RowHeight(c, WW, r.Title, r.Desc));
                 Card(c, new RectF(WX, y, WW, total));
@@ -932,7 +941,7 @@ internal static partial class Ui
                     y += ToggleRow(c, rows[i].Id, WX, y, WW, rows[i].Title, rows[i].Desc, rows[i].On, rows[i].Flip, i == 0);
                 break;
             }
-            case 3:
+            case 5:
             {
                 y += c.Text(Texts.TryTitle, WX, y, WW, Font.Title, Pal.Cream) + 10;
                 y += c.Text(Texts.TryHint, WX, y, WW, Font.Body, Pal.Text2) + 18;
@@ -948,19 +957,115 @@ internal static partial class Ui
                 break;
             }
         }
+        _welcomeBottom = y;
 
         // back and next
         float by = H - 40 - 36;
-        if (_step > 0) ButtonAt(c, "w:back", WX, by, Texts.Back, false, () => { _step--; Refresh(); });
-        string next = _step == steps.Length - 1 ? Texts.Finish : Texts.Next;
+        if (_step > 0) ButtonAt(c, "w:back", WX, by, Texts.Back, false, () => { LeaveStep(); _step--; Refresh(); });
+        string next = _step == steps.Length - 1 ? Texts.Finish : later ? Texts.Skip : Texts.Next;
         float nw = ButtonWidth(c, next) + 12;
-        Button(c, "w:next", new RectF(WX + WW - nw, by, nw, 36), next, true, () =>
+        Button(c, "w:next", new RectF(WX + WW - nw, by, nw, 36), next, !later, () =>
         {
+            LeaveStep();
             if (_step < steps.Length - 1) { _step++; Refresh(); }
             else { App.FinishWelcome(); _onboarding = false; Close(); }
         });
         c.Text(Texts.StepOf(_step + 1, steps.Length), WX, by + 10, WW - nw - 20, Font.Small, Pal.Stone, Align.Far);
         if (_step == 0) _focus ??= "w:next";
+    }
+
+    /// <summary>A key being chosen for dictation is let go when its step is left.</summary>
+    private static void LeaveStep()
+    {
+        StopRecording();
+        VoiceKeyError = null;
+    }
+
+    /// <summary>The welcome's spelling step: the model is downloaded from here, then switched.</summary>
+    private static (float Bottom, bool NotSetUp) WelcomeSpelling(Canvas c, float y)
+    {
+        y += c.Text(Texts.SpellStepTitle, WX, y, WW, Font.Title, Pal.Cream) + 10;
+        y += c.Text(Texts.SpellStepBody, WX, y, WW, Font.Body, Pal.Text2) + 18;
+
+        var examples = Texts.SpellExamples;
+        Card(c, new RectF(WX, y, WW, 2 * 34 + 12));
+        for (int i = 0; i < examples.Length; i++)
+        {
+            float ry = y + 6 + i * 34;
+            c.Line(examples[i].Typed, new RectF(WX + 18, ry, 170, 34), Font.Body, Pal.Stone);
+            c.Line("→", new RectF(WX + 196, ry, 24, 34), Font.Body, Pal.Clay);
+            c.Line(examples[i].Fixed, new RectF(WX + 232, ry, WW - 250, 34), Font.BodyBold, Pal.Cream);
+        }
+        y += 2 * 34 + 12 + 20;
+
+        ModelInfo model = Models.Speller2;
+        if (Models.SpellerReady)
+        {
+            bool spelling = S.Spelling && S.Spellcheck, typos = spelling && S.TypoFix;
+            float h = RowHeight(c, WW, Texts.Spelling, "") + RowHeight(c, WW, Texts.TypoFix, Texts.TypoFixDesc);
+            Card(c, new RectF(WX, y, WW, h));
+            y += ToggleRow(c, "w:spell", WX, y, WW, Texts.Spelling, "", spelling,
+                () => App.Change(s => { s.Spelling = !spelling; if (!spelling) s.Spellcheck = true; }), true);
+            y += ToggleRow(c, "w:typos", WX, y, WW, Texts.TypoFix, Texts.TypoFixDesc, typos,
+                () => App.Change(s => { s.TypoFix = !typos; if (!typos) s.Spelling = s.Spellcheck = true; }), false);
+            return (y, false);
+        }
+        if (Models.Progress(model) is int percent) return (WelcomeProgress(c, y, percent), false);
+        ButtonAt(c, "w:spell-get", WX, y, Models.DownloadFailed(model) ? Texts.Retry : Texts.SpellGet(model.Bytes), true, () => Models.Pick(model));
+        y += 36;
+        if (Models.DownloadFailed(model)) y += 10 + c.Text(Texts.VoiceDownloadFailed, WX, y + 10, WW, Font.Small, Pal.Ochre);
+        return (y, true);
+    }
+
+    /// <summary>The welcome's dictation step: the speech models, the switch, the key and a box to talk into.</summary>
+    private static (float Bottom, bool NotSetUp) WelcomeDictation(Canvas c, float y)
+    {
+        y += c.Text(Texts.VoiceTitle, WX, y, WW, Font.Title, Pal.Cream) + 10;
+        y += c.Text(Texts.DictStepBody, WX, y, WW, Font.Body, Pal.Text2) + 18;
+        if (!Voice.Installed)
+        {
+            if (Voice.Progress is int percent) return (WelcomeProgress(c, y, percent), false);
+            ButtonAt(c, "w:voice-get", WX, y, Voice.DownloadFailed ? Texts.Retry : Texts.DictGet(Voice.DownloadBytes), true, () => Voice.Download(thenOn: true));
+            y += 36 + 12;
+            y += c.Text(Voice.DownloadFailed ? Texts.VoiceDownloadFailed : Texts.DictMemory, WX, y, WW, Font.Small,
+                Voice.DownloadFailed ? Pal.Ochre : Pal.Stone);
+            return (y, true);
+        }
+        bool gray = !S.VoiceType;
+        string state = Texts.VoiceState(gray ? Voice.State.Off : Voice.Pretend == true ? Voice.State.Ready : Voice.Now);
+        string keyDesc = VoiceKeyError ?? (VoiceRecording ? Texts.VoiceKeyRecording : Texts.VoiceKeyDesc);
+        string key = VoiceRecording ? Texts.HotkeyPress : char.ToUpper(Texts.VoiceKey[0]) + Texts.VoiceKey[1..];
+        float keyW = Math.Max(c.Measure(Texts.HotkeyPress, Font.SmallBold).W, c.Measure(key, Font.SmallBold).W) + 28, room = keyW - 32;
+        float onH = RowHeight(c, WW, Texts.VoiceSwitch, state, pad: 9), keyH = RowHeight(c, WW, Texts.VoiceKeyTitle, keyDesc, room, 9);
+        Card(c, new RectF(WX, y, WW, onH + keyH));
+        y += ToggleRow(c, "w:voice", WX, y, WW, Texts.VoiceSwitch, state, S.VoiceType, () => App.Change(s => s.VoiceType = !s.VoiceType), true, pad: 9);
+        c.Line(WX + 18, y, WX + WW - 18, y, Pal.Line);
+        float tw = WW - 96 - room, th = c.Measure(Texts.VoiceKeyTitle, Font.BodyBold, tw).H, dh = c.Measure(keyDesc, Font.Small, tw).H + 3;
+        c.Text(Texts.VoiceKeyTitle, WX + 18, y + (keyH - th - dh) / 2, tw, Font.BodyBold, gray ? Pal.Dim : Pal.Cream);
+        c.Text(keyDesc, WX + 18, y + (keyH - th - dh) / 2 + th + 3, tw, Font.Small,
+            gray ? Pal.Dim : VoiceKeyError != null ? Pal.Ochre : VoiceRecording ? Pal.ClayHi : Pal.Stone);
+        var cap = new RectF(WX + WW - 18 - keyW, y + keyH / 2 - 15, keyW, 30);
+        if (gray)
+        {
+            c.Stroke(cap, Pal.Line, 8);
+            c.Centered(key, cap, Font.SmallBold, Pal.Dim);
+        }
+        else Keycap(c, VoiceKeyId, cap, key, VoiceRecording, true, () => { if (VoiceRecording) StopRecording(); else StartVoiceRecording(); });
+        y += keyH + 16;
+        if (gray) return (y - 16, false);
+        y = Label(c, Texts.VoiceTry, WX, y);
+        TryBox(c, new RectF(WX, y, WW, 38));
+        return (y + 38, false);
+    }
+
+    private static float WelcomeProgress(Canvas c, float y, int percent)
+    {
+        c.Line(Texts.Downloading(percent), new RectF(WX, y, WW, 22), Font.BodyBold, Pal.Cream);
+        var track = new RectF(WX, y + 28, WW, 4);
+        c.Fill(track, Pal.OffTrack, 2);
+        c.Fill(new RectF(track.X, track.Y, track.W * percent / 100f, 4), Pal.Clay, 2);
+        y += 42;
+        return y + c.Text(Texts.KeepGoing, WX, y, WW, Font.Small, Pal.Stone);
     }
 
     /// <summary>A small "opens elsewhere" arrow, drawn (fonts may lack ↗).</summary>

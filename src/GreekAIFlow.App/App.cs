@@ -75,6 +75,7 @@ internal static unsafe class App
         ModelLoadMs = loadMs;
         HotkeyWorks = true;
         _keptWords = [];
+        _keyboards = new Keyboards();   // the welcome says which ones are there
         Models.PreparePages(settings);
     }
 
@@ -194,6 +195,9 @@ internal static unsafe class App
         StartsWithWindows = Settings.StartsWithWindows;
         Ui.Refresh();
     }
+
+    /// <summary>Set by the setup's own start of the app: the welcome steps open even if they were seen before.</summary>
+    public static bool ShowWelcome;
 
     public static void FinishWelcome()
     {
@@ -366,7 +370,7 @@ internal static unsafe class App
         // one notification at start: a second one would take the first one's place before it is read
         string? updated = UpdatedFrom != null ? Texts.UpdatedTitle(Version) : null;
 
-        if (!_settings.Welcomed) Ui.Open(Page.Home, onboarding: true);   // first run: the welcome steps
+        if (!_settings.Welcomed || ShowWelcome) Ui.Open(Page.Home, onboarding: true);   // first run, or just installed
         else if (open != null) Ui.Open(open.Value);
         else if (!_keyboards.HasGreek) { Balloon(Texts.NoGreekTitle, Texts.NoGreek, Win32.NIIF_WARNING); updated = null; }
         else if (AnnounceNewModel(updated)) updated = null;

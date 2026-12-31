@@ -40,7 +40,7 @@ jobs:
         shell: cmd
         run: native\build.cmd
 
-      - name: Build the speech library of the VoiceType tab (Rust, linked into the exe)
+      - name: Build the speech library of the Dictation tab (Rust, linked into the exe)
         shell: cmd
         run: native\voicetype.cmd
 

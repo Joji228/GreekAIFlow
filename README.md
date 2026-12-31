@@ -80,7 +80,7 @@ In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos, or **67** with **F
   <img src="docs/images/vs-greekreflow.png" width="780" alt="Sentences exactly right, Greek AI Flow against GreekReFlow: Greek typed on the English keyboard 99.8% and 98.7%, English typed on the Greek keyboard 99.7% and 95.6%, mixed sentences 79.1% and 55.1%, correct Greek left alone 99.9% and 99.4%, correct English left alone 99.9% and 99.7%">
 </p>
 
-<sub>2,000 held-out sentences per test, typed key by key. [Method and all results](docs/DEVELOPMENT.md).</sub>
+<sub>2,000 sentences per test, typed key by key. [Method and all results](docs/DEVELOPMENT.md).</sub>
 
 ## License
 

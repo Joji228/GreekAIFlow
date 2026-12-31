@@ -343,6 +343,8 @@ Test sets, about 2,000 sentences per set for dev and test (Greeklish 2,500), plu
 python3 -m gaf.data 2000
 ```
 
+**The split leaks (found 31 Dec).** `gaf/prepare.py` cuts long lines at 600 characters before hashing them, while the test sets hash the whole line, and short phrases repeat across lines. 4–21% of each test set is in the training text of Epsilon 1.1 Keyboard. On the remaining sentences the results are practically the same (mixed 76.1%, real typos with Fix typos 67.5%).
+
 Training data: 300M characters. Shares: Greek subtitles 30%, Greek Wikipedia 25%, English subtitles 25%, English Wikipedia 20%. Of the Greek text, 8% is written without accents and 2% in upper case.
 
 ```bash

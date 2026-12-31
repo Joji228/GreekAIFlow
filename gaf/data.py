@@ -1,8 +1,10 @@
 """Train/dev/test split of the corpora, and the test sets.
 
 Every source line (a Wikipedia paragraph, or a short run of subtitle lines) goes to one split by a
-hash of its text, so no sentence of the test set is ever seen in training:
+hash of its text:
   bucket 0-1 -> test, 2-3 -> dev, 4-99 -> train.
+This does not keep every test sentence out of training: prepare.py cuts long lines before they are hashed,
+and short phrases repeat across lines. 4-21% of each test set was found in the keyboard model's training text.
 
 Test sets are JSON lines: {"id", "set", "source", "text", "start", "input"?}.
   text   what the person means to write (and what should end up on screen)

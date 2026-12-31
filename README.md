@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <b>New in 0.7.9:</b> locking the screen or sleeping ends a dictation, and a key combination can no longer get stuck.
+  <b>New in 0.7.10:</b> after setup, a short walkthrough helps you set up spelling and dictation, and VoiceType is now called Dictation.
 </p>
 
 <p align="center">
@@ -35,20 +35,20 @@
 - **Careful.** Skips web and e-mail addresses, tries to spot passwords, and leaves alone the apps and words you exclude.
 - **Light.** 26 MB installed, about 35 to 75 MB of memory and next to no processor while you type.
 
-## VoiceType
+## Dictation
 
 Hold a key, talk, let go: your words are typed where the cursor is, in any program.
 
 - **Greek and English**, also both in one sentence.
 - **Your key.** Left Alt, another key, or a combination such as Ctrl+Win. Double-tap to talk without holding, **Esc** cancels.
-- **Offline.** Download the speech models once (75 MB) in the **VoiceType** tab and switch it on. While on, it uses about 150 MB of memory.
+- **Offline.** Download the speech models once (75 MB) in the **Dictation** tab and switch it on. While on, it uses about 150 MB of memory.
 
 ## Get started
 
 1. [Download the setup](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-Setup.exe) and run it. Windows 10 or 11, 64-bit, no administrator needed.
    Rather not install? The [zip](https://github.com/Joji228/GreekAIFlow/releases/latest/download/GreekAIFlow-win-x64.zip) runs as it is.
 2. Add the **Greek** and **US English** keyboards in Windows.
-3. Find the **ρ** in the tray and just type.
+3. Follow the short walkthrough, which also offers spelling and dictation. After that, just type: the app sits in the tray as **ρ**.
 
 > [!NOTE]
 > Windows SmartScreen may say **"Windows protected your PC"** because the app is not signed. To run it, click **More info → Run anyway**. Some antivirus programs may also hold a new version for a check the first time.
@@ -60,7 +60,7 @@ Hold a key, talk, let go: your words are typed where the cursor is, in any progr
 | **Backspace twice** | Undo a fix |
 | **Shift twice** | Swap the last word to the other language |
 
-Accent, spelling and typo fixes are off until you turn them on in **Models**. Updates install from inside the app, which also offers newer models. Uninstall from **About**, or from Windows' list of apps if you used the setup.
+Accent, spelling and typo fixes are off until you turn them on, in the walkthrough or in **Models**. Updates install from inside the app, which also offers newer models. Uninstall from **About**, or from Windows' list of apps if you used the setup.
 
 ## Models
 
@@ -70,7 +70,7 @@ Accent, spelling and typo fixes are off until you turn them on in **Models**. Up
 | **Epsilon 2 Spellcheck** *(recommended)* | accents, spelling, typos | 16 MB download |
 | **Epsilon 1.1 Spellcheck** | accents, spelling | 15 MB download |
 | Epsilon 1 | the previous keyboard model | 8 MB download |
-| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) *(not ours)* | speech, for VoiceType | 75 MB download |
+| [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) *(not ours)* | speech, for Dictation | 75 MB download |
 
 In tests Epsilon 2 Spellcheck fixes **43 of 100** real typos, or **67** with **Fix typos** on (1.1 Spellcheck: 14 and 58). Accents and spelling are about the same.
 

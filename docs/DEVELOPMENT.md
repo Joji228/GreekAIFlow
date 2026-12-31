@@ -31,6 +31,8 @@ It restarts every unfinished job that is not running, marks finished ones with `
 - `runs/jobs/*.log`
 - the line counts of the result files
 
+**State (2026-12-31):** v0.7.10: the welcome window has spelling and dictation steps, opens after every setup run by hand (`--welcome`), and VoiceType is called Dictation / Υπαγόρευση in the app (code, files and setting keys unchanged). The dictation test (`tools/test-voice.ps1`) also downloads both models from the walkthrough's buttons.
+
 **State (2026-12-29):** v0.7.7: VoiceType with fewer extra words in mixed speech, a sound, and off until it is switched on.
 - `mix.rs` `unguess`: a stretch read by the other model ends where the next word begins, and from that word's first sound the model may guess one of its own. A last word that begins less than 0.036 s per letter before the next one is dropped. It dropped a wrong guess in 6 of 262 mixed recordings (made by joining FLEURS speakers) and no right word; a few others differ only by the time limit of `rescue`; 80 whole Greek and English recordings gave the same text as before. The live text does not have this yet.
 - `mix.rs` `unglue`: a word that goes from Latin to Greek letters is split ("linkμε"), except before endings such as -άκι. Heard once from a real speaker; none in 272 recordings, so only a unit test covers it.

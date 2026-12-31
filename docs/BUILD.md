@@ -70,7 +70,7 @@ python3 -m pytest -q tests
 dotnet test -c Release tests/GreekAIFlow.Tests
 ```
 
-To build the Windows app (on Windows, with the Visual Studio C++ tools, and Rust for the VoiceType tab):
+To build the Windows app (on Windows, with the Visual Studio C++ tools, and Rust for dictation):
 
 ```bash
 native\build.cmd
